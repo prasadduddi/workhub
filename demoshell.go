@@ -1,7 +1,7 @@
 package main
 
 // The pretend shell of the demo servers (demossh.go): enough of bash to show
-// Northstar — ls, cd, cat, tail -f, grep, pipes, df, ps, systemctl, running a
+// QuietSignal — ls, cd, cat, tail -f, grep, pipes, df, ps, systemctl, running a
 // script — over the made-up files in the demo folder. It runs nothing on this
 // PC: every command is written here in Go.
 

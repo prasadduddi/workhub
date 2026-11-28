@@ -154,7 +154,7 @@ func dbDSN(e Entry, user, pass, database string) (driver, dsn string, err error)
 		u := url.URL{Scheme: "postgres", User: url.UserPassword(user, pass), Host: net.JoinHostPort(e.Host, strconv.Itoa(port)), Path: "/" + orDefault(name, "postgres")}
 		q := url.Values{}
 		q.Set("sslmode", orDefault(e.Extra["sslmode"], "prefer"))
-		q.Set("application_name", "Northstar")
+		q.Set("application_name", "QuietSignal")
 		q.Set("connect_timeout", "15")
 		u.RawQuery = q.Encode()
 		return "pgx", u.String(), nil

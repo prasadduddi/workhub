@@ -4,7 +4,7 @@ package main
 
 // The Jira sign-in window for "Sign in with browser" (see jira_browser.go).
 // It is a second WebView2 window on the same thread and profile as the main
-// one. Closing it only hides it, so the session stays alive; Northstar talks to
+// one. Closing it only hides it, so the session stays alive; QuietSignal talks to
 // Jira by running fetch() inside it.
 
 import (
@@ -75,7 +75,7 @@ func newSignInWindow(main webview2.WebView, site string) (
 			AutoFocus: true,
 			DataPath:  filepath.Join(filepath.Dir(defaultDataDir()), "webview2"),
 			WindowOptions: webview2.WindowOptions{
-				Title: "Sign in to " + site + " — Northstar (close this window when you're signed in)", Width: 1000, Height: 780, Center: true, IconId: 1,
+				Title: "Sign in to " + site + " — QuietSignal (close this window when you're signed in)", Width: 1000, Height: 780, Center: true, IconId: 1,
 			},
 		})
 		if jw == nil {

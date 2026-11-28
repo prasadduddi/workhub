@@ -1,4 +1,4 @@
-// genicon draws the Northstar icon and writes:
+// genicon draws the QuietSignal icon and writes:
 //
 //	rsrc_windows_amd64.syso  icon (resource ID 1) + version info, linked into
 //	                         both Windows builds automatically by "go build"
@@ -20,16 +20,18 @@ import (
 )
 
 // draw renders the icon at size px with 4x supersampling: a blue rounded
-// tile with a white "N", as in the app's sidebar.
+// tile with a white "Q", as in the app's sidebar.
 func draw(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	const ss = 4
 	s := float64(size)
-	r := 0.22 * s                                                             // corner radius
-	w := [][2]float64{{0.29, 0.74}, {0.29, 0.27}, {0.71, 0.73}, {0.71, 0.26}} // the strokes of the "N"
+	r := 0.22 * s // corner radius
+	// a "Q": a ring and its tail
+	cx, cy, rr := 0.5*s, 0.47*s, 0.245*s
+	w := [][2]float64{{0.56, 0.57}, {0.79, 0.80}}
 	stroke := 0.105 * s / 2
 	segDist := func(px, py float64) float64 {
-		best := math.MaxFloat64
+		best := math.Abs(math.Hypot(px-cx, py-cy) - rr)
 		for i := 0; i < len(w)-1; i++ {
 			ax, ay, bx, by := w[i][0]*s, w[i][1]*s, w[i+1][0]*s, w[i+1][1]*s
 			dx, dy := bx-ax, by-ay
@@ -61,7 +63,7 @@ func draw(size int) *image.NRGBA {
 			if tile == 0 {
 				continue
 			}
-			// Blue with a slight top-to-bottom gradient, white "N" on top.
+			// Blue with a slight top-to-bottom gradient, white "Q" on top.
 			g := float64(y) / s
 			br, bg, bb := 58-18*g, 125-30*g, 235-25*g
 			f := white / tile
@@ -93,8 +95,8 @@ func main() {
 	vi.SetFileVersion("1.0.0.0")
 	vi.SetProductVersion("1.0.0.0")
 	for k, v := range map[string]string{
-		version.ProductName: "Northstar", version.FileDescription: "Northstar", version.InternalName: "Northstar",
-		version.OriginalFilename: "Northstar", version.CompanyName: "Northstar", version.LegalCopyright: "Northstar",
+		version.ProductName: "QuietSignal", version.FileDescription: "QuietSignal", version.InternalName: "QuietSignal",
+		version.OriginalFilename: "QuietSignal", version.CompanyName: "QuietSignal", version.LegalCopyright: "QuietSignal",
 	} {
 		_ = vi.Set(0, k, v)
 	}

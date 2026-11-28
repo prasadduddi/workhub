@@ -2,7 +2,7 @@
 
 package main
 
-// Ctrl+Alt+W anywhere in Windows brings the Northstar window to the front with
+// Ctrl+Alt+W anywhere in Windows brings the QuietSignal window to the front with
 // the search box ready (a system-wide hotkey, like a launcher); Ctrl+Alt+N
 // opens a quick note for a thread.
 

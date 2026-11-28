@@ -2,13 +2,13 @@ package main
 
 // SSH switches.
 //
-// The 🔑 My SSH keys window — the only part of Northstar that looks in ~/.ssh
-// (Northstar's own SSH uses only a key file set on a connection, and keeps its
+// The 🔑 My SSH keys window — the only part of QuietSignal that looks in ~/.ssh
+// (QuietSignal's own SSH uses only a key file set on a connection, and keeps its
 // known_hosts in its own data folder) — is off unless "Show my SSH keys" is
 // ticked in Settings → Security (Settings.SSHKeys); off, ~/.ssh isn't read and
 // its menu items are hidden.
 //
-// sshOff (off): when true Northstar uses no SSH at all: no SSH terminals, SFTP,
+// sshOff (off): when true QuietSignal uses no SSH at all: no SSH terminals, SFTP,
 // tunnels, log tailing, remote compare or SSH logins in tests, and git
 // (fetch, pull request reviews) runs with SSH blocked, so it never starts ssh,
 // which would read ~/.ssh and could add to ~/.ssh/known_hosts.
@@ -21,7 +21,7 @@ import (
 
 const sshOff = false
 
-var errSSHOff = errors.New("SSH is switched off in this version of Northstar")
+var errSSHOff = errors.New("SSH is switched off in this version of QuietSignal")
 
 // gitEnv is the environment for running git: no prompts and, while SSH is
 // off, no ssh ("false" is a shell built-in, so it also works in Git for
@@ -37,7 +37,7 @@ func gitEnv(extra ...string) []string {
 // gitSSHHint explains a failed fetch from an SSH remote while SSH is off.
 func gitSSHHint(out string) string {
 	if sshOff && (strings.Contains(out, "Could not read from remote") || strings.Contains(out, "unable to fork") || strings.Contains(out, "ssh:")) {
-		return out + " — SSH is switched off in Northstar, so git can't use git@… / ssh:// remotes here; use an https:// remote."
+		return out + " — SSH is switched off in QuietSignal, so git can't use git@… / ssh:// remotes here; use an https:// remote."
 	}
 	return out
 }

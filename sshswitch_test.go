@@ -89,7 +89,7 @@ func TestSSHSwitchedOff(t *testing.T) {
 	}
 }
 
-// git, run the way Northstar runs it, never starts ssh (which reads ~/.ssh and
+// git, run the way QuietSignal runs it, never starts ssh (which reads ~/.ssh and
 // may add to ~/.ssh/known_hosts) — checked with a fake ssh that leaves a mark.
 func TestGitNeverStartsSSH(t *testing.T) {
 	if !sshOff {

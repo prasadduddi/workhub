@@ -1,7 +1,7 @@
 'use strict';
 // 🌐 API page — a small Postman. Saved requests in folders, environments of
 // {{variables}} (DEV / UAT / PROD…), a history, and the answer pretty-printed.
-// Northstar sends the request (no browser CORS limits); everything is kept with
+// QuietSignal sends the request (no browser CORS limits); everything is kept with
 // your data, encrypted. Variables are filled in here, before sending.
 
 const Api = {

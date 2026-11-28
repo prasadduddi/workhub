@@ -4,8 +4,8 @@ package main
 // (WebView2) window where you log in as usual — SSO and MFA included. Every
 // Jira request is then made from inside that window, so Jira sees your normal
 // session; no token is needed and no cookie leaves the window. The window
-// stays open hidden while Northstar runs, a keep-alive stops the session going
-// idle, and the login is kept in Northstar's own WebView2 profile, so after a
+// stays open hidden while QuietSignal runs, a keep-alive stops the session going
+// idle, and the login is kept in QuietSignal's own WebView2 profile, so after a
 // restart it usually signs in again by itself.
 
 import (
@@ -26,7 +26,7 @@ var (
 	jiraWinFetch func(url string) (status int, body string, err error)
 )
 
-var errNoJiraWin = errors.New("“Sign in with browser” works in Northstar-Desktop.exe — in the web version use an API token or personal access token")
+var errNoJiraWin = errors.New("“Sign in with browser” works in QuietSignal-Desktop.exe — in the web version use an API token or personal access token")
 
 var (
 	jiraSess struct {
@@ -137,7 +137,7 @@ func checkJiraSession(cfg JiraConfig) (string, error) {
 	return name, nil
 }
 
-// jiraKeepAlive opens the hidden window when Northstar starts and touches the
+// jiraKeepAlive opens the hidden window when QuietSignal starts and touches the
 // session every few minutes so it doesn't time out while you aren't using Jira.
 func (a *App) jiraKeepAlive() {
 	time.Sleep(5 * time.Second) // the Desktop window sets jiraWinFetch as it opens

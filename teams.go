@@ -4,7 +4,7 @@ package main
 // Graph, with an app your IT registers in Entra ID (a public client with
 // delegated Chat.ReadWrite, User.Read, User.ReadBasic.All, offline_access).
 // Sign-in is Microsoft's device code flow — you see a code, open the Microsoft
-// page and sign in there; Northstar never sees your password. The refresh token
+// page and sign in there; QuietSignal never sees your password. The refresh token
 // stays here (never sent to the page). With it: forward a thread message to a
 // person or group chat (pictures included) and bring chat messages into a
 // thread (pictures too). Without it, the page uses Teams links and the clipboard.
@@ -472,7 +472,7 @@ func (a *App) handleTeamsImport(w http.ResponseWriter, r *http.Request) {
 		if !want[m.ID] {
 			continue
 		}
-		body := reHostedImg.ReplaceAllStringFunc(m.HTML, func(tag string) string { // pictures: kept in Northstar's file store
+		body := reHostedImg.ReplaceAllStringFunc(m.HTML, func(tag string) string { // pictures: kept in QuietSignal's file store
 			src := strings.ReplaceAll(reHostedImg.FindStringSubmatch(tag)[1], "&amp;", "&")
 			var b []byte
 			if a.graph("GET", strings.TrimPrefix(src, teamsGraph), nil, &b) != nil || len(b) == 0 {

@@ -28,7 +28,7 @@ type Event struct {
 	Update time.Time `json:"updated"`
 }
 
-// OutlookEvent is a meeting read from Outlook (never changed by Northstar).
+// OutlookEvent is a meeting read from Outlook (never changed by QuietSignal).
 type OutlookEvent struct {
 	Subject   string    `json:"subject"`
 	Start     time.Time `json:"start"`

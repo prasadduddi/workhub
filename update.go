@@ -1,6 +1,6 @@
 package main
 
-// Updates: Northstar asks GitHub for the latest release (at start-up, at most
+// Updates: QuietSignal asks GitHub for the latest release (at start-up, at most
 // every few hours, and from "Check for updates") and, when you agree, replaces
 // its own exe with the new one and restarts. Your data is in another folder
 // and is not touched. Only the public release page is read; nothing is sent.
@@ -65,7 +65,7 @@ func latestRelease(force bool) (*releaseInfo, error) {
 	}
 	req, _ := http.NewRequest("GET", u, nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "Northstar/"+version)
+	req.Header.Set("User-Agent", "QuietSignal/"+version)
 	resp, err := updClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't reach GitHub (%v) — a company proxy may block it; open the releases page in your browser instead", err)
@@ -157,12 +157,12 @@ func isNewer(tag string, published time.Time, cur string) bool {
 	return false
 }
 
-// exeName is the file to replace: Northstar-web.exe or Northstar-Desktop.exe.
+// exeName is the file to replace: QuietSignal-web.exe or QuietSignal-Desktop.exe.
 func exeName() string {
 	if isDesktop {
-		return "Northstar-Desktop.exe"
+		return "QuietSignal-Desktop.exe"
 	}
-	return "Northstar-web.exe"
+	return "QuietSignal-web.exe"
 }
 
 func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
@@ -248,7 +248,7 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	a.restartAs(exe)
 }
 
-// handleRestart restarts Northstar (menu: File → Restart Northstar): the same
+// handleRestart restarts QuietSignal (menu: File → Restart QuietSignal): the same
 // program starts again and the page reopens the connections that were open.
 func (a *App) handleRestart(w http.ResponseWriter, r *http.Request) {
 	exe, err := os.Executable()
@@ -295,7 +295,7 @@ func (a *App) restartAs(exe string) {
 		cmd := exec.Command(exe, os.Args[1:]...)
 		cmd.Env = append(os.Environ(), "WORKHUB_RESTART=1")
 		if err := cmd.Start(); err != nil {
-			fmt.Println("Restart failed, please start Northstar again:", err)
+			fmt.Println("Restart failed, please start QuietSignal again:", err)
 		}
 		os.Exit(0)
 	}()
@@ -304,7 +304,7 @@ func (a *App) restartAs(exe string) {
 // download saves url to path, checking it is a Windows program.
 func download(url, path string) error {
 	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("User-Agent", "Northstar/"+version)
+	req.Header.Set("User-Agent", "QuietSignal/"+version)
 	resp, err := (&http.Client{Timeout: 10 * time.Minute, Transport: updClient.Transport}).Do(req)
 	if err != nil {
 		return err
@@ -347,7 +347,7 @@ func cleanOldExe() {
 var canSelfUpdate = runtime.GOOS == "windows" // tests switch it on
 //
 // A newer release is downloaded quietly next to the running exe
-// (Northstar-Desktop.exe.next, with its version in .next.ver) but not
+// (QuietSignal-Desktop.exe.next, with its version in .next.ver) but not
 // installed: nothing changes until you choose Install, which then only has to
 // swap the files. Switched off with Settings → "Download updates in the background".
 

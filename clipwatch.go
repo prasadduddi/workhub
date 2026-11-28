@@ -241,7 +241,7 @@ func (a *App) watchScreenshots() {
 	}
 }
 
-// handleClipboardText: GET /api/clipboard/text — the clipboard's text, read by Northstar itself, so the page
+// handleClipboardText: GET /api/clipboard/text — the clipboard's text, read by QuietSignal itself, so the page
 // never has to ask the browser (whose "Allow / Block" box would appear every time).
 func (a *App) handleClipboardText(w http.ResponseWriter, r *http.Request) {
 	t, err := readClipboard()

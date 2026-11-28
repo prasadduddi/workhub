@@ -35,10 +35,10 @@ function sanitizeHTML(html) {
         let h = el.getAttribute('href') || '';
         const own = h.match(/^https?:\/\/(?:127\.0\.0\.1|(?:[\w-]+\.)?localhost):\d+(\/api\/props\/files\/[0-9a-f]+(?:\?download=1)?)$/);
         if (own) el.setAttribute('href', h = own[1]); // a file link saved with the app's old address: keep it working at the new one
-        if (/^\/api\/props\/files\/[0-9a-f]+(\?download=1)?$/.test(h)) { /* a file in Northstar (a recording's download link) */ }
+        if (/^\/api\/props\/files\/[0-9a-f]+(\?download=1)?$/.test(h)) { /* a file in QuietSignal (a recording's download link) */ }
         else if (!/^(https?:|mailto:)/i.test(h)) el.removeAttribute('href'); else { el.target = '_blank'; el.rel = 'noopener'; }
       }
-      if (['VIDEO', 'AUDIO'].includes(el.tagName)) { // only recordings kept in Northstar, never from the web
+      if (['VIDEO', 'AUDIO'].includes(el.tagName)) { // only recordings kept in QuietSignal, never from the web
         if (!FILE_SRC.test(el.getAttribute('src') || '')) el.remove(); else el.replaceChildren();
         continue;
       }
@@ -104,6 +104,35 @@ function slackType(box, ch) {
   const r = document.createRange(); r.setStart(node, start); r.setEnd(node, sel.anchorOffset); r.deleteContents(); r.insertNode(el);
   const after = document.createTextNode('\u200B'); el.after(after);
   const c = document.createRange(); c.setStartAfter(after); c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+}
+
+// Slack lists: "* ", "- " or "• " at the start of a line starts a bulleted
+// list, "1. " a numbered one. true = it did.
+function slackList(box) {
+  const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return false;
+  const node = sel.anchorNode; if (node?.nodeType !== 3 || !box.contains(node) || node.parentElement.closest('li, pre, code')) return false;
+  const par = node.parentElement; if (par !== box && !['DIV', 'P'].includes(par.tagName)) return false;
+  let prev = node.previousSibling; // only at the start of a line: nothing before it but a line break
+  while (prev && prev.nodeType === 3 && !prev.data.replace(/\u200B/g, '')) prev = prev.previousSibling;
+  if (prev && prev.nodeName !== 'BR') return false;
+  const m = node.data.slice(0, sel.anchorOffset).replace(/\u200B/g, '').match(/^([*•-]|1[.)])[ \u00A0]$/); if (!m) return false;
+  const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, sel.anchorOffset); r.deleteContents();
+  if (prev) { // a line after a line break: make it a paragraph of its own first, so only it becomes the list
+    const c = document.createRange(); c.setStartAfter(prev); c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+    prev.remove(); document.execCommand('insertParagraph');
+  }
+  document.execCommand(m[1].startsWith('1') ? 'insertOrderedList' : 'insertUnorderedList');
+  return true;
+}
+// Shift+Enter in a list: the next bullet; on an empty bullet: the list ends.
+function slackListEnter(e) {
+  if (e.key !== 'Enter' || !e.shiftKey || e.isComposing) return false;
+  const sel = getSelection(), li = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('li');
+  if (!li || !e.target.closest?.('.tbox, .tbody[contenteditable=true]')?.contains(li)) return false;
+  e.preventDefault();
+  if (!li.textContent.replace(/\u200B/g, '').trim()) document.execCommand(li.parentElement.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+  else document.execCommand('insertParagraph');
+  return true;
 }
 
 const Work = {
@@ -295,7 +324,7 @@ const Work = {
           <div class="tcompose">
             <button id="tplus" type="button" class="tplus" title="Attach — copied text or a script as a file, or files from this PC">+</button>
             <div class="tcol">${FMT_BAR}
-              <div id="tbox" class="tbox" contenteditable="true" spellcheck="true" data-placeholder="Message ${esc(w.title)}" title="Enter posts · Shift+Enter new line · ↑ edits your last post · *bold* _italic_ \`code\` :emoji: · paste screenshots, drop files, Outlook emails or Word documents"></div>
+              <div id="tbox" class="tbox" contenteditable="true" spellcheck="true" data-placeholder="Message ${esc(w.title)}" title="Enter posts · Shift+Enter new line · ↑ edits your last post · *bold* _italic_ \`code\` :emoji: · * or - then a space starts a list · paste screenshots, drop files, Outlook emails or Word documents"></div>
             </div>
             <button id="tsend" class="primary" title="Post (Enter)">Post</button>
           </div>
@@ -768,6 +797,7 @@ document.addEventListener('selectionchange', fmtState);
 page.addEventListener('input', e => { if (e.target.id === 'workTitle') Work.saveHeader(); });
 page.addEventListener('change', e => { if (e.target.id === 'workStatus') Work.saveHeader(); });
 page.addEventListener('keydown', e => {
+  if (slackListEnter(e)) return;
   if (e.target.id === 'tbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); return Work.send(); }
   // ↑ in an empty box edits your last message (as in Slack)
   if (e.target.id === 'tbox' && e.key === 'ArrowUp' && !e.target.textContent.trim() && !e.target.querySelector('img')) {
@@ -795,6 +825,7 @@ page.addEventListener('keydown', e => {
 page.addEventListener('input', e => {
   const box = e.target.closest?.('.tbox, .tbody[contenteditable=true]'); if (!box) return;
   if (e.inputType === 'insertText' && e.data && /[*_~`:]/.test(e.data.slice(-1))) slackType(box, e.data.slice(-1));
+  if (e.inputType === 'insertText' && e.data === ' ') slackList(box);
   if (box.id === 'tbox' && Work.current) { clearTimeout(Work.draftT); Work.draftT = setTimeout(() => Drafts.set(Work.current.id, box.textContent.trim() || box.querySelector('img') ? box.innerHTML : ''), 400); }
 });
 page.addEventListener('click', async e => {
@@ -872,7 +903,7 @@ page.addEventListener('click', async e => {
     }
     if (pact === 'more') return postMenu(p, postEl, pactEl.getBoundingClientRect());
   }
-  // Links in posts open in the browser; links to Northstar posts open them here.
+  // Links in posts open in the browser; links to QuietSignal posts open them here.
   const a = e.target.closest('.tbody a[href], a.tcard[data-ext]');
   if (a && !e.target.closest('[contenteditable=true]')) {
     e.preventDefault();
@@ -1104,8 +1135,11 @@ const QuickNote = {
       d.close();
       try { await Work.post('note', { html }, id); toast(`📝 Posted to “${Work.list.find(w => w.id === id)?.title}”`); } catch (err) { toast(err.message, true); }
     };
-    box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); post(); } });
-    box.addEventListener('input', e => { if (e.inputType === 'insertText' && e.data && /[*_~`:]/.test(e.data.slice(-1))) slackType(box, e.data.slice(-1)); });
+    box.addEventListener('keydown', e => { if (slackListEnter(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); post(); } });
+    box.addEventListener('input', e => {
+      if (e.inputType === 'insertText' && e.data && /[*_~`:]/.test(e.data.slice(-1))) slackType(box, e.data.slice(-1));
+      if (e.inputType === 'insertText' && e.data === ' ') slackList(box);
+    });
     d.addEventListener('click', e => { const b = e.target.closest('button[value]'); if (b) b.value === 'post' ? post() : d.close(); });
     d.addEventListener('close', () => d.remove());
     box.focus();

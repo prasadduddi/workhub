@@ -39,7 +39,7 @@ func TestDuplicateClipboardSkipped(t *testing.T) {
 func TestOwnLinkNeverCaptured(t *testing.T) {
 	s, _ := OpenStore(t.TempDir())
 	if c, _ := s.Ingest("http://127.0.0.1:47950/?t=0123456789abcdef0123456789abcdef", "clipboard", ""); c != nil {
-		t.Fatal("Northstar's own sign-in link was captured")
+		t.Fatal("QuietSignal's own sign-in link was captured")
 	}
 	c, es := s.Ingest("see http://127.0.0.1:47950/?t=0123456789abcdef0123456789abcdef and ssh ops@app-03.test.example.com", "paste", "")
 	if c == nil || strings.Contains(c.Text, "0123456789abcdef") {

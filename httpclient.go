@@ -2,7 +2,7 @@ package main
 
 // 🌐 API page: a small Postman. Saved requests (in folders), environments of
 // {{variables}} and a history, all kept with your data (encrypted). Requests
-// are sent by Northstar itself, so browser CORS rules don't get in the way.
+// are sent by QuietSignal itself, so browser CORS rules don't get in the way.
 // Variables are filled in by the page; this side only sends.
 
 import (
@@ -231,7 +231,7 @@ func buildHTTPRequest(ctx context.Context, in sendInput) (*http.Request, error) 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Northstar/"+version)
+	req.Header.Set("User-Agent", "QuietSignal/"+version)
 	if ct := contentTypes[in.BodyType]; ct != "" && body != nil {
 		req.Header.Set("Content-Type", ct)
 	}

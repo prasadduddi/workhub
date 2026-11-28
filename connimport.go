@@ -36,7 +36,7 @@ type ImportConn struct {
 	KeyFile  string            `json:"key_file,omitempty"`
 	Env      string            `json:"env,omitempty"`
 	Extra    map[string]string `json:"extra,omitempty"`
-	Exists   bool              `json:"exists,omitempty"` // already in Northstar
+	Exists   bool              `json:"exists,omitempty"` // already in QuietSignal
 }
 
 var sourceLabel_ = map[string]string{"dbeaver": "DBeaver", "putty": "PuTTY", "filezilla": "FileZilla", "sqldeveloper": "SQL Developer"}
@@ -161,7 +161,7 @@ func puttySession(name string, v map[string]string) (ImportConn, bool) {
 	if ic.Protocol == "ssh" && ic.Port == 22 {
 		ic.Port = 0
 	}
-	// PortForwardings "L1522=dbhost:1521,L8080=web:80" → Northstar tunnels "1522:dbhost:1521,…"
+	// PortForwardings "L1522=dbhost:1521,L8080=web:80" → QuietSignal tunnels "1522:dbhost:1521,…"
 	var fw []string
 	for _, f := range strings.Split(v["PortForwardings"], ",") {
 		f = strings.TrimSpace(f)

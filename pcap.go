@@ -1,10 +1,10 @@
 package main
 
 // 📡 Capture traffic on a server (right-click a server): tcpdump runs there
-// over SSH and writes a pcap to its output; Northstar reads it as it arrives,
+// over SSH and writes a pcap to its output; QuietSignal reads it as it arrives,
 // lists the packets Wireshark-style and keeps the file for "Save .pcap" (open
 // it in Wireshark). sudo: with the server's saved password when it has one
-// (sudo -S), else sudo -n; none for root. Northstar's own SSH connection is
+// (sudo -S), else sudo -n; none for root. QuietSignal's own SSH connection is
 // left out by default.
 
 import (
@@ -99,7 +99,7 @@ func explainCaptureErr(line string) (string, bool) {
 	case strings.Contains(l, "listening on"):
 		return "", false
 	case strings.Contains(l, "a password is required"), strings.Contains(l, "a terminal is required"):
-		return "sudo needs a password: save this server's password in Northstar (Edit…), or untick “use sudo” if your user may capture", true
+		return "sudo needs a password: save this server's password in QuietSignal (Edit…), or untick “use sudo” if your user may capture", true
 	case strings.Contains(l, "incorrect password"), strings.Contains(l, "sorry, try again"):
 		return "sudo refused the saved password", true
 	case strings.Contains(l, "not in the sudoers"), strings.Contains(l, "not allowed to execute"):

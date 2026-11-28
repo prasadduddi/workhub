@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Windows check (GitHub Actions, windows-latest): Northstar-web runs, every page opens without page
+"""Windows check (GitHub Actions, windows-latest): QuietSignal-web runs, every page opens without page
 errors, and the Windows-only parts answer (native clipboard, workspaces, support report).
 
   win_smoke.py <url-with-token>

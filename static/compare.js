@@ -22,7 +22,7 @@ const Compare = {
   // Read a side as text: { text, eol, binary }.
   async read(s) {
     if (s.kind === 'remote') {
-      const e = byId(s.id); if (!e) throw new Error('That server is no longer in Northstar');
+      const e = byId(s.id); if (!e) throw new Error('That server is no longer in QuietSignal');
       if (needsCreds(e) && !this.creds[e.id]) { const c = await askCreds(e); if (!c) throw new Error('No login for ' + e.host); this.creds[e.id] = c; }
       const d = await api('POST', '/api/compare/remote', { id: e.id, path: s.path, ...(this.creds[e.id] || {}) });
       if (d.binary) return { binary: true, size: d.size };
@@ -105,13 +105,19 @@ const Compare = {
     let d = $('#cmpDlg');
     if (d) { if (!d.open) d.showModal(); return d; }
     d = Object.assign(document.createElement('dialog'), { id: 'cmpDlg', className: 'cmpdlg' });
-    d.innerHTML = `<div class="cmp-head"><b class="cmp-title">⇆ Compare</b><div class="cmp-tools"></div><span class="spacer"></span><button class="icon" data-cclose title="Close (Esc)">✕</button></div><div class="cmp-body"></div>`;
+    const pop = typeof Popout !== 'undefined' && !Popout.me ? `<button class="icon winbtn" data-cpop aria-label="Open in a new window" title="Open this compare in a new window">${ICON_NEWWIN}</button>` : '';
+    d.innerHTML = `<div class="cmp-head"><b class="cmp-title">⇆ Compare</b><div class="cmp-tools"></div><span class="spacer"></span>${pop}<button class="icon" data-cclose title="Close (Esc)">✕</button></div><div class="cmp-body"></div>`;
     document.body.append(d);
     d.addEventListener('click', e => this.click(e));
     d.addEventListener('dblclick', e => this.dbl(e));
     d.addEventListener('change', e => this.change(e));
     d.addEventListener('keydown', e => {
       if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); this.jump(e.key === 'ArrowDown' ? 1 : -1); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && this.st?.mode === 'file' && !e.target.closest('input, textarea')) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(false); }
+        if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.undo(true); }
+      }
       if (e.key === 'Enter' && (e.target.classList.contains('cmp-in') || e.target.classList.contains('cmp-rpath'))) $('[data-cgo]', d)?.click();
     });
     d.addEventListener('cancel', async e => { e.preventDefault(); if (await this.okToClose()) d.close(); });
@@ -132,7 +138,7 @@ const Compare = {
     }
     const prev = this.st?.mode === 'dir' ? this.st : back;
     this.st = { mode: 'file', a, b, back: prev, opts: this.st?.opts || this.opts(),
-      file: { A: ra.text.replace(/\r\n/g, '\n').split('\n'), B: rb.text.replace(/\r\n/g, '\n').split('\n'), eolA: ra.eol, eolB: rb.eol, dirtyA: false, dirtyB: false, cur: -1 } };
+      file: { A: ra.text.replace(/\r\n/g, '\n').split('\n'), B: rb.text.replace(/\r\n/g, '\n').split('\n'), eolA: ra.eol, eolB: rb.eol, dirtyA: false, dirtyB: false, cur: -1, sel: -1, undo: [], redo: [] } };
     this.diffFiles();
   },
   opts() { const d = { ws: false, cs: false, only: false, mask: true }; try { return { ...d, ...JSON.parse(localStorage.getItem('cmpOpts')) }; } catch { return d; } },
@@ -145,7 +151,7 @@ const Compare = {
     // rows: pair deletions with insertions as "changed" lines
     const rows = [];
     for (let i = 0; i < ops.length;) {
-      if (ops[i].t === '=') { rows.push({ t: 'same', a: ops[i].a, b: ops[i].b }); i++; continue; }
+      if (ops[i].t === '=') { rows.push({ t: f.A[ops[i].a] === f.B[ops[i].b] ? 'same' : 'minor', a: ops[i].a, b: ops[i].b }); i++; continue; } // minor: only spaces / case differ (ignored)
       const dels = [], ins = [];
       while (i < ops.length && ops[i].t !== '=') { (ops[i].t === '-' ? dels : ins).push(ops[i]); i++; }
       for (let k = 0; k < Math.max(dels.length, ins.length); k++) {
@@ -155,50 +161,94 @@ const Compare = {
     }
     // blocks: runs of non-same rows
     const blocks = [];
-    rows.forEach((r, i) => { if (r.t === 'same') return; const last = blocks.at(-1); if (last && last.end === i - 1) last.end = i; else blocks.push({ start: i, end: i }); r.blk = blocks.length - 1; });
+    rows.forEach((r, i) => { if (r.t === 'same' || r.t === 'minor') return; const last = blocks.at(-1); if (last && last.end === i - 1) last.end = i; else blocks.push({ start: i, end: i }); r.blk = blocks.length - 1; });
     Object.assign(f, { rows, blocks });
     if (f.cur >= blocks.length) f.cur = blocks.length - 1;
     this.renderFiles();
   },
 
+  // a big toolbar button: the sign over its name
+  tb(attr, ic, label, title, on) { return `<button class="cmp-tb${on ? ' on' : ''}" ${attr} title="${esc(title)}"${on != null ? ` aria-pressed="${!!on}"` : ''}><span class="ic">${ic}</span><span>${label}</span></button>`; },
+
   renderFiles() {
     const d = this.dlg(), { a, b, file: f, opts: o, back } = this.st;
-    $('.cmp-title', d).textContent = '⇆ Compare files';
-    $('.cmp-tools', d).innerHTML = `${back ? '<button data-cact="back" title="Back to the folder compare">◀ Folders</button>' : ''}
-      <button data-cact="prev" title="Previous difference (Alt+↑)">▲</button><button data-cact="next" title="Next difference (Alt+↓)">▼</button>
-      <span class="cmp-count">${f.blocks.length ? `${f.cur >= 0 ? f.cur + 1 + ' / ' : ''}${f.blocks.length} difference${f.blocks.length > 1 ? 's' : ''}` : '✓ Same'}</span>
-      <label title="Spaces and tabs don't count"><input type="checkbox" data-copt="ws" ${o.ws ? 'checked' : ''}> Ignore whitespace</label>
-      <label><input type="checkbox" data-copt="cs" ${o.cs ? 'checked' : ''}> Ignore case</label>
-      <label title="Hide the lines that are the same (3 lines of context kept)"><input type="checkbox" data-copt="only" ${o.only ? 'checked' : ''}> Only differences</label>
-      <label title="Show password=, secret=, token=… values as dots (a changed value still shows as a difference)"><input type="checkbox" data-copt="mask" ${o.mask ? 'checked' : ''}> Hide passwords</label>
-      <button data-cact="swap" title="Swap left and right">⇄ Swap</button>`;
-    const side = (s, dirty, which) => `<div class="cmp-name ${dirty ? 'dirty' : ''}" title="${esc(s.label || s.path)}"><span>${s.kind === 'remote' ? '🖥 ' + esc(s.label) + ' <small class="muted">(read-only)</small>' : esc(s.path)}</span>${dirty ? `<button class="primary" data-cact="save${which}">💾 Save</button>` : ''}</div>`;
-    const ctx = 3, show = f.rows.map((r, i) => !o.only || f.rows.slice(Math.max(0, i - ctx), i + ctx + 1).some(x => x.t !== 'same'));
+    $('.cmp-title', d).textContent = '⇆ Text compare';
+    const sep = '<span class="cmp-tsep"></span>';
+    $('.cmp-tools', d).innerHTML = (back ? this.tb('data-cact="back"', '📁', 'Folders', 'Back to the folder compare') + sep : '') +
+      this.tb('data-cact="all"', '≡', 'All', 'Show every line', !o.only) + this.tb('data-cact="diffs"', '≠', 'Diffs', 'Only the differences (3 lines of context)', o.only) + sep +
+      this.tb('data-cact="prev"', '▲', 'Prev', 'Previous difference section (Alt+↑)') + this.tb('data-cact="next"', '▼', 'Next', 'Next difference section (Alt+↓)') + sep +
+      this.tb(`data-cact="undo" ${f.undo?.length ? '' : 'disabled'}`, '↶', 'Undo', 'Undo the last copy across (Ctrl+Z)') +
+      this.tb(`data-cact="redo" ${f.redo?.length ? '' : 'disabled'}`, '↷', 'Redo', 'Redo (Ctrl+Y)') + sep +
+      this.tb('data-copt="ws"', '␣', 'Spaces', 'Ignore spaces and tabs (such lines show in blue)', o.ws) + this.tb('data-copt="cs"', 'Aa', 'Case', 'Ignore upper / lower case (such lines show in blue)', o.cs) +
+      this.tb('data-copt="mask"', '••', 'Passwords', 'Show password=, secret=, token=… values as dots (a changed value still shows as a difference)', o.mask) + sep +
+      this.tb('data-cact="swap"', '⇄', 'Swap', 'Swap left and right');
+    const eol = e => e === '\r\n' ? 'Windows (CRLF)' : 'Unix (LF)';
+    const side = (s, lines, e, dirty, which) => `<div class="cmp-pside ${dirty ? 'dirty' : ''}">
+        <div class="cmp-path" title="${esc(s.label || s.path)}"><span>${s.kind === 'remote' ? '🖥 ' + esc(s.label) : esc(s.path)}</span>${dirty ? `<button class="primary" data-cact="save${which}">💾 Save</button>` : ''}</div>
+        <div class="cmp-meta">${lines.length} lines · ${eol(e)}${s.kind === 'remote' ? ' · read-only' : ''}${dirty ? ' · <b>changed, not saved</b>' : ''}</div></div>`;
+    const ctx = 3, show = f.rows.map((r, i) => !o.only || f.rows.slice(Math.max(0, i - ctx), i + ctx + 1).some(x => x.t !== 'same' && x.t !== 'minor'));
+    const hide = o.mask ? maskSecrets : x => x;
     let html = '', hidden = 0;
     const flush = () => { if (hidden) { html += `<tr class="cmp-skip"><td colspan="5">⋯ ${hidden} same line${hidden > 1 ? 's' : ''}</td></tr>`; hidden = 0; } };
     f.rows.forEach((r, i) => {
       if (!show[i]) { hidden++; return; }
       flush();
-      const hide = o.mask ? maskSecrets : x => x;
       const la = r.a != null ? hide(f.A[r.a]) : null, lb = r.b != null ? hide(f.B[r.b]) : null;
-      const [ha, hb] = r.t === 'chg' ? charDiff(la, lb) : [la != null ? esc(la) : '', lb != null ? esc(lb) : ''];
-      const first = r.t !== 'same' && f.blocks[r.blk].start === i;
-      const cur = r.t !== 'same' && r.blk === f.cur ? ' cur' : '';
-      html += `<tr class="cr ${r.t}${cur}" ${first ? `data-blk="${r.blk}"` : ''}><td class="ln">${r.a != null ? r.a + 1 : ''}</td><td class="tx">${ha || (la === '' ? ' ' : '')}</td>
-        <td class="gut">${first ? `${b.kind !== 'remote' ? `<button class="icon" data-cto="b" data-b="${r.blk}" title="Copy this change to the right →">→</button>` : ''}${a.kind !== 'remote' ? `<button class="icon" data-cto="a" data-b="${r.blk}" title="← Copy this change to the left">←</button>` : ''}` : ''}</td>
+      const [ha, hb] = r.t === 'chg' || r.t === 'minor' ? charDiff(la, lb) : [la != null ? esc(la) : '', lb != null ? esc(lb) : ''];
+      const first = r.blk != null && f.blocks[r.blk].start === i;
+      const cls = `cr ${r.t}${r.blk != null && r.blk === f.cur ? ' cur' : ''}${i === f.sel ? ' sel' : ''}`;
+      html += `<tr class="${cls}" data-row="${i}" ${first ? `data-blk="${r.blk}"` : ''}><td class="ln">${r.a != null ? r.a + 1 : ''}</td><td class="tx">${ha || (la === '' ? ' ' : '')}</td>
+        <td class="gut">${first ? `${b.kind !== 'remote' ? `<button class="icon" data-cto="b" data-b="${r.blk}" title="Copy this section to the right →">➜</button>` : ''}${a.kind !== 'remote' ? `<button class="icon flip" data-cto="a" data-b="${r.blk}" title="← Copy this section to the left">➜</button>` : ''}` : ''}</td>
         <td class="ln">${r.b != null ? r.b + 1 : ''}</td><td class="tx">${hb || (lb === '' ? ' ' : '')}</td></tr>`;
     });
     flush();
-    const n = f.rows.length || 1;
-    const marks = f.blocks.map((bk, i) => { const t = f.rows[bk.start].t; return `<i class="mk ${t}" data-jb="${i}" style="top:${bk.start / n * 100}%;height:max(3px, ${(bk.end - bk.start + 1) / n * 100}%)"></i>`; }).join('');
-    $('.cmp-body', d).innerHTML = `<div class="cmp-names">${side(a, f.dirtyA, 'A')}<div class="cmp-gap"></div>${side(b, f.dirtyB, 'B')}</div>
-      <div class="cmp-files"><div class="cmp-scroll"><table class="cmp-tbl"><colgroup><col class="c-ln"><col><col class="c-gut"><col class="c-ln"><col></colgroup><tbody>${html}</tbody></table></div><div class="cmp-map" title="Where the differences are — click to jump">${marks}</div></div>`;
+    // the overview down the left: both files, the differences in red, where you are
+    const n = f.rows.length || 1, pos = (k, len) => `top:${k / n * 100}%;height:max(2px, ${len / n * 100}%)`;
+    const marks = f.blocks.map((bk, i) => {
+      const rows = f.rows.slice(bk.start, bk.end + 1), l = rows.some(r => r.a != null), rt = rows.some(r => r.b != null);
+      return `<i class="mk ${l ? 'd' : 'gap'} l" data-jb="${i}" style="${pos(bk.start, bk.end - bk.start + 1)}"></i><i class="mk ${rt ? 'd' : 'gap'} r" data-jb="${i}" style="${pos(bk.start, bk.end - bk.start + 1)}"></i>`;
+    }).join('');
+    const scroll = $('.cmp-scroll', d)?.scrollTop;
+    const diffs = f.blocks.length, eolDiff = f.eolA !== f.eolB;
+    $('.cmp-body', d).innerHTML = `<div class="cmp-names cmp-pbar">${side(a, f.A, f.eolA, f.dirtyA, 'A')}<div class="cmp-gap"></div>${side(b, f.B, f.eolB, f.dirtyB, 'B')}</div>
+      <div class="cmp-files"><div class="cmp-map" title="Overview — the differences in red; click to go there">${marks}<b class="cmp-view"></b></div>
+        <div class="cmp-scroll"><table class="cmp-tbl"><colgroup><col class="c-ln"><col><col class="c-gut"><col class="c-ln"><col></colgroup><tbody>${html}</tbody></table></div></div>
+      <div class="cmp-line" title="The selected line, left above right — click a line to show it here">${this.lineHTML()}</div>
+      <div class="cmp-status"><span>${diffs ? `<b class="bad">${diffs} difference section${diffs > 1 ? 's' : ''}</b>${f.cur >= 0 ? ` · section ${f.cur + 1}` : ''}` : '<b class="good">✓ Same</b>'}</span>
+        ${f.rows.some(r => r.t === 'minor') ? '<span class="minor">Blue: differs only in spaces or case</span>' : ''}
+        ${eolDiff ? '<span>Line endings differ</span>' : ''}<span class="spacer"></span>${f.undo?.length ? `<span>${f.undo.length} change${f.undo.length > 1 ? 's' : ''} — Ctrl+Z undoes</span>` : ''}</div>`;
+    const sc = $('.cmp-scroll', d);
+    if (scroll) sc.scrollTop = scroll;
+    const view = () => { const v = $('.cmp-view', d); if (!v) return; v.style.top = sc.scrollTop / sc.scrollHeight * 100 + '%'; v.style.height = Math.max(2, sc.clientHeight / sc.scrollHeight * 100) + '%'; };
+    sc.addEventListener('scroll', view); view();
+  },
+  // the selected row's two lines, one above the other, the changed characters marked
+  lineHTML() {
+    const f = this.st.file, r = f.rows[f.sel];
+    if (!r) return '<div class="cl"><span class="muted">Click a line to see it here, left above right.</span></div>';
+    const hide = this.st.opts.mask ? maskSecrets : x => x, la = r.a != null ? hide(f.A[r.a]) : null, lb = r.b != null ? hide(f.B[r.b]) : null;
+    const [ha, hb] = la != null && lb != null ? charDiff(la, lb) : [la != null ? esc(la) : '', lb != null ? esc(lb) : ''];
+    const row = (n, h, has) => `<div class="cl ${r.t}"><span class="ln">${has ? n + 1 : '—'}</span><span class="tx">${has ? h || ' ' : '<i class="muted">(no line on this side)</i>'}</span></div>`;
+    return row(r.a, ha, r.a != null) + row(r.b, hb, r.b != null);
+  },
+
+  // ↶ Undo / ↷ Redo for copies across: each copy keeps the lines as they were
+  snap() { const f = this.st.file; return { A: f.A.slice(), B: f.B.slice(), dirtyA: f.dirtyA, dirtyB: f.dirtyB }; },
+  undo(redo) {
+    const f = this.st?.file; if (!f) return;
+    const from = redo ? f.redo : f.undo, to = redo ? f.undo : f.redo;
+    if (!from?.length) return toast(redo ? 'Nothing to redo' : 'Nothing to undo');
+    to.push(this.snap());
+    Object.assign(f, from.pop());
+    this.diffFiles();
+    toast(redo ? 'Redone' : 'Undone');
   },
 
   jump(dir, to) {
     const f = this.st?.file; if (!f?.blocks.length) return;
     f.cur = to ?? ((f.cur + dir + f.blocks.length) % f.blocks.length);
     if (f.cur < 0) f.cur = 0;
+    f.sel = f.blocks[f.cur].start;
     this.renderFiles();
     $(`#cmpDlg tr[data-blk="${f.cur}"]`)?.scrollIntoView({ block: 'center' });
   },
@@ -206,6 +256,7 @@ const Compare = {
   // Copy a block's lines from one side over the other side's lines.
   copyBlock(bi, to) {
     const f = this.st.file, bk = f.blocks[bi], rows = f.rows.slice(bk.start, bk.end + 1);
+    f.undo.push(this.snap()); f.redo = []; // ↶ Undo puts it back
     const from = to === 'b' ? 'a' : 'b', src = to === 'b' ? f.A : f.B, dst = to === 'b' ? f.B : f.A;
     const srcLines = rows.filter(r => r[from] != null).map(r => src[r[from]]);
     const dstIdx = rows.filter(r => r[to] != null).map(r => r[to]);
@@ -239,9 +290,10 @@ const Compare = {
     const d = this.dlg(), st = this.st, es = st.entries;
     const count = k => es.filter(e => !e.dir && e.status === k).length;
     $('.cmp-title', d).textContent = '⇆ Compare folders';
-    $('.cmp-tools', d).innerHTML = `<div class="seg">${[['diff', 'Differences'], ['all', 'All'], ['same', 'Same']].map(([k, l]) => `<button data-cfilt="${k}" class="${st.filter === k ? 'active' : ''}">${l}</button>`).join('')}</div>
-      <span class="cmp-count"><span class="st-diff">≠ ${count('diff')}</span> · <span class="st-left">◀ ${count('left')}</span> · <span class="st-right">▶ ${count('right')}</span> · <span class="muted">= ${count('same')}</span></span>
-      <button data-cact="refresh" title="Compare again">↻</button><button data-cact="swap" title="Swap left and right">⇄ Swap</button>`;
+    const sep = '<span class="cmp-tsep"></span>';
+    $('.cmp-tools', d).innerHTML = this.tb('data-cfilt="all"', '≡', 'All', 'Every file', st.filter === 'all') + this.tb('data-cfilt="diff"', '≠', 'Diffs', 'Different files and files on one side only', st.filter === 'diff') +
+      this.tb('data-cfilt="same"', '=', 'Same', 'Only the files that are the same', st.filter === 'same') + sep +
+      this.tb('data-cact="refresh"', '↻', 'Refresh', 'Compare again') + this.tb('data-cact="swap"', '⇄', 'Swap', 'Swap left and right');
     const hiddenByParent = e => { for (let p = cmpParent(e.rel); p; p = cmpParent(p)) if (st.closed.has(p)) return true; return false; };
     const keep = e => st.filter === 'all' || (st.filter === 'same' ? e.status === 'same' : e.status !== 'same');
     const icon = { same: '=', diff: '≠', left: '◀', right: '▶' };
@@ -257,7 +309,8 @@ const Compare = {
     }).join('');
     $('.cmp-body', d).innerHTML = `<div class="cmp-names"><div class="cmp-name" title="${esc(st.a.path)}"><span>📁 ${esc(st.a.path)}</span></div><div class="cmp-gap"></div><div class="cmp-name" title="${esc(st.b.path)}"><span>📁 ${esc(st.b.path)}</span></div></div>
       <div class="cmp-scroll"><table class="cmp-dirs"><colgroup><col><col class="c-inf"><col class="c-st"><col><col class="c-inf"></colgroup><tbody>${rows || `<tr><td colspan="5" class="empty">${st.filter === 'diff' ? '✓ No differences' : 'Nothing to show'}</td></tr>`}</tbody></table></div>
-      ${st.capped ? '<div class="muted tiny">Only the first 20 000 items were compared.</div>' : ''}`;
+      <div class="cmp-status"><span class="st-diff">≠ ${count('diff')} different</span><span class="st-left">◀ ${count('left')} only left</span><span class="st-right">▶ ${count('right')} only right</span><span>= ${count('same')} same</span>
+        <span class="spacer"></span><span class="muted">Red: different · Purple: on one side only · double-click a file to compare it</span>${st.capped ? '<span>Only the first 20 000 items were compared.</span>' : ''}</div>`;
   },
   async copyFile(rel, to) {
     const st = this.st, from = to === 'b' ? st.a : st.b, dest = to === 'b' ? st.b : st.a;
@@ -284,6 +337,7 @@ const Compare = {
   async click(e) {
     const d = $('#cmpDlg'), st = this.st;
     if (e.target.closest('[data-cclose]')) { if (await this.okToClose()) d.close(); return; }
+    if (e.target.closest('[data-cpop]')) { if (!st || !st.a) return toast('Choose the two sides first', true); return Popout.popPage('ref'); }
     const pc = e.target.closest('[data-cpc]');
     if (pc) {
       const r = await api('POST', pc.dataset.cpc === 'file' ? '/api/local/pickfile' : '/api/local/pick', { key: `compare-${pc.dataset.cpc === 'file' ? 'file' : 'folder'}-${pc.dataset.side}` }).catch(err => (toast(err.message, true), {}));
@@ -309,8 +363,15 @@ const Compare = {
     const dc = e.target.closest('[data-dcopy]'); if (dc) { e.stopPropagation(); return this.copyFile(dc.closest('[data-rel]').dataset.rel, dc.dataset.dcopy); }
     const dir = e.target.closest('tr[data-dir]');
     if (dir) { const k = dir.dataset.rel; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); return this.renderDirs(); }
-    const blk = e.target.closest('tr[data-blk]'); if (blk && st?.mode === 'file') return this.jump(0, +blk.dataset.blk);
+    const opt = e.target.closest('button[data-copt]');
+    if (opt && st?.opts) { st.opts[opt.dataset.copt] = !st.opts[opt.dataset.copt]; this.saveOpts(); return this.diffFiles(); }
+    const map = e.target.closest('.cmp-map');
+    if (map && !e.target.closest('[data-jb]')) { const sc = $('.cmp-scroll', d), r = map.getBoundingClientRect(); sc.scrollTop = (e.clientY - r.top) / r.height * sc.scrollHeight - sc.clientHeight / 2; return; }
+    const row = e.target.closest('tr[data-row]');
+    if (row && st?.mode === 'file' && !e.target.closest('button')) { st.file.sel = +row.dataset.row; $$('tr.sel', d).forEach(x => x.classList.remove('sel')); row.classList.add('sel'); $('.cmp-line', d).innerHTML = this.lineHTML(); }
     const a = e.target.closest('[data-cact]')?.dataset.cact; if (!a) return;
+    if (a === 'all' || a === 'diffs') { st.opts.only = a === 'diffs'; this.saveOpts(); return this.diffFiles(); }
+    if (a === 'undo' || a === 'redo') return this.undo(a === 'redo');
     if (a === 'prev') return this.jump(-1);
     if (a === 'next') return this.jump(1);
     if (a === 'saveA' || a === 'saveB') return this.saveSide(a.slice(-1));
@@ -319,6 +380,7 @@ const Compare = {
     if (a === 'swap') {
       if (st.mode === 'dir') { [st.a, st.b] = [st.b, st.a]; return this.loadDirs(); }
       const f = st.file;[st.a, st.b, f.A, f.B, f.eolA, f.eolB, f.dirtyA, f.dirtyB] = [st.b, st.a, f.B, f.A, f.eolB, f.eolA, f.dirtyB, f.dirtyA];
+      const flip = x => ({ A: x.B, B: x.A, dirtyA: x.dirtyB, dirtyB: x.dirtyA }); f.undo = f.undo.map(flip); f.redo = f.redo.map(flip);
       return this.diffFiles();
     }
   },

@@ -2,7 +2,7 @@
 // 🌐 API page: import Postman and Bruno collections (and their environments),
 // and export a folder as a Postman collection (which Bruno imports too).
 // Everything is read in the page from the files you pick; scripts (pre-request,
-// tests) are counted but not imported, as Northstar doesn't run them.
+// tests) are counted but not imported, as QuietSignal doesn't run them.
 
 const ApiImport = {
   // ---- the parsed form: { requests: [HTTPReq], envs: [{name, vars}], notes: [] } ----
@@ -227,7 +227,7 @@ const ApiImport = {
       const secrets = res.envs.reduce((n, e) => n + (e.secretsEmpty || 0), 0);
       const msg = [`Imported ${added} new request${added === 1 ? '' : 's'}${updated ? `, updated ${updated}` : ''} in ${folders} folder${folders === 1 ? '' : 's'}`,
         res.envs.length && `${res.envs.length} environment${res.envs.length > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
-      const notes = [sk.scripts && `${sk.scripts} with scripts/tests (not run in Northstar)`, sk.files && `${sk.files} file upload field(s) left out`, sk.other && `${sk.other} with an auth type Northstar doesn't have`,
+      const notes = [sk.scripts && `${sk.scripts} with scripts/tests (not run in QuietSignal)`, sk.files && `${sk.files} file upload field(s) left out`, sk.other && `${sk.other} with an auth type QuietSignal doesn't have`,
         secrets && `${secrets} secret variable(s) to fill in (⚙ Environments)`, res.bad.length && `not imported: ${res.bad.join(', ')}`].filter(Boolean);
       toast(msg + (notes.length ? ' · ' + notes.join(' · ') : ''), false);
     } catch (err) { toast('Import failed: ' + err.message, true); }
@@ -236,7 +236,7 @@ const ApiImport = {
   // ================= export a folder as a Postman v2.1 collection =================
   toPostman(folder) {
     const reqs = Api.reqs.filter(r => r.folder === folder || r.folder.startsWith(folder + '/'));
-    const root = { info: { name: folder.split('/').pop() || 'Northstar', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: [] };
+    const root = { info: { name: folder.split('/').pop() || 'QuietSignal', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: [] };
     const node = path => { let cur = root; for (const part of path) { let f = cur.item.find(x => x.name === part && x.item); if (!f) { f = { name: part, item: [] }; cur.item.push(f); } cur = f; } return cur; };
     for (const r of reqs) {
       const sub = r.folder === folder ? [] : r.folder.slice(folder.length + 1).split('/');

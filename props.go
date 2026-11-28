@@ -360,7 +360,7 @@ func (a *App) handlePropsFile(w http.ResponseWriter, r *http.Request) {
 	if !at.Image && disp == "inline" && !strings.HasPrefix(at.Mime, "text/") && !strings.HasPrefix(at.Mime, "video/") && !strings.HasPrefix(at.Mime, "audio/") && at.Mime != "application/pdf" {
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", at.Name))
 	}
-	if strings.Contains(at.Mime, "html") || strings.Contains(at.Mime, "svg") { // never run attached pages inside Northstar
+	if strings.Contains(at.Mime, "html") || strings.Contains(at.Mime, "svg") { // never run attached pages inside QuietSignal
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	}
 	_, _ = w.Write(data)

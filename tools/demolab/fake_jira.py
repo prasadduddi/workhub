@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend Jira (REST API subset) for the Northstar demo: issues with
+"""A pretend Jira (REST API subset) for the QuietSignal demo: issues with
 sub-tasks, linked CM- changes and pull requests. Token: "demo-token"."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

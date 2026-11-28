@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -70,13 +69,12 @@ func (rc recording) what() string {
 
 // readableTitle: a window title a person would recognise, not "window:123:0"
 // or a code like "DV4MsJujEEhePq6z5AzyFcj-hu-6ic".
-var reCodeLike = regexp.MustCompile(`^[\w:{}-]+$`)
-
 func readableTitle(l string) bool {
 	if l == "" || strings.HasPrefix(l, "window:") || strings.HasPrefix(l, "screen:") {
 		return false
 	}
-	return !(len(l) > 12 && reCodeLike.MatchString(l) && strings.ContainsAny(l, "0123456789"))
+	// a long word with digits and no spaces is a code, not a title (window titles have spaces)
+	return !(len(l) > 12 && !strings.ContainsAny(l, " \t") && strings.ContainsAny(l, "0123456789"))
 }
 
 // title: how the post describes it.
@@ -120,7 +118,10 @@ func (rc recording) name(w *WorkItem, now time.Time) string {
 }
 
 // nameSlug: a window title as a short file-name part ("Inbox – Outlook" → "inbox-outlook").
-func nameSlug(s string) string {
+func nameSlug(s string) string { return slugUpTo(s, 30) }
+
+// slugUpTo: s as a file-name part of at most about n letters, whole words.
+func slugUpTo(s string, n int) string {
 	var b strings.Builder
 	dash := false
 	for _, r := range strings.ToLower(s) {
@@ -131,11 +132,17 @@ func nameSlug(s string) string {
 			b.WriteByte('-')
 			dash = true
 		}
-		if b.Len() >= 30 {
+		if b.Len() >= n {
 			break
 		}
 	}
-	return strings.Trim(b.String(), "-")
+	out := strings.Trim(b.String(), "-")
+	if len(out) >= n { // cut at the last whole word
+		if i := strings.LastIndexByte(out, '-'); i > 0 {
+			out = out[:i]
+		}
+	}
+	return out
 }
 
 func fmtClock(sec int) string {
@@ -198,8 +205,8 @@ func (s *Store) AddRecording(at Attachment, rc recording, open string) (*WorkIte
 // open in the page (thread). The file goes to disk, not memory.
 func (a *App) handleRecording(w http.ResponseWriter, r *http.Request) {
 	tooBig := errors.New("the recording is larger than 300 MB")
-	r.Body = http.MaxBytesReader(w, r.Body, maxRecording+1<<20)
-	if err := r.ParseMultipartForm(1 << 20); err != nil { // fields in memory, the file in a temp file
+	r.Body = http.MaxBytesReader(w, r.Body, maxRecording+2*maxSpeechWAV+1<<20) // the video, and the sound for the transcript
+	if err := r.ParseMultipartForm(1 << 20); err != nil {                      // fields in memory, the file in a temp file
 		var mb *http.MaxBytesError
 		if errors.As(err, &mb) {
 			err = tooBig
@@ -261,7 +268,64 @@ func (a *App) handleRecording(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
-	writeJSON(w, map[string]any{"name": at.Name, "id": at.ID, "size": at.Size, "thread": t.ID, "title": t.Title})
+	res := map[string]any{"name": at.Name, "id": at.ID, "size": at.Size, "thread": t.ID, "title": t.Title}
+	if r.FormValue("transcribe") == "1" && len(t.Posts) > 0 {
+		if err := a.startTranscript(r, t, at, rc); err != nil {
+			res["transcript_error"] = err.Error()
+		} else {
+			res["transcribing"] = true
+		}
+	}
+	writeJSON(w, res)
+}
+
+// The sound for a transcript: 16 kHz mono 16-bit WAV, about 115 MB an hour.
+const maxSpeechWAV = 250 << 20
+
+// startTranscript keeps the meeting's sound (you.wav / others.wav) until the
+// transcript is written, and posts "writing…" under the recording.
+func (a *App) startTranscript(r *http.Request, t *WorkItem, at Attachment, rc recording) error {
+	dir := filepath.Join(a.dataDir, "speech-jobs", randomHex(8))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	n := 0
+	for _, k := range []string{"you", "others"} {
+		f, hdr, err := r.FormFile(k)
+		if err != nil {
+			continue
+		}
+		if hdr.Size > maxSpeechWAV {
+			f.Close()
+			continue
+		}
+		out, err := os.Create(filepath.Join(dir, k+".wav"))
+		if err == nil {
+			_, err = io.Copy(out, f)
+			if cerr := out.Close(); err == nil {
+				err = cerr
+			}
+		}
+		f.Close()
+		if err != nil {
+			_ = os.RemoveAll(dir)
+			return err
+		}
+		n++
+	}
+	if n == 0 {
+		_ = os.RemoveAll(dir)
+		return errors.New("no sound came with the recording")
+	}
+	rec := t.Posts[len(t.Posts)-1].ID
+	reply, err := a.store.AddPost(t.ID, Post{Kind: "note", Parent: rec, From: "Transcript",
+		HTML: "<p>📝 Writing the transcript on this PC… (a few minutes; nothing is sent anywhere)</p>"})
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return err
+	}
+	a.queueTranscript(speechJob{Thread: t.ID, Post: rec, Reply: reply.ID, File: at.ID, Dir: dir, Seconds: rc.Seconds, At: time.Now()})
+	return nil
 }
 
 // serveVideo plays a video or sound file straight from disk, with ranges so

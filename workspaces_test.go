@@ -28,7 +28,7 @@ func TestWorkspaces(t *testing.T) {
 	started := map[string]bool{}
 	old := startWorkspaceProc
 	defer func() { startWorkspaceProc = old }()
-	startWorkspaceProc = func(ws string, window, sample bool) error { // stands in for starting another Northstar
+	startWorkspaceProc = func(ws string, window, sample bool) error { // stands in for starting another QuietSignal
 		started[ws] = sample
 		dir := chosenDataDir(ws)
 		_ = os.MkdirAll(dir, 0o700)
@@ -124,7 +124,7 @@ func TestWorkspaces(t *testing.T) {
 		t.Fatal("focus should move capturing to Default")
 	}
 	if !(&App{workspace: "x", ownData: true}).activeWorkspace() {
-		t.Fatal("a Northstar started with its own data folder always captures")
+		t.Fatal("a QuietSignal started with its own data folder always captures")
 	}
 }
 
@@ -141,7 +141,7 @@ func TestSampleData(t *testing.T) {
 	}
 	roles := s.Settings().Demo.Roles
 	for _, e := range s.Entries() {
-		local := (e.Host == "127.0.0.1" || e.Host == "localhost") && roles[e.ID] != "" // a pretend server inside Northstar (demolab.go)
+		local := (e.Host == "127.0.0.1" || e.Host == "localhost") && roles[e.ID] != "" // a pretend server inside QuietSignal (demolab.go)
 		if e.Host != "" && !strings.HasSuffix(e.Host, ".example.com") && !local {
 			t.Fatalf("sample data must be made up: %s", e.Host)
 		}

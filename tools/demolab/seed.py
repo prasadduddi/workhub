@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fill a Northstar demo workspace with realistic but made-up data for a
+"""Fill a QuietSignal demo workspace with realistic but made-up data for a
 fictional customer ("Acme Bank"): browser bookmarks, servers, databases,
 tunnels, FTP, groups, naming rules, reference folders, a Git repo, a work
 item and Jira issues. Used by run-demo.sh; all names, hosts and passwords
 here are invented.
 
-  seed.py home <sim-dir>          write the fake browser bookmarks (before Northstar starts)
-  seed.py api  <sim-dir> <port>   fill Northstar through its API (after it starts)
+  seed.py home <sim-dir>          write the fake browser bookmarks (before QuietSignal starts)
+  seed.py api  <sim-dir> <port>   fill QuietSignal through its API (after it starts)
 """
 import json, os, subprocess, sys, time, urllib.request
 

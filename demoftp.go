@@ -56,7 +56,7 @@ func (f *demoFTP) conn(c net.Conn) {
 			s.pasv.Close()
 		}
 	}()
-	s.reply(220, "Acme Bank partner FTP (Northstar demo server, made-up files)")
+	s.reply(220, "Acme Bank partner FTP (QuietSignal demo server, made-up files)")
 	r := bufio.NewReader(c)
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(10 * time.Minute))

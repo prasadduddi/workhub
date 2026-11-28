@@ -1,7 +1,7 @@
 'use strict';
 // Folders page: a tree of plain folders and files kept for reference (JSON,
 // YAML, properties, schemas…). They live as ordinary files in
-// <data>/reference, so every Northstar version (and Explorer) sees them.
+// <data>/reference, so every QuietSignal version (and Explorer) sees them.
 // Saving over a file keeps the old copy; deleting moves it to
 // reference-deleted. Nothing is ever erased.
 
@@ -51,7 +51,7 @@ const Ref = {
   },
 
   renderDetail() {
-    if (this.sel && !this.item(this.sel)) this.sel = ''; // removed outside Northstar
+    if (this.sel && !this.item(this.sel)) this.sel = ''; // removed outside QuietSignal
     const el = $('#refDetail'), p = this.sel;
     if (this.isDir(p)) {
       if (this.cm) { this.cm = null; this.loaded = ''; }
@@ -92,7 +92,7 @@ const Ref = {
     if (!it) return '';
     let link = it.link, p = it.path;
     if (!link && it.linked) for (let x = this.parent(p); x; x = this.parent(x)) { const l = this.item(x); if (l?.link) { link = l.link + p.slice(x.length).replace(/\//g, link?.includes('\\') || l.link.includes('\\') ? '\\' : '/'); break; } }
-    return link ? `<div class="reflink">🔗 ${it.link ? 'Linked to' : 'Real file'}: <code>${esc(link)}</code> — not copied; ${it.dir ? 'shown live from there' : 'edits are saved there (older copies kept in Northstar)'}</div>` : '';
+    return link ? `<div class="reflink">🔗 ${it.link ? 'Linked to' : 'Real file'}: <code>${esc(link)}</code> — not copied; ${it.dir ? 'shown live from there' : 'edits are saved there (older copies kept in QuietSignal)'}</div>` : '';
   },
 
   async linkPath() {

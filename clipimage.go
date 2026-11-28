@@ -105,7 +105,7 @@ func sourceLabel(exe, title string) string {
 // isOwnExe: this app's own program, by its name now or before the rename.
 func isOwnExe(app string) bool {
 	switch strings.ToLower(app) {
-	case "northstar-desktop", "northstar-web", "workhub-desktop", "workhub-web":
+	case "quietsignal-desktop", "quietsignal-web", "northstar-desktop", "northstar-web", "workhub-desktop", "workhub-web":
 		return true
 	}
 	return false

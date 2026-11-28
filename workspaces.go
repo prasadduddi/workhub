@@ -1,11 +1,11 @@
 package main
 
 // Several workspaces on one laptop (File → New / Open / Switch / Close workspace).
-// Each workspace is its own Northstar: its own data folder, key and port, so the
+// Each workspace is its own QuietSignal: its own data folder, key and port, so the
 // data never mixes. Switching starts the other workspace in the background if
 // needed and either moves this window to it or opens a new window. The last
 // workspace opened is reopened at the next start. A new workspace can be filled
-// with made-up sample data, to present Northstar without showing real work.
+// with made-up sample data, to present QuietSignal without showing real work.
 
 import (
 	"bytes"
@@ -118,7 +118,7 @@ func (a *App) listWorkspaces() []wsInfo {
 	return out
 }
 
-// startWorkspace makes sure the workspace's Northstar runs and returns its sign-in address.
+// startWorkspace makes sure the workspace's QuietSignal runs and returns its sign-in address.
 // window: Desktop opens its own window for it (a new window).
 var startWorkspaceProc = func(ws string, window, sample bool) error {
 	exe, err := os.Executable()
@@ -176,10 +176,10 @@ func (a *App) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("a workspace name may use letters, digits, spaces, _ . - (up to 40)"))
 		return
 	}
-	if in.Folder != "" { // Open workspace…: an existing Northstar data folder
+	if in.Folder != "" { // Open workspace…: an existing QuietSignal data folder
 		dir, has := resolveDataFolder(in.Folder)
 		if !has {
-			writeErr(w, 400, errors.New("that folder holds no Northstar data (workhub.dat) — pick a workspace's data folder"))
+			writeErr(w, 400, errors.New("that folder holds no QuietSignal data (workhub.dat) — pick a workspace's data folder"))
 			return
 		}
 		if ws == "" {
@@ -224,7 +224,7 @@ func (a *App) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
 // its own window on the Desktop) and is what opens next time.
 func (a *App) handleWorkspaceClose(w http.ResponseWriter, r *http.Request) {
 	if a.workspace == "" {
-		writeErr(w, 400, errors.New("this is the Default workspace — to stop Northstar use File → Quit"))
+		writeErr(w, 400, errors.New("this is the Default workspace — to stop QuietSignal use File → Quit"))
 		return
 	}
 	u, err := a.startWorkspace("", isDesktop, false)
@@ -254,7 +254,7 @@ func (a *App) handleWorkspaceActive(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-// instancePost sends JSON to another workspace's Northstar on this PC (with its sign-in key).
+// instancePost sends JSON to another workspace's QuietSignal on this PC (with its sign-in key).
 var instancePost = func(dir string, port int, path string, body any) error {
 	tok, err := os.ReadFile(filepath.Join(dir, "session.token"))
 	if err != nil {

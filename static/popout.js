@@ -1,23 +1,23 @@
 'use strict';
 // ⧉ Pop out: an SSH terminal, a SQL tab, a thread or a whole page in its own
 // window, without the sidebar and menus. ⇲ Dock back (or closing that window)
-// puts it back into Northstar. SQL tabs move without reconnecting (their
-// session lives in Northstar itself); SSH terminals reconnect with the same login.
+// puts it back into QuietSignal. SQL tabs move without reconnecting (their
+// session lives in QuietSignal itself); SSH terminals reconnect with the same login.
 // The windows talk over a BroadcastChannel (same origin, also in the Desktop version).
 
 const Popout = {
-  chan: 'BroadcastChannel' in window ? new BroadcastChannel('Northstar-popout') : null,
+  chan: 'BroadcastChannel' in window ? new BroadcastChannel('QuietSignal-popout') : null,
   me: (() => { const m = new URLSearchParams(location.search).get('popout')?.match(/^(\w+):(.+)$/); return m ? { kind: m[1], id: m[2] } : null; })(),
-  out: new Map(), // in Northstar: what is popped out, key → { kind, id, label }
+  out: new Map(), // in QuietSignal: what is popped out, key → { kind, id, label }
   docked: false,
 
-  // ---------- in Northstar: send something out ----------
+  // ---------- in QuietSignal: send something out ----------
   open(kind, id, label, payload) {
-    if (!this.chan) return toast('This browser can’t open Northstar windows side by side', true);
+    if (!this.chan) return toast('This browser can’t open QuietSignal windows side by side', true);
     if (payload) try { localStorage.setItem(`wh-pop:${kind}:${id}`, JSON.stringify(payload)); } catch { /* full */ }
     const p = this.place(kind, id);
     const w = window.open(`/?popout=${kind}:${encodeURIComponent(id)}`, `wh-${kind}-${id}`, `popup,width=${p.w},height=${p.h},left=${p.x},top=${p.y}`);
-    if (!w && !window.WH_DESKTOP) { toast('The new window was blocked — allow pop-ups for Northstar', true); return false; }
+    if (!w && !window.WH_DESKTOP) { toast('The new window was blocked — allow pop-ups for QuietSignal', true); return false; }
     this.out.set(`${kind}:${id}`, { kind, id, label });
     this.chips();
     return true;
@@ -59,24 +59,73 @@ const Popout = {
     else if (how === 'sftp') { show('files'); await Remote.connect(e); }
     else { show('terminal'); await Term.open(e); }
   },
-  popPage(view) { this.open('page', view, Menubar?.label?.(view) || view); },
+  // a whole page in its own window, with what is open on it now: the thread, note, request,
+  // repository, SFTP folder, Compare, or the SSH / SQL sessions (moved over)
+  async popPage(view) {
+    let state = null;
+    try { state = await this.pageState(view); } catch (err) { return toast(err.message, true); }
+    if (state === false) return; // cancelled
+    if (!this.open('page', view, Menubar?.label?.(view) || view, state)) return;
+    this.afterPop(view, state);
+  },
+  async pageState(view) {
+    if (view === 'tasks') return Work.current ? { thread: Work.current.id } : null;
+    if (view === 'notes') return Notes.active ? { note: Notes.active.key } : null;
+    if (view === 'api') return Api.cur?.id ? { req: Api.cur.id } : null;
+    if (view === 'git') return Git.repo ? { repo: Git.repo } : null;
+    if (view === 'files') return Remote.sid && Remote.entry ? { entry: Remote.entry.id, path: Remote.path } : null;
+    if (view === 'terminal') { const ids = Term.tabs.filter(t => !t.local && t.entry).sort((a, b) => (b === Term.active) - (a === Term.active)).map(t => t.entry.id); return ids.length ? { ssh: ids } : null; }
+    if (view === 'sql') {
+      if (SQL.active) SQL.active.sql = SQL.cm.getValue();
+      const tabs = [...SQL.tabs].sort((a, b) => (b === SQL.active) - (a === SQL.active)).map(t => ({ sid: t.sid, kind: t.kind, info: t.info, sql: t.sql, inTx: t.inTx, entryId: t.entry.id }));
+      return tabs.length ? { sql: tabs } : null;
+    }
+    if (view === 'ref' && $('#cmpDlg')?.open && Compare.st) {
+      const st = Compare.st, f = st.file;
+      if (f && (f.dirtyA || f.dirtyB) && !await askYes('The compare has changes that aren’t saved — they stay here and are not taken to the new window. Open it in a new window anyway?')) return false;
+      return { compare: { mode: st.mode, a: st.a, b: st.b, filter: st.filter } };
+    }
+    return null;
+  },
+  // what moved to the new window leaves this one
+  afterPop(view, state) {
+    if (!state) return;
+    if (state.ssh) for (const t of [...Term.tabs].filter(t => !t.local && t.entry)) Term.close(t); // reconnected there with the same login
+    if (state.sql) { SQL.tabs = []; SQL.active = null; SQL.activate(null); SQL.renderTabs(); Tree.render(); } // same sessions, carried on there
+    if (state.compare) { Compare.st = null; $('#cmpDlg')?.close(); }
+  },
+  async restorePage(view, p) {
+    if (!p) return;
+    if (p.thread) { await Work.loadList?.(); await Work.open(p.thread); }
+    if (p.note) await Notes.open(p.note);
+    if (p.req) { await Api.load?.(); const r = Api.reqs.find(x => x.id === p.req); if (r) await Api.edit(r); }
+    if (p.repo) await Git.open(p.repo);
+    if (p.entry) { const e = byId(p.entry); if (e) { await Remote.connect(e); if (p.path && Remote.sid) await Remote.load(p.path).catch(() => {}); } }
+    if (p.ssh) for (const id of [...p.ssh].reverse()) { const e = byId(id); if (e) await Term.open(e, { confirmed: true }); }
+    if (p.sql) for (const t of [...p.sql].reverse()) this.adoptSQL(t);
+    if (p.compare) {
+      const c = p.compare;
+      if (c.mode === 'dir') { Compare.dlg(); Compare.st = { mode: 'dir', a: c.a, b: c.b, filter: c.filter || 'diff' }; await Compare.loadDirs(); }
+      else await Compare.open(c.a, c.b);
+    }
+  },
 
-  // the chips in Northstar's top bar: one per popped-out window; click docks it back
+  // the chips in QuietSignal's top bar: one per popped-out window; click docks it back
   chips() {
     let box = $('#popChips');
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'popChips', className: 'popchips' }); $('header.appbar')?.insertBefore(box, $('#gsearch')); }
-    box.innerHTML = [...this.out.entries()].map(([k, o]) => `<button class="popchip" data-popk="${esc(k)}" title="In its own window — click to dock it back into Northstar">⧉ ${esc(o.label)} <span>⇲</span></button>`).join('');
+    box.innerHTML = [...this.out.entries()].map(([k, o]) => `<button class="popchip" data-popk="${esc(k)}" title="In its own window — click to dock it back into QuietSignal">⧉ ${esc(o.label)} <span>⇲</span></button>`).join('');
   },
 
-  // ---------- back into Northstar ----------
+  // ---------- back into QuietSignal ----------
   async dockIn(kind, id, p) {
     this.out.delete(`${kind}:${id}`); this.chips();
     if (kind === 'ssh') { const e = byId(id); if (e) await Term.open(e, { confirmed: true }); }
     else if (kind === 'sql' && p) this.adoptSQL(p);
     else if (kind === 'thread' || kind === 'thread1') { show('tasks'); await Work.open(id); }
     else if (kind === 'conn') { const [how, eid] = id.split('~'); const e = byId(eid); if (e) await this.openConn(how, e); }
-    else if (kind === 'page') show(id);
-    toast('Docked back into Northstar');
+    else if (kind === 'page') { show(id); if (p?.sql) p.sql.forEach(t => this.adoptSQL(t)); }
+    toast('Docked back into QuietSignal');
   },
   adoptSQL(p) {
     const e = byId(p.entryId); if (!e) return;
@@ -90,13 +139,13 @@ const Popout = {
     const { kind, id } = this.me;
     document.body.classList.add('popout');
     const bar = Object.assign(document.createElement('div'), { id: 'popBar', className: 'popbar' });
-    bar.innerHTML = `<span class="popicon">${ICON_NEWWIN}</span><b class="poptitle">Northstar</b><span class="muted tiny">— its own window</span><span class="spacer"></span><button class="primary icon winbtn" id="popDock" aria-label="Dock back to Northstar" title="Dock back to Northstar — closes this window and puts it back into Northstar">${ICON_DOCK}</button>`;
+    bar.innerHTML = `<span class="popicon">${ICON_NEWWIN}</span><b class="poptitle">QuietSignal</b><span class="muted tiny">— its own window</span><span class="spacer"></span><button class="primary icon winbtn" id="popDock" aria-label="Dock back to QuietSignal" title="Dock back to QuietSignal — closes this window and puts it back into QuietSignal">${ICON_DOCK}</button>`;
     $('main')?.prepend(bar);
     $('#popDock').onclick = () => this.dockOut();
     window.addEventListener('beforeunload', () => this.dockOut(true)); // closing the window docks it back too
     this.chan?.addEventListener('message', ev => { if (ev.data?.type === 'dock-request' && ev.data.key === `${kind}:${id}`) this.dockOut(); });
     for (let i = 0; i < 120 && (Lock.shown || !S.entries.length); i++) await new Promise(r => setTimeout(r, 250)); // data loaded
-    let title = 'Northstar';
+    let title = 'QuietSignal';
     if (kind === 'ssh') { const e = byId(id); if (e) { title = `SSH ${e.username ? e.username + '@' : ''}${e.host}`; await Term.open(e, { confirmed: true }); } }
     else if (kind === 'sql') {
       let p = null; try { p = JSON.parse(localStorage.getItem(`wh-pop:sql:${id}`)); localStorage.removeItem(`wh-pop:sql:${id}`); } catch { /* none */ }
@@ -109,9 +158,13 @@ const Popout = {
       const [how, eid] = id.split('~'), e = byId(eid);
       if (e) { title = `${{ ssh: 'SSH', sql: 'SQL', sftp: 'FTP' }[how] || ''} ${e.name || e.host}`; await this.openConn(how, e); }
     }
-    else if (kind === 'page') { document.body.classList.add('pop-page'); show(id); Tree.render?.(); title = Menubar?.label?.(id) || id; }
+    else if (kind === 'page') {
+      document.body.classList.add('pop-page'); show(id); Tree.render?.(); title = Menubar?.label?.(id) || id;
+      let p = null; try { p = JSON.parse(localStorage.getItem(`wh-pop:page:${id}`)); localStorage.removeItem(`wh-pop:page:${id}`); } catch { /* none */ }
+      await this.restorePage(id, p).catch(err => toast(err.message, true)); // what was open on that page
+    }
     $('#popBar .poptitle').textContent = title;
-    document.title = `${title} — Northstar`;
+    document.title = `${title} — QuietSignal`;
     window.whSetTitle?.(document.title);
   },
   dockOut(closing) {
@@ -124,6 +177,10 @@ const Popout = {
       const t = SQL.tabs[0]; // the one this window carries
       if (t) { if (t === SQL.active) t.sql = SQL.cm.getValue(); payload = { sid: t.sid, kind: t.kind, info: t.info, sql: t.sql, inTx: t.inTx, entryId: t.entry.id }; }
     }
+    if (kind === 'page' && id === 'sql' && SQL.tabs.length) { // the SQL page: all its sessions go back
+      if (SQL.active) SQL.active.sql = SQL.cm.getValue();
+      payload = { sql: SQL.tabs.map(t => ({ sid: t.sid, kind: t.kind, info: t.info, sql: t.sql, inTx: t.inTx, entryId: t.entry.id })) };
+    }
     this.chan?.postMessage({ type: 'dock', kind, id, payload });
     if (!closing) window.close();
   },
@@ -132,7 +189,7 @@ const Popout = {
 if (Popout.me) {
   Popout.startOut();
 } else {
-  // Northstar: windows docking back, and the chips
+  // QuietSignal: windows docking back, and the chips
   Popout.chan?.addEventListener('message', ev => { if (ev.data?.type === 'dock') Popout.dockIn(ev.data.kind, ev.data.id, ev.data.payload); });
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-popk]'); if (!c) return;

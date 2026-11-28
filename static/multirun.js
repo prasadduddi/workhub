@@ -11,7 +11,7 @@ const MultiRun = {
     let d = $('#multiRunDlg');
     if (!d) {
       d = Object.assign(document.createElement('dialog'), { id: 'multiRunDlg', className: 'askyes multirun-dlg' });
-      d.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><h3>▶ Run on several servers</h3>
+      d.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div><h3>▶ Run on several servers</h3>
         <div class="muted tiny mr-servers"></div>
         <div class="row"><input id="mrCmd" placeholder="A command, e.g. df -h /app" style="flex:1;font-family:var(--mono, monospace)">
           <button type="button" class="primary" data-mr="run">▶ Run</button></div>

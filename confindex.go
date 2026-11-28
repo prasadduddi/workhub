@@ -1,7 +1,7 @@
 package main
 
 // Confluence local index (⚙ Settings → Ask): the pages of the spaces you pick
-// are downloaded once and kept in Northstar's data folder (encrypted), then
+// are downloaded once and kept in QuietSignal's data folder (encrypted), then
 // kept up to date — changed and new pages every hour (⚙ Settings → Ask), a full check once
 // a day that also drops deleted / moved pages. 🔎 Ask searches this copy
 // instantly (offline too) with word endings matched (restart ≈ restarting),
@@ -104,7 +104,7 @@ func (s *Store) confIndexPath() string {
 	return filepath.Join(filepath.Dir(s.path), "confluence-index.dat")
 }
 
-// ---- load / save (gzip, then Northstar's encryption) ----
+// ---- load / save (gzip, then QuietSignal's encryption) ----
 
 func (a *App) ciLoad() {
 	cidx.mu.Lock()
@@ -502,7 +502,7 @@ func (a *App) ciSync(full bool) error {
 	return nil
 }
 
-// confIndexLoop keeps the index up to date while Northstar runs.
+// confIndexLoop keeps the index up to date while QuietSignal runs.
 func (a *App) confIndexLoop() {
 	time.Sleep(20 * time.Second)
 	a.ciLoad()

@@ -1,4 +1,4 @@
-// Northstar: a portable, no-install, no-admin workbench that collects work
+// QuietSignal: a portable, no-install, no-admin workbench that collects work
 // information (hosts, ports, URLs, credentials) from the clipboard and offers
 // SSH terminals, SFTP transfers and notes from one local browser UI.
 package main
@@ -56,7 +56,7 @@ type App struct {
 
 	shots shotLog // screenshots posted (clipboard and Screenshots folder)
 
-	restarted atomic.Bool // started by Northstar itself (update, install): the page reopens the last session
+	restarted atomic.Bool // started by QuietSignal itself (update, install): the page reopens the last session
 
 	demo atomic.Pointer[demoLab] // a demo workspace's pretend servers (demolab.go); nil elsewhere
 }
@@ -66,7 +66,7 @@ func main() {
 	dataDir := flag.String("data", "", `data folder (default: %LOCALAPPDATA%\WorkHub\data, or the folder chosen in the app)`)
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser on start")
 	workspace := flag.String("workspace", "", "separate workspace name, e.g. ClientB (own data, key and port); Default = the default one")
-	serverOnly := flag.Bool("server-only", false, "run without a window (another Northstar window shows it)")
+	serverOnly := flag.Bool("server-only", false, "run without a window (another QuietSignal window shows it)")
 	sampleData := flag.Bool("sample-data", false, "a new workspace starts with made-up sample data (for demos)")
 	flag.Parse()
 	wsGiven := false
@@ -193,7 +193,7 @@ func main() {
 	// Don't just exit when the data can't be opened (the console window would
 	// vanish): show a page where the user can pick another data folder.
 	showRecovery := func(err error) {
-		fmt.Println("Northstar cannot open its data:", err)
+		fmt.Println("QuietSignal cannot open its data:", err)
 		fmt.Println("  Open:  ", url, " to choose another data folder.")
 		app.recoveryErr = err.Error()
 		sw.set(app.recoveryRoutes())
@@ -212,7 +212,7 @@ func main() {
 	switch {
 	case opened:
 	case !app.accessOK() || hasMaster(dir):
-		fmt.Println("Northstar is waiting for its password in the window.")
+		fmt.Println("QuietSignal is waiting for its password in the window.")
 		sw.set(app.gateRoutes(func(key []byte) error {
 			store, err := OpenStoreKey(dir, key)
 			if err != nil {
@@ -236,13 +236,13 @@ func main() {
 		app.shutdown()
 	}()
 
-	fmt.Println("Northstar", version, "is running.")
+	fmt.Println("QuietSignal", version, "is running.")
 	fmt.Println("  Open:  ", url)
 	fmt.Println("  Data:  ", dir)
 	fmt.Println("Close this window (or use Quit in the app) to stop.")
 	srv := &http.Server{Handler: sw}
 	if isDesktop && !*serverOnly {
-		// Desktop version: own window; closing it stops Northstar. Without
+		// Desktop version: own window; closing it stops QuietSignal. Without
 		// WebView2 it carries on in the browser like the web version.
 		go func() { fatal("%v", srv.Serve(ln)) }()
 		if runDesktop(url, app.openLink) {
@@ -260,16 +260,16 @@ func main() {
 // fatal prints the error and waits a little so it can be read before a
 // double-clicked console window closes.
 func fatal(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "Northstar error: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "QuietSignal error: "+format+"\n", args...)
 	if isDesktop {
-		desktopMessage("Northstar", fmt.Sprintf(format, args...))
+		desktopMessage("QuietSignal", fmt.Sprintf(format, args...))
 		os.Exit(1)
 	}
 	time.Sleep(15 * time.Second)
 	os.Exit(1)
 }
 
-// listen binds the port. If Northstar with the same data folder is already
+// listen binds the port. If QuietSignal with the same data folder is already
 // running it opens that window instead and returns a nil listener. After a
 // restart it waits briefly for the previous process to release the port.
 func listen(port int, dir string) (net.Listener, error) {
@@ -280,10 +280,10 @@ func listen(port int, dir string) (net.Listener, error) {
 			return ln, nil
 		}
 		if url, ok := existingInstance(dir, port); ok {
-			// An older Northstar left running would otherwise keep showing its
+			// An older QuietSignal left running would otherwise keep showing its
 			// old screens: ask it to close and take over.
 			if running := instanceVersion(dir, port); running != version && version != "dev" {
-				fmt.Printf("Closing the running Northstar %s to start %s…\n", orDefault(running, "(older)"), version)
+				fmt.Printf("Closing the running QuietSignal %s to start %s…\n", orDefault(running, "(older)"), version)
 				if stopInstance(dir, port) {
 					for j := 0; j < 40; j++ {
 						time.Sleep(250 * time.Millisecond)
@@ -293,8 +293,8 @@ func listen(port int, dir string) (net.Listener, error) {
 					}
 				}
 			}
-			fmt.Println("Northstar is already running:", url)
-			if !isDesktop || !runDesktop(url, (&App{}).openLink) { // desktop: a window onto the running Northstar
+			fmt.Println("QuietSignal is already running:", url)
+			if !isDesktop || !runDesktop(url, (&App{}).openLink) { // desktop: a window onto the running QuietSignal
 				openBrowser(url)
 			}
 			return nil, nil
@@ -311,7 +311,7 @@ func listen(port int, dir string) (net.Listener, error) {
 var version = "dev"
 
 // defaultDataDir is one fixed per-user folder, so every copy and version of
-// copy of Northstar (whatever folder it runs from) sees the same data.
+// copy of QuietSignal (whatever folder it runs from) sees the same data.
 func defaultDataDir() string {
 	if d := os.Getenv("LOCALAPPDATA"); d != "" {
 		return filepath.Join(d, "WorkHub", "data")
@@ -403,14 +403,14 @@ func copyDir(src, dst string) error {
 	return nil
 }
 
-// restartApp restarts Northstar, for the tray menu.
+// restartApp restarts QuietSignal, for the tray menu.
 var restartApp func()
 
 // captureSwitch reads "Watch clipboard" (flip: turns it over first), for the
-// tray menu: capture can be paused without opening or closing Northstar.
+// tray menu: capture can be paused without opening or closing QuietSignal.
 var captureSwitch func(flip bool) bool
 
-// beforeExit runs just before Northstar quits (e.g. removing the tray icon).
+// beforeExit runs just before QuietSignal quits (e.g. removing the tray icon).
 var beforeExit []func()
 
 func (a *App) shutdown() {
@@ -424,7 +424,7 @@ func (a *App) shutdown() {
 	os.Exit(0)
 }
 
-// instanceCall talks to the Northstar already running on port with its saved
+// instanceCall talks to the QuietSignal already running on port with its saved
 // session token (cookie names: "wh<port>" from v1.1, "wh" in v1.0).
 func instanceCall(dir string, port int, method, path string) (*http.Response, error) {
 	tok, err := os.ReadFile(filepath.Join(dir, "session.token"))
@@ -437,7 +437,7 @@ func instanceCall(dir string, port int, method, path string) (*http.Response, er
 	return (&http.Client{Timeout: 3 * time.Second}).Do(req)
 }
 
-// instanceVersion returns the running Northstar's version ("" if unknown/old).
+// instanceVersion returns the running QuietSignal's version ("" if unknown/old).
 func instanceVersion(dir string, port int) string {
 	resp, err := instanceCall(dir, port, "GET", "/api/version")
 	if err != nil {
@@ -451,7 +451,7 @@ func instanceVersion(dir string, port int) string {
 	return v.AppVersion
 }
 
-// stopInstance asks the running Northstar to save and quit.
+// stopInstance asks the running QuietSignal to save and quit.
 func stopInstance(dir string, port int) bool {
 	resp, err := instanceCall(dir, port, "POST", "/api/quit")
 	if err != nil {
@@ -493,9 +493,12 @@ func pingReply(dir string) string {
 // Browsers send every *.localhost name to this PC itself (never to the
 // network or DNS), so it is as local as 127.0.0.1; a web page elsewhere can't
 // use that name (DNS rebinding stays blocked). 127.0.0.1 keeps working too.
-const appHost = "northstar.localhost"
+const appHost = "quietsignal.localhost"
 
-// pageHost: northstar.localhost:<port>.
+// oldAppHost: the address 1.21.0 used, before the app was renamed again.
+const oldAppHost = "northstar.localhost"
+
+// pageHost: quietsignal.localhost:<port>.
 func (a *App) pageHost() string {
 	_, port, _ := net.SplitHostPort(a.addr)
 	return appHost + ":" + port
@@ -508,17 +511,17 @@ func (a *App) cookieName() string {
 	return "wh" + port
 }
 
-// signedOutPage: this browser has no Northstar cookie (another browser or
-// profile, cookies cleared, or a different data folder). Starting Northstar
+// signedOutPage: this browser has no QuietSignal cookie (another browser or
+// profile, cookies cleared, or a different data folder). Starting QuietSignal
 // opens a signed-in window; nothing here can sign in by itself.
-const signedOutPage = `<!doctype html><meta charset="utf-8"><title>Northstar</title>
+const signedOutPage = `<!doctype html><meta charset="utf-8"><title>QuietSignal</title>
 <body style="font:15px/1.5 Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f4f5f7;color:#1d2330">
 <div style="max-width:440px;background:#fff;border:1px solid #dde1e6;border-radius:12px;padding:24px 28px">
-<h2 style="margin:0 0 8px">Open Northstar from its icon</h2>
-<p style="margin:0 0 6px">This browser window isn't signed in to Northstar — for example after clearing cookies, or in another browser.</p>
-<p style="margin:0;color:#555d69">Start Northstar (Start menu, desktop or tray icon): it opens a signed-in window. You can close this one.</p></div></body>`
+<h2 style="margin:0 0 8px">Open QuietSignal from its icon</h2>
+<p style="margin:0 0 6px">This browser window isn't signed in to QuietSignal — for example after clearing cookies, or in another browser.</p>
+<p style="margin:0;color:#555d69">Start QuietSignal (Start menu, desktop or tray icon): it opens a signed-in window. You can close this one.</p></div></body>`
 
-// browserKey is the key the browser's Northstar cookie carries. It is kept in
+// browserKey is the key the browser's QuietSignal cookie carries. It is kept in
 // the data folder (only you can read it; not in backups) so a restart — an
 // update, File → Restart, a reboot — doesn't sign open tabs and bookmarks out.
 func browserKey(dir string) string {
@@ -550,7 +553,8 @@ func randomHex(n int) string {
 func (a *App) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, port, _ := net.SplitHostPort(a.addr)
-		if r.Host != a.addr && r.Host != "localhost:"+port && r.Host != a.pageHost() {
+		oldHost := r.Host == "localhost:"+port || r.Host == oldAppHost+":"+port // bookmarks from before: sent to the app's address
+		if r.Host != a.addr && !oldHost && r.Host != a.pageHost() {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
@@ -558,7 +562,7 @@ func (a *App) guard(next http.Handler) http.Handler {
 			w.Write([]byte(pingReply(a.dataDir)))
 			return
 		}
-		if r.Host == "localhost:"+port && r.Method == http.MethodGet { // the cookie lives on the app's address: go there
+		if oldHost && r.Method == http.MethodGet { // the cookie lives on the app's address: go there
 			http.Redirect(w, r, "http://"+a.pageHost()+r.URL.RequestURI(), http.StatusFound)
 			return
 		}
@@ -577,7 +581,7 @@ func (a *App) guard(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		if a.isLocked() && !a.lockAllowed(r.URL.Path) {
-			writeErr(w, http.StatusLocked, errors.New("Northstar is locked"))
+			writeErr(w, http.StatusLocked, errors.New("QuietSignal is locked"))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -761,6 +765,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/work/{id}/doc", a.handleWorkDoc) // sendBeacon on tab close
 	mux.HandleFunc("POST /api/work/{id}/files", a.handleWorkFile)
 	mux.HandleFunc("POST /api/recording", a.handleRecording)
+	mux.HandleFunc("GET /api/speech", a.handleSpeech)
+	mux.HandleFunc("POST /api/speech/setup", a.handleSpeechSetup)
 	mux.HandleFunc("POST /api/work/{id}/word", a.handleWorkWord)
 	mux.HandleFunc("POST /api/work/{id}/markdown", a.handleWorkMarkdown)
 	mux.HandleFunc("PUT /api/work/{id}/blocks/{bid}", a.handleWorkBlock)
@@ -811,6 +817,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/ref/open", a.handleRefOpen)
 	mux.HandleFunc("GET /api/ref/search", a.handleRefSearch)
 	mux.HandleFunc("GET /api/sshkeys", a.handleSSHKeys)              // read-only
+	mux.HandleFunc("POST /api/sshkeys/create", a.handleSSHKeyCreate) // a new key pair; never overwrites
 	mux.HandleFunc("GET /api/import/conns/scan", a.handleImportScan) // read-only: DBeaver, PuTTY, FileZilla, SQL Developer
 	mux.HandleFunc("POST /api/import/conns/read", a.handleImportRead)
 	mux.HandleFunc("POST /api/import/conns/apply", a.handleImportApply)

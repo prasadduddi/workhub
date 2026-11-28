@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Northstar</title>
+<title>QuietSignal</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="vendor/cm.css">
@@ -11,7 +11,7 @@
 </head>
 <body>
 <aside class="side">
-  <div class="brand"><span class="logo">N</span><span class="brand-text">Northstar</span><button id="sidePin" class="ghost icon" aria-pressed="false" title="Pin the menu: it stays as it is now (pages don't shrink it, double-click and Ctrl+B don't change it)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v9"/></svg></button><button id="sideToggle" class="ghost icon" title="Hide/show sidebar (Ctrl+B)">«</button></div>
+  <div class="brand"><span class="logo">Q</span><span class="brand-text">QuietSignal</span><button id="sidePin" class="ghost icon" aria-pressed="false" title="Pin the menu: it stays as it is now (pages don't shrink it, double-click and Ctrl+B don't change it)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v9"/></svg></button><button id="sideToggle" class="ghost icon" title="Hide/show sidebar (Ctrl+B)">«</button></div>
   <div class="brand-tools"><button id="sideFlip" class="ghost icon" title="Move this menu to the top of the window (or back to the left)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></button><button id="chatFab" class="ghost icon" title="Ask the assistant (Ctrl+J)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="whatsNewTop" class="ghost icon" title="What's new &amp; tips"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg></button><button id="mainMenuBtn" class="ghost icon" title="Menu: updates, help, settings…"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
   <button id="updPill" class="upd-pill" hidden title="Click to see what's new and install it">⬆ <span id="updPillText">A new version is available</span></button>
   <button id="wsName" class="ws" title="Workspace — click to rename"></button>
@@ -47,7 +47,7 @@
     <div id="captureThread" class="muted tiny" hidden></div>
   </div>
   <div class="side-foot">
-    <div class="foot-row"><button id="profileBtn" class="ghost" title="Your profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg> <span id="profileName">Your profile</span></button><button id="lockBtn" class="ghost icon" title="Lock Northstar with your PIN (Ctrl+L)"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
+    <div class="foot-row"><button id="profileBtn" class="ghost" title="Your profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg> <span id="profileName">Your profile</span></button><button id="lockBtn" class="ghost icon" title="Lock QuietSignal with your PIN (Ctrl+L)"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
     <div class="ver-row"><div id="appVersion" class="muted tiny" title=""></div></div>
     <!-- Reached from ☰ at the top (kept here for the menu to use) -->
     <div hidden><div id="dataDir"></div><button id="whatsNewBtn"></button><button id="updBtn"></button><button id="extBtn"></button><button id="backupBtn"></button><button id="importBtn"></button><button id="dataLocBtn"></button><button id="quitBtn"></button></div>
@@ -57,7 +57,7 @@
 <div id="sideSplit" class="vsplit" title="Drag to resize"></div>
 <main>
   <header class="appbar"><span id="pageTitle" class="apptitle"></span><span class="spacer"></span>
-    <div id="gsearch" class="gsearch"><button id="capBtn" class="capbtn" title="Clipboard capture">Capture</button><div id="envSwitch" class="seg envsw" title="Which environments Northstar shows, everywhere (lists, trees, search)"><button data-envsw="" class="active" title="Everything except UAT and PROD (DEV, SIT, TEST, no environment, links)">Others</button><button data-envsw="UAT" title="UAT only">UAT<span class="envn"></span></button><button data-envsw="PROD" title="PROD only">PROD<span class="envn"></span></button><button data-envsw="ALL" title="Every environment">All</button></div><input id="search" type="search" placeholder="Search everything…  (Ctrl+K)"><button id="saveSearchBtn" hidden title="Keep this search in the sidebar, with a live count">☆</button><button id="settingsTop" class="gearbtn" title="Settings (Ctrl+,)" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.6h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <div id="gsearch" class="gsearch"><button id="capBtn" class="capbtn" title="Clipboard capture">Capture</button><div id="envSwitch" class="seg envsw" title="Which environments QuietSignal shows, everywhere (lists, trees, search)"><button data-envsw="" class="active" title="Everything except UAT and PROD (DEV, SIT, TEST, no environment, links)">Others</button><button data-envsw="UAT" title="UAT only">UAT<span class="envn"></span></button><button data-envsw="PROD" title="PROD only">PROD<span class="envn"></span></button><button data-envsw="ALL" title="Every environment">All</button></div><input id="search" type="search" placeholder="Search everything…  (Ctrl+K)"><button id="saveSearchBtn" hidden title="Keep this search in the sidebar, with a live count">☆</button><button id="settingsTop" class="gearbtn" title="Settings (Ctrl+,)" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.6h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
       <div id="searchHint" class="muted tiny search-hint" hidden><div id="recentSearches" hidden></div><b>↵</b> connect / open the highlighted one · <b>Shift+↵</b> details · <b>↑↓</b> choose · <b>Alt+P</b> password · <b>Alt+U</b> user · <b>Alt+H</b> host · <b>Alt+J</b> JDBC/URL &nbsp;|&nbsp; Filters: <code>env:prod</code> <code>type:db</code> <code>user:ops</code> <code>app:batch</code> <code>port:1521</code> <code>has:password</code> <code>no:env</code> <code>is:fail</code> <code>needs:attention</code> <code>is:stale</code> <code>is:unsorted</code> <code>db:name</code> <code>added:today</code> <code>used:7d</code> <code>used:never</code> <code>-word</code> &nbsp;|&nbsp; Desktop: <b>Ctrl+Alt+W</b> anywhere opens this search</div></div>
   </header>
   <!-- DASHBOARD -->
@@ -464,10 +464,10 @@
       <label class="check" id="sidRow" title="Oracle: tick if this is a SID rather than a service name"><input type="checkbox" name="is_sid"> It's an Oracle SID</label>
       <label class="wide" id="tunnelRow" title="Like PuTTY Connection › SSH › Tunnels (local forwards). Started with this server's session, by right-click › Start tunnels, or automatically when a database at localhost:PORT needs one.">Tunnels (PuTTY-style)<input name="tunnels" placeholder="1522:dbhost:1521, 8443:app01:443"></label>
       <label class="check" id="tunnelOnRow" title="Untick to stop using these tunnels without losing them (e.g. when PuTTY already provides them)"><input type="checkbox" name="tunnels_on"> Use tunnels</label>
-      <label class="check" title="Open these tunnels as soon as Northstar starts and reconnect them if the connection drops — so SQL Developer, DBeaver etc. can use localhost:PORT any time. Needs the login saved on this server."><input type="checkbox" name="tunnels_auto"> Start when Northstar starts</label>
+      <label class="check" title="Open these tunnels as soon as QuietSignal starts and reconnect them if the connection drops — so SQL Developer, DBeaver etc. can use localhost:PORT any time. Needs the login saved on this server."><input type="checkbox" name="tunnels_auto"> Start when QuietSignal starts</label>
       <label class="wide" id="macroRow" title="Typed into the session one by one after login, each waiting for the previous one to finish — e.g. sudo su - appuser, cd /opt/app/logs, tail -f app.log. Lines starting with # are skipped.">Commands to run after connecting (one per line)<textarea name="commands" rows="3" placeholder="sudo su - appuser&#10;cd /opt/app/logs&#10;ls -ltr | tail"></textarea></label>
       <label class="check" id="macroOnRow" title="Untick to keep the commands but connect without running them"><input type="checkbox" name="run_macros"> Run macros</label>
-      <label class="check" id="keyAuthRow" title="No password is saved because this server logs you in another way (SSH key in an agent such as Pageant, Kerberos/SSO). Northstar won't flag it as missing a password."><input type="checkbox" name="key_auth"> Logs in with a key / SSO — no password needed</label>
+      <label class="check" id="keyAuthRow" title="No password is saved because this server logs you in another way (SSH key in an agent such as Pageant, Kerberos/SSO). QuietSignal won't flag it as missing a password."><input type="checkbox" name="key_auth"> Logs in with a key / SSO — no password needed</label>
       <label class="wide">Private key file (OpenSSH format)<input name="key_file" placeholder="C:\Users\me\.ssh\id_rsa"></label>
       <label class="wide">Tags (comma separated)<input name="tags"></label>
       <label class="wide">Extra (key=value per line)<textarea name="extra" rows="2"></textarea></label>
@@ -489,7 +489,7 @@
 <dialog id="lockDlg" class="lockscreen">
   <div class="lockbox">
     <div class="lockicon">🔒</div>
-    <h2>Northstar is locked</h2>
+    <h2>QuietSignal is locked</h2>
     <div id="lockMain">
       <input id="lockPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="8">
       <button id="lockGo" class="primary">Unlock</button>
@@ -540,7 +540,7 @@
   <div class="row end" style="margin-top:10px"><button id="pwAllCancel">Cancel</button><button id="pwAllSave" class="primary">Change password</button></div>
 </dialog>
 <dialog id="updDlg">
-  <h3>⟳ Northstar updates</h3>
+  <h3>⟳ QuietSignal updates</h3>
   <div id="updBody"></div>
   <div class="row end" style="margin-top:10px"><button id="updSkip">Skip this version</button><button id="updPage">Open releases page</button><span class="spacer"></span><button id="updLater">Later</button><button id="updNext" hidden>Update at next start</button><button id="updNow" class="primary">Update now</button></div>
 </dialog>
@@ -592,7 +592,7 @@
   <label><span id="pinNewLabel">New PIN (4–8 digits)</span><input id="pinNew" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
   <label>Type it again<input id="pinNew2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
   <label>Lock after no use for
-    <select id="pinMinutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="0">Never (only when Northstar starts or “Lock now”)</option></select></label>
+    <select id="pinMinutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="0">Never (only when QuietSignal starts or “Lock now”)</option></select></label>
   <label class="check"><input type="checkbox" id="pinQuiet" checked> Show calendar and CM reminders while locked (title and time only)</label>
   </div>
   <div id="pinEmailHint" class="muted tiny" style="margin-top:8px"></div>
@@ -601,13 +601,13 @@
 </dialog>
 <dialog id="extDlg">
   <h3>↗ Program locations</h3>
-  <div class="muted tiny">Used by “Open in PuTTY / FileZilla / DBeaver / SQL Developer”. Leave a box empty to let Northstar find the program (a running copy, usual install folders, or an unzipped copy in your user folder, Downloads, Desktop or C:\Tools).</div>
+  <div class="muted tiny">Used by “Open in PuTTY / FileZilla / DBeaver / SQL Developer”. Leave a box empty to let QuietSignal find the program (a running copy, usual install folders, or an unzipped copy in your user folder, Downloads, Desktop or C:\Tools).</div>
   <div id="extRows" class="ext-rows"></div>
   <div class="row end" style="margin-top:10px"><button id="extCancel">Cancel</button><button id="extSave" class="primary">Save</button></div>
 </dialog>
 <dialog id="backupDlg">
   <h3>🛟 Backups</h3>
-  <div class="muted tiny">Made automatically when Northstar starts and every morning — only when something changed. The newest 30 are kept, in a folder <b>next to</b> your data folder (so they survive if the data folder is lost):</div>
+  <div class="muted tiny">Made automatically when QuietSignal starts and every morning — only when something changed. The newest 30 are kept, in a folder <b>next to</b> your data folder (so they survive if the data folder is lost):</div>
   <div class="row" style="margin:6px 0"><code id="backupFolder" style="overflow-wrap:anywhere"></code></div>
   <div id="backupList" class="backup-list"></div>
   <div class="backup-copy">
@@ -616,7 +616,7 @@
     <div id="backupCopyState" class="tiny"></div>
     <div class="row" style="margin-top:4px"><button id="backupOneDrive" hidden>☁ Use OneDrive</button><button id="backupCopyPick">Choose folder…</button><button id="backupCopyOff" hidden>Stop copying</button></div>
   </div>
-  <div class="muted tiny" style="margin-top:8px">To restore: quit Northstar, unzip a backup into an empty folder, start Northstar and pick that folder with <b>Data location…</b>. With a <b>🔐 master password</b> on, a backup opens on any PC with that password (e.g. a new laptop, from OneDrive); without one it opens only for your Windows login on this PC.</div>
+  <div class="muted tiny" style="margin-top:8px">To restore: quit QuietSignal, unzip a backup into an empty folder, start QuietSignal and pick that folder with <b>Data location…</b>. With a <b>🔐 master password</b> on, a backup opens on any PC with that password (e.g. a new laptop, from OneDrive); without one it opens only for your Windows login on this PC.</div>
   <div class="row end" style="margin-top:10px"><button id="backupReveal">Open backup folder</button><button id="backupNow">Back up now</button><button id="backupClose" class="primary">Close</button></div>
 </dialog>
 
@@ -628,7 +628,7 @@
 </dialog>
 
 <dialog id="whatsNewDlg">
-  <h3>Northstar — what's new</h3>
+  <h3>QuietSignal — what's new</h3>
   <div id="whatsNewBody"></div>
   <div class="row wn-foot"><span class="muted tiny">Opens by itself once per new version · any time from ✨ at the top of the sidebar</span><span class="spacer"></span><button id="whatsNewClose" class="primary">Close</button></div>
 </dialog>
@@ -663,7 +663,7 @@
     <label id="jiraTokenRow">Token / password<input id="jiraToken" type="password" autocomplete="new-password"></label>
     <div id="jiraBrowserRow" class="gsec" hidden>
       <div class="row"><button type="button" id="jiraSignIn" class="primary">🔑 Sign in with browser…</button><span id="jiraSignState" class="muted"></span></div>
-      <div class="muted tiny">A Jira window opens: log in as you normally do (SSO / MFA). Northstar notices when you're in and hides the window — closing it is fine too. Tick “Remember me” / “Stay signed in” if the login page offers it. Northstar keeps the session alive while it runs and signs in again by itself when it can.</div>
+      <div class="muted tiny">A Jira window opens: log in as you normally do (SSO / MFA). QuietSignal notices when you're in and hides the window — closing it is fine too. Tick “Remember me” / “Stay signed in” if the login page offers it. QuietSignal keeps the session alive while it runs and signs in again by itself when it can.</div>
     </div>
     <label>Show sub-tasks and linked issues whose key starts with<input id="jiraPrefix" placeholder="CM-"></label>
     <div class="muted tiny">Jira Cloud: create an API token at id.atlassian.com → Security → API tokens. Jira Server/DC: your profile → Personal Access Tokens. The token is stored encrypted and never shown again.</div>

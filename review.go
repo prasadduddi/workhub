@@ -1,7 +1,7 @@
 package main
 
 // Code review of a pull request (Bitbucket Server / Data Center, GitLab):
-// Northstar finds your local clone of the repository (Git page), fetches just
+// QuietSignal finds your local clone of the repository (Git page), fetches just
 // the pull request with your normal git login into refs/workhub/… (your
 // branches and files are not touched; nothing is sent to Bitbucket or
 // GitLab), and checks the lines it adds: secrets and passwords, merge

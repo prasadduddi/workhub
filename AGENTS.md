@@ -2,6 +2,11 @@
 
 Instructions for AI coding agents (and new developers). Read this before changing anything.
 
+## 1. Keep Application data within my private network
+
+Keep all data created by application private to that laptop (except demo workspace).
+
+
 ## What WorkHub is
 
 A personal work hub for someone supporting banking/payment systems: connections (SSH, SFTP/FTP, Oracle/PostgreSQL),
@@ -66,6 +71,18 @@ copied text, and more. One Go program serves a local web UI.
 5. `REQUIREMENTS.txt` — move the item from TODO to **COMPLETED** with a short "-> Done: …" (what, where it is in the
    UI, how it's tested, what is not yet tried on a real system) and "(not released yet)".
 6. Leave the demo running for the owner to try (`tools/demolab/run-demo.sh`) and give its URL.
+
+## How to work
+
+Follow `.claude/skills/karpathy-guidelines/SKILL.md` on every change (from
+[andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills), MIT):
+
+- **Think before coding**: say your assumptions, and ask when a request can mean two things.
+- **Simplicity first**: write the least code that does what was asked. Nothing speculative.
+- **Surgical changes**: every changed line traces back to the request. Don't tidy code next to it.
+- **Goal-driven**: turn the task into a check (a Go test or a `smoke.py` check), then make it pass.
+
+The rules below still win where they say more (docs, tests, release steps).
 
 ## Rules
 

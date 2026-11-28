@@ -1,4 +1,4 @@
-// demolab runs pretend Unix servers on this computer for trying Northstar
+// demolab runs pretend Unix servers on this computer for trying QuietSignal
 // without a real environment: SSH (a real shell, in a sandbox folder per
 // server) and SFTP, on 127.0.0.1 only.
 //
@@ -328,7 +328,7 @@ func fakeTcpdump(ch ssh.Channel, cmd string) {
 			le.PutUint32(r[8:12], uint32(len(p)))
 			le.PutUint32(r[12:16], uint32(len(p)))
 			if _, err := ch.Write(append(r, p...)); err != nil {
-				return // Northstar stopped the capture
+				return // QuietSignal stopped the capture
 			}
 		}
 		time.Sleep(250 * time.Millisecond)

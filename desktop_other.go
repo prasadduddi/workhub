@@ -2,7 +2,7 @@
 
 package main
 
-// Web version: Northstar opens in the browser (see desktop_windows.go).
+// Web version: QuietSignal opens in the browser (see desktop_windows.go).
 
 const isDesktop = false
 

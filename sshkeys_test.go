@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -83,5 +84,59 @@ func TestPPKPublicOnly(t *testing.T) {
 	line, ok := ppkPublic(p)
 	if !ok || strings.Contains(line, "PRIVATEPART") || line != "ssh-ed25519 "+b64+" ops-laptop" {
 		t.Fatalf("ppk: %q %v", line, ok)
+	}
+}
+
+// Create a key for GitHub: a new pair in the user's .ssh (made if missing),
+// a GitHub-ready public line with the email, and nothing existing overwritten.
+func TestSSHKeyCreate(t *testing.T) {
+	if sshOff {
+		t.Skip("SSH is switched off (sshswitch.go)")
+	}
+	dir := filepath.Join(t.TempDir(), ".ssh") // not there yet
+	old := sshDirFunc
+	sshDirFunc = func() string { return dir }
+	defer func() { sshDirFunc = old }()
+	s, _ := OpenStore(t.TempDir())
+	a := &App{store: s}
+	create := func(email string) (*httptest.ResponseRecorder, sshKeyInfo) {
+		w := httptest.NewRecorder()
+		a.handleSSHKeyCreate(w, httptest.NewRequest("POST", "/api/sshkeys/create", strings.NewReader(`{"email":"`+email+`"}`)))
+		var k sshKeyInfo
+		json.Unmarshal(w.Body.Bytes(), &k)
+		return w, k
+	}
+	if w, _ := create("jdoe@example.com"); w.Code != 403 {
+		t.Fatalf("window off in Settings: %d", w.Code)
+	}
+	st := s.Settings()
+	st.SSHKeys = true
+	s.SetSettings(st)
+	if w, _ := create("not an email"); w.Code != 400 {
+		t.Fatalf("bad email: %d", w.Code)
+	}
+	w, k := create("jdoe@example.com")
+	if w.Code != 200 || k.File != "id_ed25519.pub" || k.Type != "ssh-ed25519" || !strings.HasSuffix(k.Public, " jdoe@example.com") || !k.GitHubOK {
+		t.Fatalf("created: %d %+v", w.Code, k)
+	}
+	priv, _ := os.ReadFile(filepath.Join(dir, "id_ed25519"))
+	signer, err := ssh.ParsePrivateKey(priv)
+	if err != nil || ssh.FingerprintSHA256(signer.PublicKey()) != k.Fingerprint {
+		t.Fatalf("the private key doesn't match: %v", err)
+	}
+	if strings.Contains(w.Body.String(), "PRIVATE") {
+		t.Fatal("the private key went to the page")
+	}
+	if fi, _ := os.Stat(filepath.Join(dir, "id_ed25519")); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("private key mode %v", fi.Mode().Perm())
+	}
+	// a second key never replaces the first
+	_, k2 := create("jdoe@example.com")
+	again, _ := os.ReadFile(filepath.Join(dir, "id_ed25519"))
+	if k2.File != "id_ed25519_github.pub" || string(again) != string(priv) {
+		t.Fatalf("second key: %+v", k2)
+	}
+	if _, k3 := create("jdoe@example.com"); k3.File != "id_ed25519_github_2.pub" {
+		t.Fatalf("third key: %+v", k3)
 	}
 }

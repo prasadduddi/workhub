@@ -1,11 +1,11 @@
 package main
 
-// Automatic backups: a zip of the whole data folder, made when Northstar starts
+// Automatic backups: a zip of the whole data folder, made when QuietSignal starts
 // and every morning — only if something changed since the last one. They go
 // next to the data folder (<data>-backups), so losing the data folder doesn't
 // lose them, and the newest 30 are kept. Each can also be copied to a second
 // folder, such as OneDrive (Settings.BackupCopy), where the newest 30 are
-// kept too. Restoring: quit Northstar, unzip one into an empty folder and
+// kept too. Restoring: quit QuietSignal, unzip one into an empty folder and
 // choose it with "Data location…".
 
 import (
@@ -79,18 +79,21 @@ type backupInfo struct {
 }
 
 // Backups made before the app was renamed keep their old name and are still listed.
-const (
-	backupPrefix    = "Northstar-backup-"
-	oldBackupPrefix = "WorkHub-backup-"
-)
+const backupPrefix = "QuietSignal-backup-"
 
-func isBackupName(n string) bool {
-	return (strings.HasPrefix(n, backupPrefix) || strings.HasPrefix(n, oldBackupPrefix)) && strings.HasSuffix(n, ".zip")
-}
+var oldBackupPrefixes = []string{"WorkHub-backup-", "Northstar-backup-"}
 
-// backupDate: the date part of a backup's name, e.g. "2026-11-28-1405.zip".
+func isBackupName(n string) bool { return backupDate(n) != n && strings.HasSuffix(n, ".zip") }
+
+// backupDate: the date part of a backup's name, e.g. "2026-11-28-1405.zip"
+// (the whole name if it isn't a backup's).
 func backupDate(n string) string {
-	return strings.TrimPrefix(strings.TrimPrefix(n, backupPrefix), oldBackupPrefix)
+	for _, p := range append([]string{backupPrefix}, oldBackupPrefixes...) {
+		if d, ok := strings.CutPrefix(n, p); ok {
+			return d
+		}
+	}
+	return n
 }
 
 func (a *App) backups() []backupInfo {
@@ -237,7 +240,7 @@ func oneDriveDir(workspace string) string {
 	for _, v := range []string{"OneDriveCommercial", "OneDrive", "OneDriveConsumer"} {
 		if d := os.Getenv(v); d != "" {
 			if st, err := os.Stat(d); err == nil && st.IsDir() {
-				name := "Northstar backups"
+				name := "QuietSignal backups"
 				if workspace != "" {
 					name += " - " + workspace
 				}

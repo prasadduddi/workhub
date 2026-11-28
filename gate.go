@@ -161,7 +161,7 @@ func (a *App) gateRoutes(open func(key []byte) error) http.Handler {
 	return a.guard(mux)
 }
 
-const gatePage = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Northstar</title>
+const gatePage = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QuietSignal</title>
 <style>
 :root{--bg:#f4f5f7;--panel:#fff;--text:#1d2330;--muted:#687385;--border:#dde1e6;--accent:#2f6fde;--bad:#c93535}
 @media (prefers-color-scheme:dark){:root{--bg:#14171c;--panel:#1c2027;--text:#e3e7ee;--muted:#9aa4b2;--border:#323944;--accent:#5b8ff0;--bad:#ff7b7b}}
@@ -176,9 +176,9 @@ button:disabled{opacity:.6}#msg{color:var(--bad);margin-top:10px;font-size:13px;
 code{display:block;font-size:20px;letter-spacing:.08em;text-align:center;padding:12px;margin:12px 0;background:var(--bg);border:1px dashed var(--border);border-radius:8px}
 a{color:var(--accent)}[hidden]{display:none!important}
 </style></head><body><form class="box" id="f" autocomplete="off">
-<h2>🔒 Northstar</h2><div class="muted" id="sub">Checking…</div>
+<h2>🔒 QuietSignal</h2><div class="muted" id="sub">Checking…</div>
 <label id="accL" hidden>Team access password<input id="acc" type="password" autocomplete="off"></label>
-<div class="muted" id="accHelp" hidden>Ask the person who gave you Northstar. You only need it once on this PC.</div>
+<div class="muted" id="accHelp" hidden>Ask the person who gave you QuietSignal. You only need it once on this PC.</div>
 <label id="pwL" hidden>Master password<input id="pw" type="password" autocomplete="current-password"></label>
 <div class="muted" id="pwHelp" hidden>Forgot it? Type your recovery code instead.</div>
 <label id="newL" hidden>New master password (at least 8 characters)<input id="np" type="password" autocomplete="new-password"></label>
@@ -189,7 +189,7 @@ const $ = id => document.getElementById(id), show = (id, on) => { $(id).hidden =
 let st = {}, needNew = false;
 async function call(m, body) {
   const r = await fetch('/api/gate', { method: m, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  const d = await r.json().catch(() => ({ error: 'Northstar stopped — start it again' }));
+  const d = await r.json().catch(() => ({ error: 'QuietSignal stopped — start it again' }));
   if (!r.ok) { const e = new Error(d.error); e.field = d.field; throw e; }
   return d;
 }
@@ -197,7 +197,7 @@ function form() {
   show('accL', st.access); show('accHelp', st.access);
   show('pwL', st.master && !needNew); show('pwHelp', st.master && !needNew);
   show('newL', needNew); show('new2L', needNew);
-  $('sub').textContent = needNew ? 'Recovery code accepted. Choose a new master password.' : st.access && st.master ? 'This copy of Northstar needs the team access password, then your master password.' : st.master ? 'This is a new version of Northstar — type your master password to open your data.' : 'This copy of Northstar needs the team access password.';
+  $('sub').textContent = needNew ? 'Recovery code accepted. Choose a new master password.' : st.access && st.master ? 'This copy of QuietSignal needs the team access password, then your master password.' : st.master ? 'This is a new version of QuietSignal — type your master password to open your data.' : 'This copy of QuietSignal needs the team access password.';
   (st.access ? $('acc') : needNew ? $('np') : $('pw')).focus();
 }
 call('GET').then(d => { st = d; form(); }).catch(e => { $('msg').textContent = e.message; });
@@ -210,8 +210,8 @@ $('f').onsubmit = async ev => {
     if (d.need_new) { needNew = true; st.access = false; form(); return; }
     if (d.recovery) {
       $('f').innerHTML = d.sent_to
-        ? '<h2>✅ New master password set</h2><p class="muted">Your new recovery code has been emailed to <b></b>. Your old code no longer works.</p><details><summary class="muted">Show the code</summary><code></code></details><button type="button" id="cont">Open Northstar</button>'
-        : '<h2>✅ New master password set</h2><p class="muted">Your new recovery code (it couldn\'t be emailed) — write it down; it is shown only now, and your old one no longer works.</p><code></code><button type="button" id="cont">I have saved it — open Northstar</button>';
+        ? '<h2>✅ New master password set</h2><p class="muted">Your new recovery code has been emailed to <b></b>. Your old code no longer works.</p><details><summary class="muted">Show the code</summary><code></code></details><button type="button" id="cont">Open QuietSignal</button>'
+        : '<h2>✅ New master password set</h2><p class="muted">Your new recovery code (it couldn\'t be emailed) — write it down; it is shown only now, and your old one no longer works.</p><code></code><button type="button" id="cont">I have saved it — open QuietSignal</button>';
       if (d.sent_to) $('f').querySelector('b').textContent = d.sent_to;
       $('f').querySelector('code').textContent = d.recovery;
       $('cont').onclick = () => location.replace('/');

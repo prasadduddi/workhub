@@ -2,9 +2,9 @@ package main
 
 // Sample data for a demo workspace (File → New workspace… → with sample data):
 // a fictional bank ("Acme Bank") with made-up servers, passwords and work —
-// enough to show every part of Northstar without anything real. The servers,
+// enough to show every part of QuietSignal without anything real. The servers,
 // database, FTP, Jira, Confluence, API and mailbox are pretend ones that run
-// inside Northstar while this workspace is open (demolab.go), so connecting,
+// inside QuietSignal while this workspace is open (demolab.go), so connecting,
 // browsing files, running SQL, capturing traffic and checking email all work.
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
-const demoNote = "Demo server — runs inside Northstar while this workspace is open (made-up data)."
+const demoNote = "Demo server — runs inside QuietSignal while this workspace is open (made-up data)."
 
 func seedSample(s *Store) {
 	pw := func(p string) *string { return &p }
@@ -148,7 +148,7 @@ func seedSample(s *Store) {
 		{Title: "Release checklist", Body: "# Release checklist\n\n1. Freeze merges\n2. Regression pack green\n3. CM approved\n4. Announce the window\n5. Deploy, smoke test, close CM\n"},
 		{Title: "Who to call", Body: "Database team: dba@acme.example.com\nNetwork: network@acme.example.com\nOn-call: see the rota page\n"},
 		{Title: "Useful SQL", Body: "# Useful SQL\n\n```sql\nSELECT * FROM v_failed_payments ORDER BY created_at DESC;\nSELECT status, count(*) FROM payments GROUP BY status;\n```\n"},
-		{Title: "Demo servers", Body: "# Demo servers\n\nEverything here runs inside Northstar while this workspace is open:\n\n- SSH: Payments app 1 / 2 / PROD, Batch server\n- SFTP: Partner file drop · FTP: Legacy reports\n- PostgreSQL: Payments DB (also via the jump server tunnel, and a read-only PROD login)\n- Jira + Confluence, a payments API (HTTP and HTTPS), and a mailbox for the email check\n"},
+		{Title: "Demo servers", Body: "# Demo servers\n\nEverything here runs inside QuietSignal while this workspace is open:\n\n- SSH: Payments app 1 / 2 / PROD, Batch server\n- SFTP: Partner file drop · FTP: Legacy reports\n- PostgreSQL: Payments DB (also via the jump server tunnel, and a read-only PROD login)\n- Jira + Confluence, a payments API (HTTP and HTTPS), and a mailbox for the email check\n"},
 	} {
 		s.SaveNote(n)
 	}

@@ -53,7 +53,7 @@ func (a *App) handleImport(w http.ResponseWriter, r *http.Request) {
 		if sub := filepath.Join(p, "workhub-data"); fileExists(filepath.Join(sub, "workhub.dat")) {
 			p = sub
 		} else {
-			writeErr(w, 400, errors.New("no Northstar data in that folder; pick the workhub-data folder"))
+			writeErr(w, 400, errors.New("no QuietSignal data in that folder; pick the workhub-data folder"))
 			return
 		}
 	}

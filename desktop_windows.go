@@ -47,7 +47,7 @@ func runDesktop(url string, openLink func(string, bool)) bool {
 		AutoFocus: true,
 		DataPath:  filepath.Join(filepath.Dir(defaultDataDir()), "webview2"),
 		WindowOptions: webview2.WindowOptions{
-			Title: "Northstar", Width: 1440, Height: 900, Center: true, IconId: 1,
+			Title: "QuietSignal", Width: 1440, Height: 900, Center: true, IconId: 1,
 		},
 	})
 	if w == nil {
@@ -60,14 +60,14 @@ func runDesktop(url string, openLink func(string, bool)) bool {
 	trayHwnd = hwnd     // 🔔 notifications come from the tray icon of this window
 	systemNotify = trayNotify
 	restoreWindow(hwnd)
-	// Web links open in the normal browser, not inside Northstar.
+	// Web links open in the normal browser, not inside QuietSignal.
 	_ = w.Bind("whOpenExternal", func(u string, newWindow bool) error { openLink(u, newWindow); return nil })
-	// The page reports its title ("Northstar — <workspace>") for the taskbar.
+	// The page reports its title ("QuietSignal — <workspace>") for the taskbar.
 	_ = w.Bind("whSetTitle", func(t string) error { w.Dispatch(func() { w.SetTitle(t) }); return nil })
-	// ⚙ Settings → "Close button keeps Northstar running" (in the tray)
+	// ⚙ Settings → "Close button keeps QuietSignal running" (in the tray)
 	_ = w.Bind("whCloseToTray", func(on bool) error { closeToTray = on; return nil })
 	setupJiraWindow(w)      // "Sign in with browser" for Jira
-	registerHotkey(w, hwnd) // Ctrl+Alt+W brings Northstar up
+	registerHotkey(w, hwnd) // Ctrl+Alt+W brings QuietSignal up
 	w.Init(`window.WH_DESKTOP = true;` + desktopLinkScript)
 	w.Navigate(url)
 	w.Run()

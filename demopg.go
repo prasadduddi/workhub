@@ -3,7 +3,7 @@ package main
 // A pretend PostgreSQL server for the demo workspace (see demolab.go). It
 // speaks the PostgreSQL wire protocol (simple queries) and runs the SQL on a
 // built-in SQLite file in the demo folder, so typed SQL really works —
-// SELECT, joins, UPDATE, COMMIT / ROLLBACK. The catalog questions Northstar's SQL
+// SELECT, joins, UPDATE, COMMIT / ROLLBACK. The catalog questions QuietSignal's SQL
 // page asks (schemas, tables, columns, indexes, DDL) are answered here from
 // SQLite's own description of the tables. 127.0.0.1 only; made-up data.
 
@@ -426,7 +426,7 @@ func (s *pgSess) statement(q string) bool {
 		return s.done(strings.ToUpper(verb))
 	case "show":
 		name := strings.Trim(strings.TrimSpace(low[4:]), `";`)
-		v := map[string]string{"server_version": "16.4 (Northstar demo)", "search_path": `"$user", public`, "timezone": "UTC", "transaction_isolation": "read committed",
+		v := map[string]string{"server_version": "16.4 (QuietSignal demo)", "search_path": `"$user", public`, "timezone": "UTC", "transaction_isolation": "read committed",
 			"client_encoding": "UTF8", "server_encoding": "UTF8", "datestyle": "ISO, MDY", "max_connections": "100", "statement_timeout": "0"}[name]
 		if v == "" {
 			return s.fail("42704", fmt.Sprintf("unrecognized configuration parameter \"%s\"", name))
@@ -634,7 +634,7 @@ func pgText(x any, oid uint32) string {
 	return fmt.Sprint(x)
 }
 
-// --- the catalog: what Northstar's SQL page asks about the database ---
+// --- the catalog: what QuietSignal's SQL page asks about the database ---
 
 type demoCol struct {
 	name, typ string
@@ -803,7 +803,7 @@ func pgType(t string) (string, string) {
 	return base, ""
 }
 
-// catalog answers Northstar's own catalog questions (handled = true).
+// catalog answers QuietSignal's own catalog questions (handled = true).
 func (s *pgSess) catalog(q, low string) (ok, handled bool) {
 	lit := literals(q)
 	tableArg := func() string { // schema, table → the table
@@ -820,7 +820,7 @@ func (s *pgSess) catalog(q, low string) (ok, handled bool) {
 	case regexp.MustCompile(`^select\s+(current_database|current_user|session_user|current_schema|version)\b(\(\))?\s*;?$`).MatchString(low):
 		fn := regexp.MustCompile(`^select\s+(\w+)`).FindStringSubmatch(low)[1]
 		return one(fn, map[string]string{"current_database": demoDBName, "current_user": s.user, "session_user": s.user, "current_schema": "public",
-			"version": "PostgreSQL 16.4 (Northstar demo — made-up data) on x86_64-pc-linux-gnu"}[fn])
+			"version": "PostgreSQL 16.4 (QuietSignal demo — made-up data) on x86_64-pc-linux-gnu"}[fn])
 	case strings.Contains(low, "from pg_namespace where nspname not like"):
 		return s.result([]string{"nspname"}, [][]string{{"public"}}, ""), true
 	case strings.Contains(low, "union all select 'view', count(*)"):

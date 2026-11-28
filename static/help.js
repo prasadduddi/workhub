@@ -10,7 +10,7 @@ const HELP_TOPICS = [
     'Green = answering, red = not; the strip shows the last checks. You get a pop-up (and a Windows notification) when one goes down or comes back.',
     'PROD, UAT and DR servers are locked out unless you tick “also PROD / UAT”. + Custom… adds any web address or host:port.'] },
   { t: 'Review a pull request', k: 'review code pull request pr merge request mr bitbucket gitlab check diff secrets', v: 'git', s: [
-    'Add the repository on the Git page once (+ or Find) — Northstar uses that local copy.',
+    'Add the repository on the Git page once (+ or Find) — QuietSignal uses that local copy.',
     'Tools → Review a pull request… (or 🔍 Review PR on the Git page), paste the PR / MR link, press Review.',
     'It fetches the pull request with your git login (nothing is posted to Bitbucket or GitLab; your branches and files are not changed) and lists must-fix, should-fix and worth-a-look items with file and line.',
     '🧵 Save as review thread keeps the findings with a checklist; 📋 Copy findings gives text to paste into a comment yourself.'] },
@@ -54,31 +54,31 @@ const HELP_TOPICS = [
   // ---- Capturing ----
   { t: 'Capture details from the clipboard', k: 'capture clipboard watch copy paste automatically collect gather hosts passwords', v: 'inbox', s: [
     'Turn on Watch clipboard in the sidebar.',
-    'Copy any text with hosts, users, passwords or links (an email, Teams message, wiki page) — Northstar files what it recognises.',
+    'Copy any text with hosts, users, passwords or links (an email, Teams message, wiki page) — QuietSignal files what it recognises.',
     'Click “Saving to …” under the switch to choose the project new captures go to.',
     'Everything captured is listed on the Captured page; copying the same text twice is ignored.'] },
-  { t: 'Protect Northstar with a master password', k: 'master password protect encrypt data start startup secure copy stolen laptop access recovery code forgot', v: '', s: [
+  { t: 'Protect QuietSignal with a master password', k: 'master password protect encrypt data start startup secure copy stolen laptop access recovery code forgot', v: '', s: [
     '⚙ Settings (top right) → 🔐 Master password → type a password (8+ characters) twice and your email → Turn on.',
     'The recovery code is emailed to you (through Outlook) — keep that email; it is the only way in if you forget the password.',
-    'From then on Northstar asks for the password the first time each new version starts (after an update); your data can\'t be opened without it, even from a copy of the data folder.',
+    'From then on QuietSignal asks for the password the first time each new version starts (after an update); your data can\'t be opened without it, even from a copy of the data folder.',
     'Forgot it? On the start screen type the recovery code from the email instead, then choose a new password (a new code is emailed).',
     'Change it or turn it off in the same place (needs the current password). The PIN (🔒 Lock) still locks the open app when you are away.'] },
   { t: 'Team access password', k: 'access password team download first start copy who gave', v: '', s: [
-    'A copy of Northstar may ask for a team access password the first time it starts on a PC.',
-    'Ask the person who gave you Northstar for it. It is asked only once per PC.'] },
+    'A copy of QuietSignal may ask for a team access password the first time it starts on a PC.',
+    'Ask the person who gave you QuietSignal for it. It is asked only once per PC.'] },
   { t: 'Change a password on every server', k: 'change update new password rotate expired everywhere all servers user same', v: 'terminal', s: [
     'Right-click a connection of that user (in a tree, or ⋯ on its card) → 🔑 Change … password everywhere. Or ☰ → Change a password everywhere and pick the user.',
     'Type the new password. Every connection that logs in as that user is listed and ticked — untick any that keep the old one.',
     'Change password saves it (the old one stays in history) and, with the box ticked, tests them all.'] },
-  { t: 'Install Northstar for easy access', k: 'install start menu pin taskbar shortcut desktop startup start with windows where keep location downloads deleted', v: '', s: [
+  { t: 'Install QuietSignal for easy access', k: 'install start menu pin taskbar shortcut desktop startup start with windows where keep location downloads deleted', v: '', s: [
     '⚙ Settings (top right) → This PC → Install (tick Desktop shortcut / Start with Windows first if you want them).',
-    'Northstar is copied to %LOCALAPPDATA%\\Programs\\Northstar, added to the Start menu and restarted from there; the copy you ran (e.g. in Downloads) is deleted. Your data is not moved.',
-    'Then type “Northstar” in Start — right-click it → Pin to taskbar. The Desktop / Start with Windows switches can be changed any time in the same place.'] },
-  { t: 'Northstar in the tray (Desktop version)', k: 'tray close window minimise running background quit exit notification area icon clock', v: '', s: [
-    'Closing the Northstar window (✕) hides it to the tray, next to the clock — it keeps capturing, tunnels stay open, transfers finish.',
-    'Click the Northstar icon in the tray (or press Ctrl+Alt+W) to open it again.',
-    'To stop Northstar: right-click the tray icon → Quit Northstar, or ☰ → Quit Northstar.',
-    'Prefer ✕ to quit? ⚙ Settings (top right) → switch off “Close button keeps Northstar running”.'] },
+    'QuietSignal is copied to %LOCALAPPDATA%\\Programs\\QuietSignal, added to the Start menu and restarted from there; the copy you ran (e.g. in Downloads) is deleted. Your data is not moved.',
+    'Then type “QuietSignal” in Start — right-click it → Pin to taskbar. The Desktop / Start with Windows switches can be changed any time in the same place.'] },
+  { t: 'QuietSignal in the tray (Desktop version)', k: 'tray close window minimise running background quit exit notification area icon clock', v: '', s: [
+    'Closing the QuietSignal window (✕) hides it to the tray, next to the clock — it keeps capturing, tunnels stay open, transfers finish.',
+    'Click the QuietSignal icon in the tray (or press Ctrl+Alt+W) to open it again.',
+    'To stop QuietSignal: right-click the tray icon → Quit QuietSignal, or ☰ → Quit QuietSignal.',
+    'Prefer ✕ to quit? ⚙ Settings (top right) → switch off “Close button keeps QuietSignal running”.'] },
   { t: 'Save and search SSH session text', k: 'session log logging history record save terminal output commands what did i run search putty log', v: 'terminal', s: [
     '⚙ Settings (top right) → switch on “Save SSH session text” (Logs… opens them).',
     'Sessions you open from then on are kept per server and day (plain text, in session-logs in your data folder); the terminal says when it is saving.',
@@ -91,11 +91,12 @@ const HELP_TOPICS = [
     'Reply: hover a message → 💬, or click “💬 N replies” — the conversation opens on the right (Esc closes).',
     'React: hover → ✅ 👀 👍 or 😀 for more; click a reaction again to remove it.',
     'Format as you type: *bold* _italic_ ~strike~ `code`, ``` around lines for a code block, :tada: for 🎉.',
+    'Lists as in Slack: * or - and a space at the start of a line starts bullet points, 1. and a space a numbered list; Shift+Enter adds the next point, Shift+Enter on an empty point ends the list.',
     '↑ in the empty box edits your last message; what you haven\'t sent is kept when you switch threads.',
     '⋯ (or right-click) on a message: pin, 🔖 save for later, ⏰ remind me, copy a link to it.',
     '🔖 Saved above the thread list shows saved messages and reminders; Ctrl+K jumps to any thread; ☆ stars a thread.'] },
   { t: 'Quick note from anywhere', k: 'quick note ctrl+alt+n jot write anywhere', v: 'tasks', s: [
-    'Press Ctrl+Alt+N (anywhere in Windows with the Desktop version, or in the Northstar window).',
+    'Press Ctrl+Alt+N (anywhere in Windows with the Desktop version, or in the QuietSignal window).',
     'Pick the thread (the capture thread is chosen already), type, press Enter.'] },
   { t: 'Watch Outlook for mail (email monitoring)', k: 'email mail outlook monitoring monitor watch senders inbox folder automatically incoming', v: 'inbox', s: [
     'Tools → 📧 Outlook monitoring… (it is at the top of the Captured page, under 📚 Saved).',
@@ -104,33 +105,41 @@ const HELP_TOPICS = [
   { t: 'Add an Outlook email to a thread', k: 'email outlook msg eml drag drop mail message add', v: 'tasks', s: [
     'Drag the email from Outlook onto the thread (or drop a saved .msg / .eml file).',
     'It becomes one message with the subject, sender, recipients, date and text; its attachments are added too.'] },
-  { t: 'Record the screen, a window or a meeting', k: 'record recording screen video window capture sound audio microphone mic teams meeting call webm mp4 screencast', v: 'tasks', s: [
+  { t: 'Record the screen, a window or a meeting', k: 'record recording screen video window capture sound audio microphone mic teams google meet meeting call others voice webm mp4 screencast transcript transcribe text minutes whisper speech', v: 'tasks', s: [
     'Tools → ⏺ Record the screen or a window (or + next to a thread’s message box). Pick 🖥 Entire screen, 🪟 One window or 🎙 Sound only (a Teams meeting).',
     'Tick 🎙 My microphone and/or 🔊 Sound from the computer (what you hear: the others in a call). Press ⏺ Start, then pick the screen or window in the list that opens and press Share.',
-    'The computer’s sound comes with Entire screen: tick “Also share system audio” in that list. For sound only, pick Entire screen — only the sound is kept.',
+    'To record the others in a meeting: if it runs in Chrome or Edge (Google Meet, Teams on the web), pick the meeting’s tab under Chrome Tab and keep “Also share tab audio” on. The Teams app on Windows: pick Entire screen and switch on “Also share system audio”. On a Mac, the Teams app’s sound can’t be shared — join in the browser instead.',
+    'If the others’ sound wasn’t shared, QuietSignal says so at once: Try again, or record only your voice. The red bar shows what is recorded: 🎙 you + 🔊 others.',
+    '📝 Write a transcript (on by default for Sound only): after ⏹ Stop, the meeting is written down on this PC — who said what, “[01:23] You: …” / “Others: …” — and posted under the recording as a .txt with the same name. The recording is renamed after the topic (Jira keys and the main words; if Ask’s AI answers are switched on, Claude writes the title from the transcript). The first time it asks to download the speech engine and model (about 160 MB) once; on a Mac install it with: brew install whisper-cpp. Use headphones so your microphone doesn’t pick up the others too.',
     'The red bar at the bottom shows the time. ⏹ Stop adds it to the active thread (where screenshots go), named with the Jira key, what was recorded and when; ✕ throws it away.',
     'It plays in the thread; ⬇ downloads it. Up to 300 MB (about half an hour of screen, many hours of sound). Recording a call? Tell the others first.'] },
+  { t: 'Compare two files or folders', k: 'compare diff difference files folders side by side merge copy undo redo beyond', v: 'ref', s: [
+    'Folders page → ⇆ Compare (or Tools → Compare files or folders…): pick two files or folders — from Folders, anywhere on this PC, or a file on a server (only read).',
+    'Files: the two sides next to each other. Red lines differ (the changed letters darker), grey is where one side has no line, blue lines differ only in spaces or case (when Spaces / Case is on). The strip on the left shows the whole file — click to go there.',
+    'Click a line to see it in the box below, left above right. ▲ Prev / ▼ Next (Alt+↑ / Alt+↓) go through the differences; All / Diffs shows every line or only the differences.',
+    '➜ in the middle copies a section across; ↶ Undo (Ctrl+Z) and ↷ Redo (Ctrl+Y) take it back or do it again; 💾 Save writes the side you changed.',
+    'Folders: red files differ, purple ones are only on one side; double-click a file to compare it.'] },
   { t: 'Find a file attached to a thread', k: 'find search file files attachment attached thread screenshot document log download', v: 'tasks', s: [
     'Type part of its name — or words inside it (text files and Word documents) — in the search at the top.',
     '📎 Files in threads lists them with their thread; click one to open the thread at that message, ⬇ to download it.'] },
   { t: 'SSH keys window / ~/.ssh', k: 'ssh keys key github public .ssh known_hosts config read switched off disabled missing where', v: '', s: [
-    'The 🔑 My SSH keys window is switched off in this version, so Northstar never reads your ~/.ssh folder.',
-    'SSH itself works as usual: Northstar\'s terminals, SFTP and tunnels use the password or the key file you set on a connection (Edit → Key file), and remember servers in Northstar\'s own data folder — not in ~/.ssh/known_hosts.',
+    'The 🔑 My SSH keys window is switched off in this version, so QuietSignal never reads your ~/.ssh folder.',
+    'SSH itself works as usual: QuietSignal\'s terminals, SFTP and tunnels use the password or the key file you set on a connection (Edit → Key file), and remember servers in QuietSignal\'s own data folder — not in ~/.ssh/known_hosts.',
     'To copy your public key for GitHub, open ~/.ssh/id_ed25519.pub (or id_rsa.pub) in a text editor.'] },
-  { t: 'Restart Northstar', k: 'restart reload relaunch start again stuck frozen slow reset reboot', v: '', s: [
-    'File → ↻ Restart Northstar (or ☰ → ↻ Restart Northstar, or right-click the tray icon → Restart Northstar).',
+  { t: 'Restart QuietSignal', k: 'restart reload relaunch start again stuck frozen slow reset reboot', v: '', s: [
+    'File → ↻ Restart QuietSignal (or ☰ → ↻ Restart QuietSignal, or right-click the tray icon → Restart QuietSignal).',
     'What you are typing in Notes is saved first; open SSH, SFTP and SQL tabs reconnect by themselves after the restart.',
     'It asks first when something would be lost: uncommitted SQL changes are rolled back, an unsaved file in Folders is not kept.'] },
   { t: 'Stop or pause clipboard capture', k: 'stop pause capture clipboard watch copy paste interfere interfering windows resume start off', v: '', s: [
     'Click “● Capturing” at the top (beside the search) — it turns into “⏸ Capture off”. Click again to start capturing.',
-    'While paused Northstar doesn\'t touch the clipboard at all; what you copy meanwhile is not captured later. Northstar (tunnels, terminals…) keeps running.',
-    'With Northstar closed to the tray: right-click its icon → Pause / Resume clipboard capture.'] },
+    'While paused QuietSignal doesn\'t touch the clipboard at all; what you copy meanwhile is not captured later. QuietSignal (tunnels, terminals…) keeps running.',
+    'With QuietSignal closed to the tray: right-click its icon → Pause / Resume clipboard capture.'] },
   { t: 'Test a new capture (instead of “Looks right”)', k: 'looks right ok test new capture connect needs attention green dot check', v: 'dashboard', s: [
     'New connections on the Dashboard are marked NEW with a 🔌 Test button.',
     'Test logs in once with the saved details: a green dot means it worked; ⚠ Needs attention (red) means it didn\'t — click it to fix the user, password or host.',
     'Web links have ✓ OK instead: it just stops marking them new.'] },
   { t: 'Add connections by copying (Assistant)', k: 'capture copy paste screenshot ocr picture jdbc add connection ask confirm yes detect assistant', v: '', s: [
-    'Open the 💬 Assistant (Ctrl+J, or 💬 next to Northstar at the top left).',
+    'Open the 💬 Assistant (Ctrl+J, or 💬 next to QuietSignal at the top left).',
     'While it is open, copy server details anywhere: it says “I found an SSH server … Add it?” (or a database, FTP server, link) — Yes creates the connection and says ✅ Connection created.',
     'Or paste into its message box — text, a JDBC URL or a screenshot — and press Send; the text in a picture is read with the OCR built into Windows. (Start with ssh / ftp / sql to open it instead.) clear empties the conversation.',
     'While the Assistant is open nothing you copy is saved without asking; close it and capture works as before.'] },
@@ -144,9 +153,10 @@ const HELP_TOPICS = [
   { t: 'Several FTP / SFTP servers at once', k: 'ftp sftp tabs several servers files two connections second', v: 'files', s: [
     'On the Files page each server you open gets its own tab above the server side; opening one that is already open switches to its tab.',
     'Each tab keeps its folder; ✕ on a tab (or ⏏ Disconnect) closes that connection.'] },
-  { t: 'My SSH keys (copy for GitHub)', k: 'ssh key keys public github id_rsa id_ed25519 .ssh config missing where', v: '', s: [
-    'The 🔑 SSH keys window is off by default, so Northstar never looks in ~/.ssh.',
-    'To use it: ⚙ Settings (top right) → Security → tick “Show my SSH keys”; then Tools → 🔑 My SSH keys (or 🔑 Keys above the SSH servers).'] },
+  { t: 'My SSH keys (copy for GitHub)', k: 'ssh key keys public github id_rsa id_ed25519 .ssh config missing where create new generate keygen email', v: '', s: [
+    'The 🔑 SSH keys window is off by default, so QuietSignal never looks in ~/.ssh.',
+    'To use it: ⚙ Settings (top right) → Security → tick “Show my SSH keys”; then Tools → 🔑 My SSH keys (or 🔑 Keys above the SSH servers).',
+    'No key yet? Type your email (the one on GitHub) and press ＋ Create key: QuietSignal makes a new ed25519 key in the .ssh folder in your user folder (like ssh-keygen -t ed25519 -C "email", without a passphrase), copies the public half, and you paste it into GitHub → New SSH key. An existing key is never overwritten: if you already have id_ed25519, the new one is id_ed25519_github and the window shows the two lines to add to .ssh\\config.'] },
   { t: 'Colour a connection in the tree', k: 'colour color background highlight tree server row picker mark', v: 'terminal', s: [
     'Right-click the server or database in the SSH, SQL or FTP tree → 🎨 Background colour… and pick a colour.',
     'Right-click → Remove the colour takes it off again.'] },
@@ -156,7 +166,7 @@ const HELP_TOPICS = [
   { t: 'Show only UAT or only PROD', k: 'uat prod production environment switch filter only hide show env all others', v: '', s: [
     'Use the Others · UAT · PROD · All switch beside the search at the top. It applies on every page: lists, server trees, search.',
     'Others (the default) hides UAT and PROD; UAT or PROD shows only that environment (UAT also covers UAT1, UAT2…); All shows everything.',
-    'The choice is remembered when Northstar restarts.'] },
+    'The choice is remembered when QuietSignal restarts.'] },
   { t: 'Copy or resize a picture in a message', k: 'copy picture image screenshot resize size smaller bigger message thread paste outlook word teams', v: 'tasks', s: [
     'Resize: point at the picture\'s bottom-right corner and drag; the size is kept with the message. Right-click → Original size undoes it.',
     'Right-click a picture → 🖼 Copy image. Right-click a message (or ⋯) → 📋 Copy: its text and pictures together — paste into Outlook, Word or Teams.'] },
@@ -173,10 +183,10 @@ const HELP_TOPICS = [
   { t: 'Ask Confluence & Jira', k: 'ask confluence jira search question rovo wiki pages issues ai answer sign in browser token', v: 'ask', s: [
     'Open 🔎 Ask in the left menu and type a question in plain words (e.g. how do we restart the batch server?) — Enter.',
     'Confluence pages and Jira issues that match are listed together, best first, with the matching sentences in yellow; click one to open it, or 🧵 post its link in a thread.',
-    'Set up Confluence in ⚙ Settings → Ask: “Same as my Jira login” on Atlassian Cloud, a token for Server / Data Center, or 🔑 Sign in with browser in Northstar-Desktop (SSO / MFA — the window hides when you are in).',
+    'Set up Confluence in ⚙ Settings → Ask: “Same as my Jira login” on Atlassian Cloud, a token for Server / Data Center, or 🔑 Sign in with browser in QuietSignal-Desktop (SSO / MFA — the window hides when you are in).',
     'Optional ✨ AI answers (off by default): add your Anthropic API key and switch them on — the best matches are then sent to Anthropic and you get a short answer with numbered links to its sources. Check your company allows this first.'] },
   { t: 'PROD activity log', k: 'prod activity log audit history change review commands sql commit export csv', v: '', s: [
-    'Tools → 🛡 PROD activity log lists what was done on PROD servers through Northstar: terminals opened, lines typed or pasted, SQL that changes data, commits and rollbacks, captures, commands run on several servers.',
+    'Tools → 🛡 PROD activity log lists what was done on PROD servers through QuietSignal: terminals opened, lines typed or pasted, SQL that changes data, commits and rollbacks, captures, commands run on several servers.',
     'Search by server, command or date (2026-11-27); ⬇ Export CSV saves what’s shown (opens in Excel). Kept for a year, on this PC only.',
     'A line typed after a password prompt isn’t kept, and passwords in SQL are hidden. Typed lines are kept as typed — after arrow keys or Tab, what ran may differ.'] },
   { t: 'Run a command on several servers', k: 'run command several servers many multiple all batch parallel df disk', v: '', s: [
@@ -186,11 +196,11 @@ const HELP_TOPICS = [
   { t: 'Certificate expiry (Monitor)', k: 'certificate cert ssl tls expiry expires expired https renew', v: '', s: [
     'Every HTTPS check in Monitor (and checks on ports like 443, 8443, 636, 2484) shows 🔒 and the days its certificate has left: amber under 30 days, red under 14 or expired.',
     'You get a notification 30, 14 and 3 days before, and when it has expired. Point at 🔒 to see who issued it and the date.'] },
-  { t: 'Presentation mode (showing Northstar on a screen)', k: 'presentation present demo screen share blur hide passwords prod meeting teams share', v: '', s: [
+  { t: 'Presentation mode (showing QuietSignal on a screen)', k: 'presentation present demo screen share blur hide passwords prod meeting teams share', v: '', s: [
     'View → 🎬 Presentation mode: passwords stay hidden (👁 and Show passwords are blocked), PROD servers are hidden, clipboard capture pauses and nothing pops up, text is a step bigger.',
     'View → Blur host names and addresses while presenting (on by default) blurs them in trees, cards, lists and tables. Text inside a terminal or a SQL result isn’t blurred — keep those closed while sharing.',
     'Click 🎬 Presenting at the top (or the menu again) to stop: everything goes back as it was.'] },
-  { t: 'Ask: search your own threads and notes', k: 'ask my threads notes own search northstar workhub history what did we do', v: '', s: [
+  { t: 'Ask: search your own threads and notes', k: 'ask my threads notes own search quietsignal workhub history what did we do', v: '', s: [
     'On the Ask page, tick 🧵 My threads & notes: every message in your threads and your notes is searched (on this PC), next to Confluence and Jira — or on its own.',
     'Click a result to open the thread or note. With ✨ AI answers on, the best matches (yours too) are sent to the AI to write the answer.'] },
   { t: 'Recycle bin (deleted threads, connections, notes)', k: 'recycle bin trash deleted restore undo undelete 30 days', v: '', s: [
@@ -199,9 +209,9 @@ const HELP_TOPICS = [
   { t: 'Messages (🔔 at the top)', k: 'message messages history missed toast bottom bell notification list disappeared', v: '', s: [
     'Messages at the bottom stay while the mouse is on them. Click one — or the 🔔 at the top — to see all recent messages and notifications (the red number: new ones you haven’t seen).',
     'Click a message to open what it’s about: the monitor check, the Jira issue, the thread message — or its Undo / Open.',
-    'Clear empties the list. Messages from before Northstar restarted are kept as text.'] },
+    'Clear empties the list. Messages from before QuietSignal restarted are kept as text.'] },
   { t: 'Notifications', k: 'notification notify alert monitor down jira status reminder windows pop-up toast', v: '', s: [
-    'Northstar tells you when a monitor goes down or comes back, a Jira issue you track changes status, or a thread reminder is due — a notice with Open, and on Desktop a Windows notification.',
+    'QuietSignal tells you when a monitor goes down or comes back, a Jira issue you track changes status, or a thread reminder is due — a notice with Open, and on Desktop a Windows notification.',
     '⚙ Settings → General → 🔔 Notifications switches each kind off. The browser version can also show browser notifications (Allow, once).'] },
   { t: 'Copy a support report', k: 'support report help problem error diagnostics send copy', v: '', s: [
     'Help → 📋 Copy a support report… shows the version, what’s switched on and the last errors of each feature, with passwords, tokens, addresses, host names, IPs and emails replaced by <…>.',
@@ -210,14 +220,14 @@ const HELP_TOPICS = [
     'File → New workspace…: give it a name (e.g. Demo); tick “Fill it with sample data” for a ready-made demo; choose “Open in this window” or “Open in a new window”.',
     'Each workspace has its own data, key and settings — nothing is shared. A new workspace doesn’t import this PC’s browser bookmarks.',
     'File → Switch workspace ▸ lists them (● = this one); File → Open workspace… also opens a workspace’s data folder from elsewhere.',
-    'Northstar reopens the last workspace you used. File → Close workspace stops it (its data stays) and Default takes over.',
-    'A workspace with sample data has pretend servers that run inside Northstar (on this PC only, made-up data) while it is open: Payments app 1 / 2 / PROD and the Batch server (SSH), the Partner file drop (SFTP), Legacy reports (FTP), the Payments DB (PostgreSQL — also through the jump server, and a read-only PROD login), Jira, Confluence, a payments API (API page, Monitor) and a mailbox for ⚙ Settings → Email.',
+    'QuietSignal reopens the last workspace you used. File → Close workspace stops it (its data stays) and Default takes over.',
+    'A workspace with sample data has pretend servers that run inside QuietSignal (on this PC only, made-up data) while it is open: Payments app 1 / 2 / PROD and the Batch server (SSH), the Partner file drop (SFTP), Legacy reports (FTP), the Payments DB (PostgreSQL — also through the jump server, and a read-only PROD login), Jira, Confluence, a payments API (API page, Monitor) and a mailbox for ⚙ Settings → Email.',
     'Passwords are in each connection. Try ls, cd, tail -f, grep, systemctl status pay-api or ./bin/restart.sh in a terminal; any SQL on the payments tables (merchants, payments, refunds, settlements, batch_runs).',
     'Only the workspace whose window you are using captures what you copy.'] },
   { t: 'Capture network traffic on a server (like Wireshark)', k: 'capture traffic tcpdump wireshark packets pcap network sniff port filter', v: 'terminal', s: [
     'Right-click a server in the SSH tree (or ⋯ on its card) → 📡 Capture traffic….',
     'Optional: a filter in tcpdump words — port 1521 · host 10.0.0.31 · port 8443 and host 10.0.0.15 — then ▶ Start.',
-    'tcpdump needs root: “use sudo” runs it with sudo (the server’s saved password is used if it asks). Northstar’s own SSH packets are left out unless you untick it.',
+    'tcpdump needs root: “use sudo” runs it with sudo (the server’s saved password is used if it asks). QuietSignal’s own SSH packets are left out unless you untick it.',
     'Packets come in live; type in “Show only rows with…” to narrow the list; click one to see its bytes. ■ Stop, then ⬇ Save .pcap to open it in Wireshark.'] },
   { t: 'Pin the left menu', k: 'pin lock sidebar left menu keep open stop shrinking collapse', v: '', s: [
     'Click 📌 next to « at the top of the left menu: it stays as it is (full or icons only).',
@@ -234,7 +244,7 @@ const HELP_TOPICS = [
   { t: 'Open one thread or one connection in its own window', k: 'new window pop out popout single thread connection own window dock', v: 'tasks', s: [
     'A thread: ⧉ Only this thread in its header (⧉ New window opens the Tasks page with the thread list).',
     'A connection: right-click it in the SSH, SQL or FTP tree (or ⋯ on its card) → ⧉ Open in its own window.',
-    '⇲ Dock back (or closing the window) puts it back into Northstar.'] },
+    '⇲ Dock back (or closing the window) puts it back into QuietSignal.'] },
   { t: 'Search inside a thread', k: 'search find inside thread message word ctrl+f highlight yellow only matches next previous', v: 'tasks', s: [
     'Open the thread and type in 🔍 Search this thread in its header (or press Ctrl+F on the Tasks page).',
     'Matching words are marked in yellow; ▲ ▼ (or Enter / Shift+Enter) move between the messages — a match in a reply opens its panel.',
@@ -247,7 +257,7 @@ const HELP_TOPICS = [
   { t: 'Add a Word document to a thread', k: 'word docx document import contents paste into thread add format formatting keep', v: 'tasks', s: [
     'Open the thread and drop the .docx on it, or ⋯ (top right) → 📄 Add a Word document to this thread….',
     'Its contents become one message with the formatting kept: headings, bold / italic / underline, highlights, numbered and bullet lists (nested), links, tables (merged cells too), code and pictures. Long documents show their start — “Show the whole document” opens them out.',
-    'Colours and fonts are not copied (messages use Northstar’s own look); equations and embedded files show as [equation] / [embedded …] — the attached .docx has them.',
+    'Colours and fonts are not copied (messages use QuietSignal’s own look); equations and embedded files show as [equation] / [embedded …] — the attached .docx has them.',
     'The document itself is attached to the message too. Older .doc files: save them as .docx in Word first.',
     'To make a new thread from a document instead, use ⤓ Import Word… above the thread list.'] },
   { t: 'Which thread gets my captures', k: 'thread capture default general where clipboard copied goes capture here', v: 'tasks', s: [
@@ -292,7 +302,7 @@ const HELP_TOPICS = [
     'Tick Run macros and Save. They are typed in one by one each time the session connects.'] },
   { t: 'Set up SSH tunnels (for databases)', k: 'tunnel tunnels port forward localhost jump database 1521 pageant', v: 'terminal', s: [
     'Edit the jump server and fill Tunnels like PuTTY: 1522:dbhost:1521 (several separated by commas).',
-    'Tick Use tunnels; tick “Start when Northstar starts” to keep them open all the time.',
+    'Tick Use tunnels; tick “Start when QuietSignal starts” to keep them open all the time.',
     'Databases saved as localhost:1522 start the tunnel by themselves when you connect.',
     'Right-click the jump server to start, stop or switch tunnels off.'] },
   { t: 'Transfer files (FTP / SFTP)', k: 'ftp sftp files transfer upload download filezilla copy', v: 'files', s: [
@@ -341,14 +351,14 @@ const HELP_TOPICS = [
     'Jira Cloud (…atlassian.net): sign-in type “email + API token” — create the token at id.atlassian.com → Security → API tokens.',
     'Jira Server / Data Center: “personal access token” — your Jira profile → Personal Access Tokens.',
     'Or, in the Desktop version, “Sign in with browser” (no token, SSO works).'] },
-  { t: 'Does Northstar change anything in Jira?', k: 'jira change edit write update modify safe read only comment transition delete', v: 'jira', s: [
-    'No. Northstar only reads from Jira — issues, statuses, sub-tasks, child items, CM windows and pull requests.',
+  { t: 'Does QuietSignal change anything in Jira?', k: 'jira change edit write update modify safe read only comment transition delete', v: 'jira', s: [
+    'No. QuietSignal only reads from Jira — issues, statuses, sub-tasks, child items, CM windows and pull requests.',
     'It never creates, edits, comments on, moves or deletes anything in Jira; anything else is refused before it leaves your PC.',
-    '“Stop tracking” on the Jira page only removes the issue from Northstar.'] },
+    '“Stop tracking” on the Jira page only removes the issue from QuietSignal.'] },
   { t: 'Sign in to Jira with the browser (Desktop)', k: 'jira browser sign in login sso session desktop', v: 'jira', s: [
-    'Use Northstar-Desktop.exe. Jira → Jira settings… → Sign-in type “Sign in with browser”.',
+    'Use QuietSignal-Desktop.exe. Jira → Jira settings… → Sign-in type “Sign in with browser”.',
     'Press 🔑 Sign in with browser…, log in as usual in the window that opens (tick “Remember me”).',
-    'Northstar notices, hides the window and loads your issues; it keeps the session alive while it runs.'] },
+    'QuietSignal notices, hides the window and loads your issues; it keeps the session alive while it runs.'] },
   { t: 'My Jira issues don’t show', k: 'jira issues stories missing not showing empty fetch tickets assigned mine', v: 'jira', s: [
     'Press 👤 Add my issues on the Jira page: it adds everything assigned to you — open ones under 📂 In progress, done ones under ✅ Completed.',
     'If it shows an error, check Jira settings (address, sign-in) — with browser sign-in, press 🔑 Sign in again.',
@@ -360,7 +370,7 @@ const HELP_TOPICS = [
   { t: 'Calendar and reminders', k: 'calendar event reminder meeting outlook remind', v: 'cal', s: [
     'Open Calendar: your events, Outlook meetings and CM change windows from Jira.',
     'Click a day (or + New event) to add one, with a reminder and repeat.',
-    'Reminders pop up even when Northstar is locked.'] },
+    'Reminders pop up even when QuietSignal is locked.'] },
   { t: 'CM implementation reminders', k: 'cm change window implementation reminder planned start', v: 'cal', s: [
     'CM items under your Jira issues with a planned start/end show on the Calendar.',
     'A reminder pops up before the window starts; it offers the task thread linked to that CM (or its issue).'] },
@@ -379,17 +389,17 @@ const HELP_TOPICS = [
     'Groups gather everything matching some words: servers, links, open windows, notes, captures.',
     'Press + New group and give it patterns (server names, hosts, words).'] },
 
-  // ---- Northstar itself ----
-  { t: 'Lock Northstar with a PIN', k: 'lock pin security forgot reset idle', v: '', s: [
+  // ---- QuietSignal itself ----
+  { t: 'Lock QuietSignal with a PIN', k: 'lock pin security forgot reset idle', v: '', s: [
     '⚙ Settings (top right) → 🔒 PIN lock → Set up… to choose a PIN and the idle time (or right-click 🔒 at the bottom of the sidebar).',
     'Ctrl+L locks now. Forgot the PIN: use the recovery code, or have a code emailed to the address in your profile.'] },
-  { t: 'Update Northstar', k: 'update upgrade new version install check restart later next start', v: '', s: [
+  { t: 'Update QuietSignal', k: 'update upgrade new version install check restart later next start', v: '', s: [
     '☰ → Check for updates & install (a green ⬆ button appears at the top when there is one).',
-    'Update now tells you Northstar will restart; choose ↻ Restart now, or Update at next start to keep working — the new version starts the next time you open Northstar.',
+    'Update now tells you QuietSignal will restart; choose ↻ Restart now, or Update at next start to keep working — the new version starts the next time you open QuietSignal.',
     'Your data stays as it is. Until you restart, ☰ (and the ⬆ button) offer ↻ Restart to finish.'] },
   { t: 'Backups and data location', k: 'backup backups restore data location folder move', v: '', s: [
-    'Northstar backs up at start-up and every morning (when something changed); ⚙ Settings (top right) → Backups shows them.',
-    'To restore: quit, unzip a backup into an empty folder, start Northstar and pick it with ⚙ Settings (top right) → Data folder → Change…'] },
+    'QuietSignal backs up at start-up and every morning (when something changed); ⚙ Settings (top right) → Backups shows them.',
+    'To restore: quit, unzip a backup into an empty folder, start QuietSignal and pick it with ⚙ Settings (top right) → Data folder → Change…'] },
   { t: 'Menu on the left or at the top', k: 'menu sidebar top left layout move collapse icons room wide', v: '', s: [
     'The ▭ button at the top of the menu (or ⚙ Settings (top right) → Menu position) moves it into a bar across the top; again to move it back.',
     'On SSH, FTP, SQL, Tasks and other tree pages the sidebar shrinks to icons; click that page’s icon again (or ») to bring it back to full size.'] },
@@ -397,7 +407,7 @@ const HELP_TOPICS = [
   { t: 'Keyboard shortcuts', k: 'keyboard shortcuts keys hotkey ctrl', v: '', s: [
     'Press ? (when not typing) for the full list of keyboard shortcuts.',
     'Ctrl+K search · Ctrl+J assistant · Ctrl+L lock · Ctrl+B sidebar · F1 help.',
-    'Desktop version: Ctrl+Alt+W in any program brings Northstar up with the search ready.',
+    'Desktop version: Ctrl+Alt+W in any program brings QuietSignal up with the search ready.',
     'In the search: ↑/↓, Enter, Shift+Enter, Alt+P / U / H / J.'] },
 ];
 

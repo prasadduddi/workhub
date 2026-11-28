@@ -33,13 +33,13 @@ func TestSyncBookmarks(t *testing.T) {
 	if a, r := s.SyncBookmarks(list); a != 4 || r != 0 {
 		t.Fatalf("first sync added %d removed %d", a, r)
 	}
-	// Bookmarks deleted in the browser stay in Northstar (import only).
+	// Bookmarks deleted in the browser stay in QuietSignal (import only).
 	if a, r := s.SyncBookmarks(list[:1]); a != 0 || r != 0 || len(s.st.Entries) != 4 {
 		t.Fatalf("after browser deletions: added %d removed %d, %d entries", a, r, len(s.st.Entries))
 	}
 }
 
-// Deleting a browser bookmark in Northstar keeps it deleted across syncs.
+// Deleting a browser bookmark in QuietSignal keeps it deleted across syncs.
 func TestDeletedBookmarkStaysDeleted(t *testing.T) {
 	s, _ := OpenStore(t.TempDir())
 	list := []Bookmark{{Name: "Wiki", URL: "https://wiki.corp.local/", Folder: "Edge › Favorites bar", Source: "edge"}}

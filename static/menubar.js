@@ -100,7 +100,7 @@ const Menubar = {
         ['⬇ Import', null, [
           ['Connections from DBeaver / PuTTY / FileZilla / SQL Developer…', () => ConnImport.open()],
           '-',
-          ['Northstar data (an older data folder)…', click('#importBtn')],
+          ['QuietSignal data (an older data folder)…', click('#importBtn')],
           ['Postman collection / environment…', () => { show('api'); $('#apiImportFiles').click(); }],
           ['Bruno collection folder…', () => { show('api'); $('#apiImportFolder').click(); }],
         ]],
@@ -108,8 +108,8 @@ const Menubar = {
         ['📁 Data folder', () => DataDir.open()],
         '-',
         ['🔒 Lock\tCtrl+L', click('#lockBtn')],
-        ['↻ Restart Northstar', () => restartApp()],
-        ['Quit Northstar', click('#quitBtn')],
+        ['↻ Restart QuietSignal', () => restartApp()],
+        ['Quit QuietSignal', click('#quitBtn')],
       ],
       Edit: [
         ['🔎 Search everything\tCtrl+K', () => { $('#search').focus(); $('#search').select(); }],
@@ -162,8 +162,8 @@ const Menubar = {
         ['✨ What\'s new', click('#whatsNewBtn')],
         ['📋 Copy a support report…', () => SupportReport.open()],
         '-',
-        [Update.ready?.() ? `↻ Restart to finish updating to ${Update.info.latest}` : Update.info?.newer ? `⬆ Install Northstar ${Update.info.latest}…` : '⟳ Check for updates', () => Update.info?.newer ? Update.show() : Update.check(true)],
-        [`About — ${$('#appVersion')?.textContent || 'Northstar'}`, () => Settings.open()],
+        [Update.ready?.() ? `↻ Restart to finish updating to ${Update.info.latest}` : Update.info?.newer ? `⬆ Install QuietSignal ${Update.info.latest}…` : '⟳ Check for updates', () => Update.info?.newer ? Update.show() : Update.check(true)],
+        [`About — ${$('#appVersion')?.textContent || 'QuietSignal'}`, () => Settings.open()],
       ],
     };
   },
@@ -171,12 +171,12 @@ const Menubar = {
   // Tools → Install: Settings at "This PC", with the Install button highlighted.
   async install() {
     const inst = await api('GET', '/api/install').catch(() => ({}));
-    if (!inst.supported) return toast('Install for easy access is for the Windows versions of Northstar', true);
+    if (!inst.supported) return toast('Install for easy access is for the Windows versions of QuietSignal', true);
     await Settings.open();
     const b = $('#settingsBody [data-set="install"]'), row = b?.closest('.set-row') || $('#settingsBody .set-row');
     row?.scrollIntoView({ block: 'center' });
     if (b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 2400); b.focus(); }
-    else toast(`Already installed in ${inst.target} — it is in the Start menu (type “Northstar”)`);
+    else toast(`Already installed in ${inst.target} — it is in the Start menu (type “QuietSignal”)`);
   },
 
   openMenu(name, btn) {

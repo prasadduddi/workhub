@@ -2,16 +2,23 @@ package main
 
 // 🔑 My SSH keys: lists the public keys in your own ~/.ssh (and the public
 // half of PuTTY .ppk keys) with a Copy button for GitHub, plus the hosts in
-// ~/.ssh/config. READ-ONLY: nothing in ~/.ssh is ever written, created or
-// changed, and private keys are never read (only whether one exists).
+// ~/.ssh/config. Private keys are never read (only whether one exists).
+// The only write is "Create a key for GitHub": a NEW key pair in new files —
+// an existing file in ~/.ssh is never changed or overwritten.
 
 import (
 	"bufio"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
+	"encoding/pem"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -207,4 +214,86 @@ func (a *App) handleSSHKeys(w http.ResponseWriter, r *http.Request) {
 	dir := sshDirFunc()
 	_, err := os.Stat(dir)
 	writeJSON(w, map[string]any{"dir": dir, "exists": err == nil, "keys": readSSHKeys(dir), "hosts": readSSHConfig(filepath.Join(dir, "config"))})
+}
+
+var reKeyEmail = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+
+// newKeyName picks the first of id_ed25519, id_ed25519_github, id_ed25519_github_2, …
+// where neither the key nor its .pub exists yet.
+func newKeyName(dir string) string {
+	for i := 1; ; i++ {
+		n := "id_ed25519"
+		if i == 2 {
+			n += "_github"
+		} else if i > 2 {
+			n += fmt.Sprintf("_github_%d", i-1)
+		}
+		if !fileExists(filepath.Join(dir, n)) && !fileExists(filepath.Join(dir, n+".pub")) {
+			return n
+		}
+	}
+}
+
+// createSSHKey makes an ed25519 key pair, as `ssh-keygen -t ed25519 -C email`
+// does (no passphrase), and returns the new public key's details.
+func createSSHKey(dir, email string) (sshKeyInfo, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return sshKeyInfo{}, err
+	}
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return sshKeyInfo{}, err
+	}
+	block, err := ssh.MarshalPrivateKey(priv, email)
+	if err != nil {
+		return sshKeyInfo{}, err
+	}
+	sp, _ := ssh.NewPublicKey(pub)
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sp))) + " " + email
+	name := newKeyName(dir)
+	// O_EXCL: never overwrite, even if a file appeared since newKeyName looked
+	write := func(path string, data []byte, mode os.FileMode) error {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if err != nil {
+			return err
+		}
+		if _, err = f.Write(data); err != nil {
+			f.Close()
+			return err
+		}
+		return f.Close()
+	}
+	privPath := filepath.Join(dir, name)
+	if err := write(privPath, pem.EncodeToMemory(block), 0o600); err != nil {
+		return sshKeyInfo{}, err
+	}
+	if err := write(privPath+".pub", []byte(line+"\n"), 0o644); err != nil {
+		os.Remove(privPath) // only the file just made
+		return sshKeyInfo{}, err
+	}
+	k, _ := describeKey(line)
+	k.File, k.HasPrivate = name+".pub", true
+	return k, nil
+}
+
+func (a *App) handleSSHKeyCreate(w http.ResponseWriter, r *http.Request) {
+	if a.sshKeysOff() {
+		writeErr(w, http.StatusForbidden, errors.New("the SSH keys window is off in Settings"))
+		return
+	}
+	var in struct {
+		Email string `json:"email"`
+	}
+	readJSON(r, &in)
+	in.Email = strings.TrimSpace(in.Email)
+	if !reKeyEmail.MatchString(in.Email) || len(in.Email) > 200 {
+		writeErr(w, http.StatusBadRequest, errors.New("type your email address (the one on your GitHub account)"))
+		return
+	}
+	k, err := createSSHKey(sshDirFunc(), in.Email)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, k)
 }

@@ -25,6 +25,7 @@ func TestRecordingNames(t *testing.T) {
 		{recording{Surface: "window", Label: "window:1234:0", Ext: "mp4"}, "recording-PAY-301-window-"},
 		{recording{Surface: "window", Label: "DV4MsJujEEhePq6z5AzyFcj-hu-6ic", Ext: "mp4"}, "recording-PAY-301-window-"},
 		{recording{Surface: "window", Label: "Notepad", Ext: "mp4"}, "recording-PAY-301-notepad-"},
+		{recording{Surface: "window", Label: "y4Sa7b8rP3sFaSQxFxgpwf6RfOpI5Gwj6pkU/TumJ/C6K==", Ext: "mp4"}, "recording-PAY-301-window-"},
 		{recording{Surface: "audio", Sound: "microphone + computer sound", Ext: "webm"}, "sound-recording-PAY-301-2"},
 	} {
 		if got := c.rc.name(w, testNow); !strings.HasPrefix(got, c.want) || !strings.HasSuffix(got, "2026-11-28-14-05-33."+c.rc.Ext) {

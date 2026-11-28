@@ -1,5 +1,5 @@
 'use strict';
-// Northstar page, part 1 of 7: helpers, state, labels, editor, navigation, settings, dashboard.
+// QuietSignal page, part 1 of 7: helpers, state, labels, editor, navigation, settings, dashboard.
 // The page's script is split into parts loaded in order (index.html: app.js, app-search.js … app-start.js).
 
 // ---------- helpers ----------
@@ -13,10 +13,10 @@ async function api(method, url, body) {
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (r.status === 423) { if (typeof Lock !== 'undefined') Lock.show(); throw new Error('Northstar is locked'); }
+  if (r.status === 423) { if (typeof Lock !== 'undefined') Lock.show(); throw new Error('QuietSignal is locked'); }
   if (r.status === 401) {
     // after a restart or quit the page already says so; otherwise cover it (its timers keep running)
-    if (!document.querySelector('.stopped')) stoppedScreen('<h2>This window is signed out of Northstar.</h2><p>Open Northstar from its icon (Start menu, desktop or tray) — it opens a signed-in window. You can close this one.</p>');
+    if (!document.querySelector('.stopped')) stoppedScreen('<h2>This window is signed out of QuietSignal.</h2><p>Open QuietSignal from its icon (Start menu, desktop or tray) — it opens a signed-in window. You can close this one.</p>');
     throw new Error('unauthorized');
   }
   const data = await r.json().catch(() => ({}));
@@ -86,11 +86,11 @@ async function deleteEntries(list) {
   });
 }
 
-// Icons: open in a new window (box, arrow out) / dock back into Northstar (arrow in)
+// Icons: open in a new window (box, arrow out) / dock back into QuietSignal (arrow in)
 const ICON_NEWWIN = '<svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
 const ICON_DOCK = '<svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4l-8.5 8.5"/><path d="M11 7v6h6"/><path d="M4 9.5v9A1.5 1.5 0 0 0 5.5 20h9"/></svg>';
 
-// Northstar's own question box (instead of the browser's prompt(), which shows
+// QuietSignal's own question box (instead of the browser's prompt(), which shows
 // "127.0.0.1 says"): it opens just to the right of where you clicked (kept on
 // screen; centred when opened from the keyboard). Enter = OK, Esc / click outside = cancel.
 let lastClick = null;
@@ -99,7 +99,7 @@ function askText(label, value = '', ok = 'OK') {
   return new Promise(done => {
     document.querySelector('.askbox')?.dispatchEvent(new Event('cancel'));
     const box = Object.assign(document.createElement('dialog'), { className: 'askbox' });
-    box.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><label>${esc(label)}</label><input type="text"><div class="row end"><button type="button" data-ask="no">Cancel</button><button type="button" class="primary" data-ask="ok">${esc(ok)}</button></div>`;
+    box.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div><label>${esc(label)}</label><input type="text"><div class="row end"><button type="button" data-ask="no">Cancel</button><button type="button" class="primary" data-ask="ok">${esc(ok)}</button></div>`;
     const input = box.querySelector('input'); input.value = value ?? '';
     document.body.append(box);
     box.showModal(); // on top of any open window, which stays as it is
@@ -121,14 +121,14 @@ function askText(label, value = '', ok = 'OK') {
   });
 }
 
-// Northstar's own yes/no box (instead of the browser's confirm(), which shows
+// QuietSignal's own yes/no box (instead of the browser's confirm(), which shows
 // "127.0.0.1 says"). Resolves true (OK) or false (Cancel / Esc). Enter = OK.
 // A warning (⚠, Delete, Remove, Stop) gets the delete-style OK button (slate: red is kept for PROD).
 function askYes(message, opts = {}) {
   return new Promise(done => {
     const box = Object.assign(document.createElement('dialog'), { className: 'askyes' });
     const danger = opts.danger ?? /^(⚠|Delete|Remove|Quit|Turn off|Stop|Discard)/i.test(message.trim());
-    box.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><div class="ask-msg"></div><div class="row end"><button type="button" data-ask="no">${esc(opts.no || 'Cancel')}</button><button type="button" class="${danger ? 'danger' : 'primary'}" data-ask="ok">${esc(opts.ok || 'OK')}</button></div>`;
+    box.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div><div class="ask-msg"></div><div class="row end"><button type="button" data-ask="no">${esc(opts.no || 'Cancel')}</button><button type="button" class="${danger ? 'danger' : 'primary'}" data-ask="ok">${esc(opts.ok || 'OK')}</button></div>`;
     box.querySelector('.ask-msg').textContent = message;
     document.body.append(box);
     let over = false;
@@ -142,7 +142,7 @@ function askYes(message, opts = {}) {
   });
 }
 
-// The clipboard's text without the browser's "Allow / Block" question: Northstar reads it itself
+// The clipboard's text without the browser's "Allow / Block" question: QuietSignal reads it itself
 // (the page's own clipboard access only if that fails).
 async function clipText() {
   try { const r = await api('GET', '/api/clipboard/text'); if (typeof r?.text === 'string') return r.text; } catch { /* fall back */ }
@@ -523,7 +523,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- environment switch (beside the search) ----------
 // All · UAT · PROD: shows only that environment's connections, bookmarks and
-// databases everywhere in Northstar (UAT also covers UAT1, UAT2…). Remembered.
+// databases everywhere in QuietSignal (UAT also covers UAT1, UAT2…). Remembered.
 // Others (default) · UAT · PROD · All: UAT and PROD servers and databases are
 // left out of every list, tree and search unless picked here (UAT also covers
 // UAT1, UAT2…). The UAT / PROD buttons show how many are left out.
@@ -543,7 +543,7 @@ const EnvSwitch = {
     this.v = v; this.paint();
     try { localStorage.setItem('envSwitch', v); } catch { /* ignore */ }
     if (S.allEntries) redrawAll();
-    toast(v === 'ALL' ? 'Showing every environment' : v ? `Showing only ${v} — everywhere in Northstar` : 'UAT and PROD are hidden — pick them at the top to see them');
+    toast(v === 'ALL' ? 'Showing every environment' : v ? `Showing only ${v} — everywhere in QuietSignal` : 'UAT and PROD are hidden — pick them at the top to see them');
   },
 };
 EnvSwitch.paint();
@@ -551,10 +551,10 @@ $('#envSwitch').addEventListener('click', e => { const b = e.target.closest('[da
 
 // ---------- SSH switched off (sshswitch.go) ----------
 // The SSH terminal, SFTP and log tailing stop here with a message; tunnels and
-// remote compare are refused by Northstar itself. FTP, databases and links work.
+// remote compare are refused by QuietSignal itself. FTP, databases and links work.
 function sshBlocked(e) {
   if (!S.sshOff || (e && isFTP(e))) return false;
-  toast('SSH is switched off in this version of Northstar — SSH terminals, SFTP, tunnels and log tailing don\'t work. FTP, databases and links still do.', true);
+  toast('SSH is switched off in this version of QuietSignal — SSH terminals, SFTP, tunnels and log tailing don\'t work. FTP, databases and links still do.', true);
   return true;
 }
 function sshOffNotes() {
@@ -563,8 +563,8 @@ function sshOffNotes() {
     let n = $('.sshoff-note', sec);
     if (!S.sshOff) { n?.remove(); continue; }
     if (!n) { n = document.createElement('div'); n.className = 'sshoff-note'; sec.prepend(n); }
-    n.textContent = v === 'terminal' ? '⛔ SSH is switched off in this version of Northstar: terminals to servers don\'t open (local command prompts still work).'
-      : '⛔ SSH is switched off in this version of Northstar: SFTP doesn\'t connect. FTP servers and This PC still work.';
+    n.textContent = v === 'terminal' ? '⛔ SSH is switched off in this version of QuietSignal: terminals to servers don\'t open (local command prompts still work).'
+      : '⛔ SSH is switched off in this version of QuietSignal: SFTP doesn\'t connect. FTP servers and This PC still work.';
   }
 }
 
@@ -583,7 +583,7 @@ async function redrawAll() {
   // Each part draws on its own so one failure can't blank the rest of the app.
   for (const [name, fn] of [['settings', renderSettings], ['filters', renderFilters], ['dashboard', renderBoard], ['captured', renderClips],
     ['outlook', () => Mail.render()], ['tree', () => Tree.render()], ['groups', () => Groups.render()], ['tabs', () => renderAllTabs()], ['bookmarks', () => Bookmarks.render()], ['notes', () => Notes.renderLists()]]) {
-    try { await fn(); } catch (err) { console.error(`Northstar: drawing ${name} failed:`, err); }
+    try { await fn(); } catch (err) { console.error(`QuietSignal: drawing ${name} failed:`, err); }
   }
 }
 
@@ -593,25 +593,25 @@ async function poll() {
     S.os = os; // 'darwin' on a Mac: Open in Terminal instead of PuTTY
     if (S.sshKeysOff !== !!ssh_keys_off) { S.sshKeysOff = !!ssh_keys_off; $$('[data-tool=sshkeys]').forEach(b => { b.hidden = S.sshKeysOff; }); }
     if (S.sshOff !== !!ssh_off) { S.sshOff = !!ssh_off; sshOffNotes(); }
-    if (restarted) S.restarted = true; // Northstar restarted itself (update / install): reopen the last session
+    if (restarted) S.restarted = true; // QuietSignal restarted itself (update / install): reopen the last session
     $('#dataDir').textContent = 'Data: ' + data_dir; S.dataDir = data_dir;
     $('#appVersion').textContent = 'Version ' + app_version;
     $('#appVersion').title = 'Data: ' + data_dir + ' — ☰ › ⚙ Settings › Data folder';
     if (v !== S.version) { S.version = v; await refreshAll(); }
-  } catch (e) { if (e.message !== 'unauthorized') console.error('Northstar refresh failed:', e); }
+  } catch (e) { if (e.message !== 'unauthorized') console.error('QuietSignal refresh failed:', e); }
 }
 setInterval(poll, 2500);
 
 // ---------- settings / capture ----------
 function renderSettings() {
   $('#wsName').textContent = S.settings.workspace || 'Default';
-  document.title = `Northstar — ${S.settings.workspace || 'Default'}`;
+  if (!new URLSearchParams(location.search).has('popout')) document.title = `QuietSignal — ${S.settings.workspace || 'Default'}`; // a pop-out window keeps its own title (what it shows)
   if (window.whSetTitle && document.title !== window.lastTitle) { window.lastTitle = document.title; window.whSetTitle(document.title); }
   $('#watchToggle').checked = !!S.settings.watch;
   const cap = $('#capBtn'), on = !!S.settings.watch;
   cap.classList.toggle('on', on);
   cap.innerHTML = on ? '<span class="capdot"></span>Capturing' : '⏸ Capture off';
-  cap.title = on ? 'Northstar is watching the clipboard. Click to pause it — e.g. if copy and paste in Windows misbehaves; Northstar keeps running.' : 'Clipboard capture is paused: nothing you copy is read. Click to start it again.';
+  cap.title = on ? 'QuietSignal is watching the clipboard. Click to pause it — e.g. if copy and paste in Windows misbehaves; QuietSignal keeps running.' : 'Clipboard capture is paused: nothing you copy is read. Click to start it again.';
   $('#captureAll').checked = !!S.settings.capture_all;
   $('#bmSync').checked = !S.settings.no_browser_sync;
   if (document.activeElement !== $('#captureProject')) $('#captureProject').value = S.settings.project || 'General';
@@ -633,7 +633,7 @@ $('#watchToggle').onchange = e => saveSettings({ watch: e.target.checked }).then
 $('#captureAll').onchange = e => saveSettings({ capture_all: e.target.checked });
 $('#captureProject').onchange = e => saveSettings({ project: e.target.value.trim() || 'General' });
 $('#importBtn').onclick = async () => {
-  toast('Pick the old Northstar-data folder in the window that opened (it may be behind the browser)');
+  toast('Pick the old QuietSignal-data folder in the window that opened (it may be behind the browser)');
   try {
     const r = await api('POST', '/api/import');
     if (r.cancelled) return;
@@ -642,7 +642,7 @@ $('#importBtn').onclick = async () => {
   } catch (err) { toast(err.message, true); }
 };
 $('#dataLocBtn').onclick = async () => {
-  if (S.dataDir && !await askYes(`Your Northstar data is in:\n${S.dataDir}\n\nChoose a different folder?`)) return;
+  if (S.dataDir && !await askYes(`Your QuietSignal data is in:\n${S.dataDir}\n\nChoose a different folder?`)) return;
   toast('Choose a folder in the window that opened (it may be behind the browser)');
   try {
     const r = await api('POST', '/api/datadir/pick');
@@ -650,14 +650,14 @@ $('#dataLocBtn').onclick = async () => {
     if (r.current) return toast('That folder is already in use');
     let mode;
     if (r.has_data) {
-      if (!await askYes(`Switch to the Northstar data in:\n${r.path}\n\nNorthstar restarts and opens that data. Your current data stays where it is.`)) return;
+      if (!await askYes(`Switch to the QuietSignal data in:\n${r.path}\n\nQuietSignal restarts and opens that data. Your current data stays where it is.`)) return;
       mode = 'use';
     } else {
-      if (!await askYes(`Move this workspace's data to:\n${r.path}\n\nYour data is copied there (the old copy stays as a backup) and Northstar restarts using it.`)) return;
+      if (!await askYes(`Move this workspace's data to:\n${r.path}\n\nYour data is copied there (the old copy stays as a backup) and QuietSignal restarts using it.`)) return;
       mode = 'copy';
     }
     await api('POST', '/api/datadir/set', { path: r.path, mode });
-    document.body.innerHTML = '<div class="empty">Restarting Northstar… a new tab opens in a few seconds. You can close this one.</div>';
+    document.body.innerHTML = '<div class="empty">Restarting QuietSignal… a new tab opens in a few seconds. You can close this one.</div>';
   } catch (err) { toast(err.message, true); }
 };
 // ⚙ Settings → Session logs: switch saving on/off, search the text of past SSH
@@ -697,22 +697,22 @@ const DataDir = {
   short: p => { const parts = (p || '').split(/[\\/]/).filter(Boolean); return parts.length > 3 ? '…' + (p.includes('\\') ? '\\' : '/') + parts.slice(-3).join(p.includes('\\') ? '\\' : '/') : p; },
   open: () => api('POST', '/api/datadir/open').catch(err => toast(err.message, true)),
 };
-// File → Restart Northstar: saves what is being typed, remembers the open
-// connections (they reconnect after the restart) and starts Northstar again.
+// File → Restart QuietSignal: saves what is being typed, remembers the open
+// connections (they reconnect after the restart) and starts QuietSignal again.
 async function restartApp() {
   const o = openSessions(), conns = o.ssh.length + o.ftp + o.sql;
   const warn = [
     ...SQL.tabs.filter(t => t.inTx).map(t => `${t.entry.name}: uncommitted SQL changes will be rolled back`),
     ...(typeof Ref !== 'undefined' && Ref.dirty ? ['the file open in Folders has unsaved changes'] : []),
   ];
-  if ((conns || warn.length) && !await askYes(`Restart Northstar?${conns ? `\n\nOpen connections (${[o.ssh.length && o.ssh.length + ' SSH', o.ftp && o.ftp + ' FTP', o.sql && o.sql + ' SQL'].filter(Boolean).join(', ')}) reconnect by themselves afterwards.` : ''}${warn.length ? '\n\n⚠ ' + warn.join('\n⚠ ') : ''}`)) return;
+  if ((conns || warn.length) && !await askYes(`Restart QuietSignal?${conns ? `\n\nOpen connections (${[o.ssh.length && o.ssh.length + ' SSH', o.ftp && o.ftp + ' FTP', o.sql && o.sql + ' SQL'].filter(Boolean).join(', ')}) reconnect by themselves afterwards.` : ''}${warn.length ? '\n\n⚠ ' + warn.join('\n⚠ ') : ''}`)) return;
   for (const d of Notes.docs.filter(d => d.dirty)) await Notes.save(d).catch(() => {});
   Session.save();
   try { await api('POST', '/api/restart'); }
-  catch (err) { return toast(`Couldn't restart: ${err.message} — close Northstar and open it again`, true); }
-  stoppedScreen(`<h2>↻ Restarting Northstar…</h2><p>${window.WH_DESKTOP ? 'Its window opens again in a few seconds.' : 'A new tab opens in a few seconds — you can close this one.'}</p>`);
+  catch (err) { return toast(`Couldn't restart: ${err.message} — close QuietSignal and open it again`, true); }
+  stoppedScreen(`<h2>↻ Restarting QuietSignal…</h2><p>${window.WH_DESKTOP ? 'Its window opens again in a few seconds.' : 'A new tab opens in a few seconds — you can close this one.'}</p>`);
 }
-// Covers the page once Northstar has stopped or is restarting (the page underneath
+// Covers the page once QuietSignal has stopped or is restarting (the page underneath
 // stays, so its timers don't trip over missing parts).
 function stoppedScreen(html) {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -720,9 +720,9 @@ function stoppedScreen(html) {
   document.body.append(d);
 }
 $('#quitBtn').onclick = async () => {
-  if (!await askYes('Quit Northstar? Open terminals and transfers will stop.')) return;
+  if (!await askYes('Quit QuietSignal? Open terminals and transfers will stop.')) return;
   await api('POST', '/api/quit').catch(() => {});
-  stoppedScreen('<h2>Northstar has stopped.</h2><p>You can close this tab.</p>');
+  stoppedScreen('<h2>QuietSignal has stopped.</h2><p>You can close this tab.</p>');
 };
 
 // ---------- dashboard ----------

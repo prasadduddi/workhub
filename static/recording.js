@@ -18,37 +18,43 @@ const Recorder = {
     return w ? w.title : Work.current?.title || 'General';
   },
 
-  // Northstar's own box → { kind: 'monitor' | 'window' | 'audio', mic, sys } or null
+  // QuietSignal's own box → { kind: 'monitor' | 'window' | 'audio', mic, sys } or null
   ask(kind) {
-    const last = (() => { try { return JSON.parse(localStorage.getItem('recLast') || '{}'); } catch { return {}; } })();
+    const last = (() => { try { return JSON.parse(localStorage.getItem('recLast2') || '{}'); } catch { return {}; } })();
     return new Promise(done => {
       const box = Object.assign(document.createElement('dialog'), { className: 'askyes recask' });
-      box.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div>
+      box.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div>
         <div class="ask-msg"><b>⏺ Record</b>
           <div class="recopts">
             <label><input type="radio" name="reck" value="monitor"> 🖥 Entire screen</label>
             <label title="One program's window, e.g. PuTTY, FileZilla or Outlook"><input type="radio" name="reck" value="window"> 🪟 One window</label>
-            <label title="No picture: e.g. a Teams meeting"><input type="radio" name="reck" value="audio"> 🎙 Sound only (a Teams meeting)</label>
+            <label title="No picture: a Google Meet or Teams meeting"><input type="radio" name="reck" value="audio"> 🎙 Sound only (a meeting)</label>
           </div>
           <div class="recopts">
             <label><input type="checkbox" data-snd="mic"> 🎙 My microphone</label>
-            <label title="What you hear: the other people in a call, a video"><input type="checkbox" data-snd="sys"> 🔊 Sound from the computer</label>
+            <label title="What you hear: the other people in a call, a video"><input type="checkbox" data-snd="sys"> 🔊 The others in the meeting (the computer’s sound)</label>
+          </div>
+          <div class="recopts">
+            <label title="Written on this PC (nothing is sent anywhere); the recording is then named after the meeting’s topic"><input type="checkbox" data-snd="txt"> 📝 Write a transcript (who said what) and name it after the topic</label>
           </div>
           <div class="muted tiny rechint"></div>
           <span class="muted">On ⏹ Stop it is added to <b>${esc(this.target())}</b>, named with what and when.</span></div>
         <div class="row end"><button type="button" data-rec="no">Cancel</button><button type="button" class="primary" data-rec="ok">⏺ Start</button></div>`;
       document.body.append(box);
-      const $b = s => box.querySelector(s), mic = $b('[data-snd=mic]'), sys = $b('[data-snd=sys]');
+      const $b = s => box.querySelector(s), mic = $b('[data-snd=mic]'), sys = $b('[data-snd=sys]'), txt = $b('[data-snd=txt]');
       const k = kind || last.kind || 'monitor';
       $b(`[name=reck][value=${k}]`).checked = true;
-      const defaults = k => { const d = last[k] || (k === 'audio' ? { mic: true, sys: true } : { mic: false, sys: false }); mic.checked = d.mic; sys.checked = d.sys; };
+      // the microphone and the laptop's sound are always on to start with; only the transcript choice is remembered
+      const defaults = k => { mic.checked = true; sys.checked = true; txt.checked = last[k]?.txt ?? k === 'audio'; };
       const hint = () => {
         const k = $b('[name=reck]:checked').value;
-        $b('.rechint').textContent = (k === 'audio'
-          ? 'Next, pick Entire screen in the list and tick “Also share system audio” — only the sound is kept. '
-          : 'Next, pick the ' + (k === 'window' ? 'window' : 'screen') + ' in the list that opens, then press Share. ') +
-          (sys.checked && k === 'window' ? 'The computer’s sound comes with Entire screen (or a browser tab), not with one window. ' : '') +
-          (mic.checked || sys.checked ? 'Recording a call? Tell the others first.' : '');
+        txt.disabled = !mic.checked && !sys.checked; // nothing to write down without sound
+        txt.closest('label').classList.toggle('muted', txt.disabled);
+        $b('.rechint').innerHTML = (k === 'audio'
+          ? (sys.checked ? this.othersHelp() : 'Only your microphone is recorded.')
+          : 'Next, pick the ' + (k === 'window' ? 'window' : 'screen') + ' in the list that opens, then press Share. ' +
+            (sys.checked ? (k === 'window' ? 'The others’ voices don’t come with one window — pick the meeting’s tab or Entire screen. ' : this.othersHelp()) : '')) +
+          (mic.checked || sys.checked ? ' <b>Recording a call? Tell the others first.</b>' : '');
       };
       defaults(k); hint();
       box.addEventListener('change', e => { if (e.target.name === 'reck') defaults(e.target.value); hint(); });
@@ -59,15 +65,79 @@ const Recorder = {
       box.addEventListener('click', e => {
         const b = e.target.closest('[data-rec]'); if (!b) return;
         if (b.dataset.rec !== 'ok') return finish(null);
-        const v = { kind: $b('[name=reck]:checked').value, mic: mic.checked, sys: sys.checked };
+        const v = { kind: $b('[name=reck]:checked').value, mic: mic.checked, sys: sys.checked, txt: txt.checked && !txt.disabled };
         if (v.kind === 'audio' && !v.mic && !v.sys) return toast('Tick the microphone, the computer’s sound or both', true);
-        last.kind = v.kind; last[v.kind] = { mic: v.mic, sys: v.sys };
-        try { localStorage.setItem('recLast', JSON.stringify(last)); } catch { /* ignore */ }
+        last.kind = v.kind; last[v.kind] = { txt: txt.checked };
+        try { localStorage.setItem('recLast2', JSON.stringify(last)); } catch { /* ignore */ }
         finish(v);
       });
       box.showModal();
       $b('[data-rec=ok]').focus();
     });
+  },
+
+  mac() { return /^Mac/.test(navigator.platform); },
+
+  // 📝 Transcripts are written on this PC by a speech engine that is downloaded
+  // once: ask first. false = record without a transcript.
+  async speechReady() {
+    let st;
+    try { st = await api('GET', '/api/speech'); } catch { return false; }
+    if (st.ready || st.setup.busy) return true;
+    if (!st.engine && !st.can_download_engine) {
+      toast('To write transcripts on a Mac, install the speech engine first — in Terminal: brew install whisper-cpp. Recording without a transcript.', true);
+      return false;
+    }
+    const m = st.models.find(x => x.id === st.model) || st.models[0];
+    const mb = n => Math.round(n / 1048576) + ' MB';
+    if (!await askYes(`📝 To write transcripts, QuietSignal downloads a speech engine once (whisper.cpp, open source${st.engine_size ? ', ' + mb(st.engine_size) + ' from GitHub' : ''}) and a speech model (${mb(m.size)} from Hugging Face).\n\nAfter that, transcripts are written on this PC — nothing about your meetings is sent anywhere. Download now? (Your recording starts right away; the transcript is written when the download is done.)`,
+      { ok: 'Download and record', no: 'Record without transcript', danger: false })) return false;
+    await api('POST', '/api/speech/setup', { model: m.id }).catch(err => toast(err.message, true));
+    return true;
+  },
+
+  // Keep each side's sound as 16 kHz samples (what the speech engine reads):
+  // tracks { you, others } → { ctx, parts: { you: [Int16Array…], others: […] } }
+  keepSound(tracks) {
+    const ctx = new AudioContext({ sampleRate: 16000 }), parts = {}, mute = ctx.createGain();
+    mute.gain.value = 0; mute.connect(ctx.destination);
+    ctx.resume?.();
+    for (const [k, t] of Object.entries(tracks)) {
+      if (!t) continue;
+      parts[k] = [];
+      const src = ctx.createMediaStreamSource(new MediaStream([t])), proc = ctx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = e => {
+        if (!this.rec || this.rec.pcm?.ctx !== ctx) return;
+        const f = e.inputBuffer.getChannelData(0), out = new Int16Array(f.length);
+        for (let i = 0; i < f.length; i++) out[i] = Math.max(-1, Math.min(1, f[i])) * 0x7fff;
+        parts[k].push(out);
+      };
+      src.connect(proc); proc.connect(mute);
+    }
+    return { ctx, parts };
+  },
+
+  // after Stop: say when each transcript is ready
+  watchTranscripts() {
+    if (this.watching) return;
+    this.watching = setInterval(async () => {
+      let st; try { st = await api('GET', '/api/speech'); } catch { return; }
+      for (const d of st.done.filter(x => x.n > (this.seenDone || 0))) {
+        this.seenDone = d.n;
+        if (d.error) toast('📝 No transcript: ' + d.error, true);
+        else toast(`📝 Transcript ready: ${d.name}`, false, () => { show('tasks'); Work.open(d.thread); }, 'Open');
+        if (typeof Work !== 'undefined' && Work.current?.id === d.thread) Work.open(d.thread);
+      }
+      if (!st.pending) { clearInterval(this.watching); this.watching = null; }
+    }, 4000);
+  },
+
+  // Where the others' voices come from: the meeting's browser tab (Google Meet,
+  // Teams on the web) on every PC; the whole computer's sound only on Windows.
+  othersHelp() {
+    return '<b>To hear the others:</b> meeting in Chrome or Edge (Google Meet, Teams on the web)? Pick the <b>Chrome Tab</b> list, choose the meeting’s tab and keep <b>“Also share tab audio”</b> on. ' +
+      (this.mac() ? 'The Teams app on a Mac: join the meeting in the browser instead (teams.microsoft.com) — a Mac doesn’t share the app’s sound.'
+        : 'The Teams app: pick <b>Entire screen</b> and switch on <b>“Also share system audio”</b>.');
   },
 
   type(audioOnly) {
@@ -83,18 +153,19 @@ const Recorder = {
     return err.name === 'NotAllowedError' ? '' : 'Couldn’t record: ' + err.message;
   },
 
-  async start(kind) {
+  async start(kind, preset) {
     if (this.rec) return this.stop();
-    if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder) return toast('This window can’t record. Open Northstar in Edge or Chrome and try there.', true);
-    const o = await this.ask(kind);
+    if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder) return toast('This window can’t record. Open QuietSignal in Edge or Chrome and try there.', true);
+    const o = preset || await this.ask(kind);
     if (!o) return;
+    if (o.txt && !preset) o.txt = await this.speechReady();
     const audioOnly = o.kind === 'audio', parts = [];
     const quit = msg => { parts.forEach(s => s.getTracks().forEach(t => t.stop())); if (msg !== '') toast(msg || 'Recording cancelled', !!msg); };
     let screen = null, micS = null;
     if (!audioOnly || o.sys) {
       try {
         screen = await navigator.mediaDevices.getDisplayMedia({
-          video: { displaySurface: audioOnly ? 'monitor' : o.kind, frameRate: { ideal: 30, max: 30 } },
+          video: { displaySurface: audioOnly ? 'browser' : o.kind, frameRate: { ideal: 30, max: 30 } }, // sound only: the tabs list first (a meeting's tab)
           audio: o.sys ? { suppressLocalAudioPlayback: false } : false, systemAudio: o.sys ? 'include' : 'exclude',
           selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include',
         });
@@ -106,9 +177,14 @@ const Recorder = {
       catch (err) { return quit(this.why(err) || 'The microphone wasn’t allowed — recording cancelled'); }
     }
     const vtrack = screen?.getVideoTracks()[0], sysTrack = screen?.getAudioTracks()[0];
-    if (o.sys && !sysTrack) {
-      if (audioOnly && !micS) return quit('The computer’s sound wasn’t shared. Pick Entire screen and tick “Also share system audio”.');
-      toast('The computer’s sound wasn’t shared (tick “Also share system audio” next time) — recording without it', true);
+    if (o.sys && !sysTrack && !audioOnly) toast(o.kind === 'window' ? 'One window has no sound of its own — recording it with your microphone' : 'The laptop’s sound wasn’t shared (tick “Also share system audio” next time) — recording with your microphone', true);
+    if (o.sys && !sysTrack && audioOnly) { // sound only: the others' voices weren't shared — say so now, not after the meeting
+      quit('');
+      const again = await askYes('⚠ The others in the meeting won’t be heard — their sound wasn’t shared.\n\n' +
+        new DOMParser().parseFromString(this.othersHelp(), 'text/html').body.textContent, { ok: 'Try again', no: o.mic ? 'Record only my voice' : 'Cancel', danger: false });
+      if (again) return this.start(o.kind, o);
+      if (!o.mic) return toast('Recording cancelled');
+      return this.start(o.kind, { ...o, sys: false });
     }
     // one sound track: the microphone and the computer's sound mixed together
     const sounds = [sysTrack, micS?.getAudioTracks()[0]].filter(Boolean);
@@ -136,6 +212,7 @@ const Recorder = {
     };
     mr.onstop = () => this.finish(r);
     for (const t of [vtrack, sysTrack].filter(Boolean)) t.addEventListener('ended', () => this.stop()); // the browser's own "Stop sharing"
+    if (o.txt) r.pcm = this.keepSound({ you: micS?.getAudioTracks()[0], others: sysTrack });
     mr.start(1000);
     r.timer = setInterval(() => this.bar(), 1000);
     this.bar();
@@ -165,7 +242,8 @@ const Recorder = {
       document.body.append(b);
     }
     const s = this.secs(r), what = { monitor: 'the screen', browser: 'a tab', window: 'a window', audio: 'sound' }[r.surface] || 'a window';
-    b.querySelector('.rectime').textContent = `Recording ${what}${r.sound && r.surface !== 'audio' ? ' + sound' : ''} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtSize(r.bytes)}`;
+    const who = r.sound ? ' · ' + [r.sound.includes('microphone') && '🎙 you', r.sound.includes('computer') && '🔊 others'].filter(Boolean).join(' + ') : '';
+    b.querySelector('.rectime').textContent = `Recording ${what}${who} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${fmtSize(r.bytes)}`;
   },
 
   async finish(r) {
@@ -174,6 +252,7 @@ const Recorder = {
     r.stream.getTracks().forEach(t => t.stop());
     r.parts.forEach(s => s.getTracks().forEach(t => t.stop()));
     r.ctx?.close();
+    r.pcm?.ctx.close();
     if (this.rec === r) this.rec = null;
     this.bar();
     if (r.discard) return toast('Recording discarded');
@@ -185,6 +264,11 @@ const Recorder = {
     fd.append('surface', r.surface); fd.append('label', r.label); fd.append('sound', r.sound); fd.append('seconds', this.secs(r));
     if (typeof Work !== 'undefined' && Work.current) fd.append('thread', Work.current.id);
     fd.append('file', blob, 'recording.' + ext);
+    if (r.pcm) { // the sound of each side for the transcript
+      for (const [k, parts] of Object.entries(r.pcm.parts)) if (parts.length) fd.append(k, wavFile(parts, 16000), k + '.wav');
+      fd.append('transcribe', '1');
+      if (this.seenDone == null) this.seenDone = (await api('GET', '/api/speech').catch(() => ({ done: [] }))).done.at(-1)?.n || 0; // only new ones are announced
+    }
     toast('Saving the recording…');
     let d;
     try {
@@ -196,10 +280,22 @@ const Recorder = {
       return toast(`Couldn’t add the recording: ${err.message}`, true, () => Object.assign(document.createElement('a'), { href: url, download: 'recording.' + ext }).click(), 'Save to this PC');
     }
     this.last = d;
-    toast(`${r.kind === 'audio' ? '🎙' : '🎬'} Added ${d.name} to “${d.title}”`, false, () => { show('tasks'); Work.open(d.thread); }, 'Open');
+    toast(`${r.kind === 'audio' ? '🎙' : '🎬'} Added ${d.name} to “${d.title}”${d.transcribing ? ' — writing the transcript…' : ''}`, false, () => { show('tasks'); Work.open(d.thread); }, 'Open');
+    if (d.transcript_error) toast('No transcript: ' + d.transcript_error, true);
+    if (d.transcribing) this.watchTranscripts();
     if (typeof Work !== 'undefined') { await Work.loadList(); if (Work.current?.id === d.thread) Work.open(d.thread); }
   },
 };
+
+// A WAV file (16-bit, mono) from the kept samples.
+function wavFile(parts, rate) {
+  const n = parts.reduce((x, p) => x + p.length, 0), head = new DataView(new ArrayBuffer(44));
+  const str = (o, t) => [...t].forEach((c, i) => head.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); head.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, rate, true); head.setUint32(28, rate * 2, true);
+  head.setUint16(32, 2, true); head.setUint16(34, 16, true); str(36, 'data'); head.setUint32(40, n * 2, true);
+  return new Blob([head, ...parts], { type: 'audio/wav' });
+}
 
 // A recording saved by the browser has no length in it: ask the player to find
 // it (jump far, then back), so the time bar works and you can skip around.

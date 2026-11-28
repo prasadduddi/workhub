@@ -193,11 +193,11 @@ func (h *demoHost) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 	}
 }
 
-// exec runs one command line: Northstar's own helpers (terminal start-up, folder
+// exec runs one command line: QuietSignal's own helpers (terminal start-up, folder
 // tracking, log viewer, capture) and anything typed in "Run on several servers".
 func (h *demoHost) exec(ch ssh.Channel, reqs <-chan *ssh.Request, cmd string, tty bool, cols int) int {
 	switch {
-	case strings.Contains(cmd, `exec "$SHELL"`): // Northstar's terminal: cd to the last folder, report the PID, then the shell
+	case strings.Contains(cmd, `exec "$SHELL"`): // QuietSignal's terminal: cd to the last folder, report the PID, then the shell
 		dir := h.home()
 		if m := regexp.MustCompile(`^cd '((?:[^']|'\\'')*)'`).FindStringSubmatch(cmd); m != nil {
 			if p := strings.ReplaceAll(m[1], `'\''`, "'"); h.isDir(p) {
@@ -453,7 +453,7 @@ func demoTcpdump(ch ssh.Channel, cmd string) {
 			le.PutUint32(r[8:12], uint32(len(p)))
 			le.PutUint32(r[12:16], uint32(len(p)))
 			if _, err := ch.Write(append(r, p...)); err != nil {
-				return // Northstar stopped the capture
+				return // QuietSignal stopped the capture
 			}
 		}
 		time.Sleep(250 * time.Millisecond)

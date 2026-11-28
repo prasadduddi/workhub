@@ -23,7 +23,7 @@ func TestStatementKinds(t *testing.T) {
 		t.Error("dbKind")
 	}
 	_, dsn, err := dbDSN(Entry{Host: "db1", Protocol: "postgres", Extra: map[string]string{"database": "app"}}, "u", "p@ss:w/rd", "")
-	if err != nil || dsn != "postgres://u:p%40ss%3Aw%2Frd@db1:5432/app?application_name=Northstar&connect_timeout=15&sslmode=prefer" {
+	if err != nil || dsn != "postgres://u:p%40ss%3Aw%2Frd@db1:5432/app?application_name=QuietSignal&connect_timeout=15&sslmode=prefer" {
 		t.Errorf("pg dsn %q %v", dsn, err)
 	}
 	if _, _, err := dbDSN(Entry{Host: "ora1", Protocol: "oracle"}, "u", "p", ""); err == nil {

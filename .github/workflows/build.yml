@@ -1,4 +1,4 @@
-# Builds Northstar-web.exe and Northstar-Desktop.exe on every push. Pushing a tag like v1.0 also publishes a
+# Builds QuietSignal-web.exe and QuietSignal-Desktop.exe on every push. Pushing a tag like v1.0 also publishes a
 # GitHub Release with both executables and a zip attached, so the work laptop only
 # needs a browser to download it (no Git, Go or admin rights).
 name: build
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 jobs:
-  # Windows: the Go tests, then Northstar-web.exe started and checked in a browser (every page, Windows-only parts).
+  # Windows: the Go tests, then QuietSignal-web.exe started and checked in a browser (every page, Windows-only parts).
   # Separate from the release build: a failure here is reported, it doesn't stop a release.
   windows-tests:
     runs-on: windows-latest
@@ -58,23 +58,23 @@ jobs:
           GOOS=windows go vet -tags desktop ./... 2>&1 | grep -v "possible misuse of unsafe.Pointer" || true
           go test -short ./...
 
-      - name: Build Northstar-web.exe and Northstar-Desktop.exe
+      - name: Build QuietSignal-web.exe and QuietSignal-Desktop.exe
         run: |
           stamp=$(date -u +%Y-%m-%d-%H%M)
           version="${GITHUB_REF_NAME}-${stamp}"
           mkdir -p dist
           # Two versions, always built together: web (browser) and desktop (own window).
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${version}" -o dist/Northstar-web.exe .
-          GOOS=windows GOARCH=amd64 go build -trimpath -tags desktop -ldflags "-s -w -H windowsgui -X main.version=${version}" -o dist/Northstar-Desktop.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${version}" -o dist/QuietSignal-web.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -tags desktop -ldflags "-s -w -H windowsgui -X main.version=${version}" -o dist/QuietSignal-Desktop.exe .
           cp README.md TESTING.txt dist/
-          (cd dist && zip -q "Northstar-${stamp}.zip" Northstar-web.exe Northstar-Desktop.exe README.md TESTING.txt)
+          (cd dist && zip -q "QuietSignal-${stamp}.zip" QuietSignal-web.exe QuietSignal-Desktop.exe README.md TESTING.txt)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Northstar
+          name: QuietSignal
           path: |
-            dist/Northstar-web.exe
-            dist/Northstar-Desktop.exe
+            dist/QuietSignal-web.exe
+            dist/QuietSignal-Desktop.exe
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -82,6 +82,6 @@ jobs:
         with:
           prerelease: ${{ contains(github.ref_name, '-beta') }} # v1.18.0-beta.1: only for the Beta channel
           files: |
-            dist/Northstar-web.exe
-            dist/Northstar-Desktop.exe
-            dist/Northstar-*.zip
+            dist/QuietSignal-web.exe
+            dist/QuietSignal-Desktop.exe
+            dist/QuietSignal-*.zip

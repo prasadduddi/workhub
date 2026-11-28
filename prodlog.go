@@ -1,6 +1,6 @@
 package main
 
-// 🛡 PROD activity log: what was done on PROD servers through Northstar — terminals
+// 🛡 PROD activity log: what was done on PROD servers through QuietSignal — terminals
 // opened, lines typed or pasted there, SQL that changes data, commits and
 // rollbacks, captures, commands run on several servers. Kept in the encrypted
 // data file for a year (up to 20,000 events); searchable and exportable as CSV

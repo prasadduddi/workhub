@@ -30,17 +30,17 @@ const Settings = {
       ['general', '⚙', 'General', [
         ...(inst.supported ? [inst.installed
           ? row('Installed for easy access', `In <code class="set-path">${esc(inst.target)}</code>${inst.start_menu ? ' · in the Start menu' : ''}`, '')
-          : row('Install for easy access', 'Copies Northstar to your programs folder and adds it to the Start menu. Your data stays where it is.', btn('install', 'Install', 'primary')),
+          : row('Install for easy access', 'Copies QuietSignal to your programs folder and adds it to the Start menu. Your data stays where it is.', btn('install', 'Install', 'primary')),
           row('Start with Windows', 'Opens when you sign in', sw('inst-startup', inst.startup)),
           row('Desktop shortcut', '', sw('inst-desktop', inst.desktop))] : []),
-        ...(window.WH_DESKTOP ? [row('Close button keeps Northstar running', 'In the tray by the clock — capture, tunnels and transfers carry on', sw('tray', Tray.on()))] : []),
-        row('Reopen last session', 'Offer to reopen your SSH, SQL tabs and thread when Northstar starts', sw('reopen', !S.settings.no_reopen)),
+        ...(window.WH_DESKTOP ? [row('Close button keeps QuietSignal running', 'In the tray by the clock — capture, tunnels and transfers carry on', sw('tray', Tray.on()))] : []),
+        row('Reopen last session', 'Offer to reopen your SSH, SQL tabs and thread when QuietSignal starts', sw('reopen', !S.settings.no_reopen)),
         row('🔔 Notifications', 'A notice (and a Windows notification on Desktop) when…', ''),
         row('…a monitor goes down or comes back', '', sw('notmon', !S.settings.no_notify_monitor)),
         row('…a Jira issue you track changes status', '', sw('notjira', !S.settings.no_notify_jira)),
         row('…a thread reminder is due', '', sw('notrem', !S.settings.no_notify_reminder)),
-        ...(!window.WH_DESKTOP && 'Notification' in window ? [row('Browser notifications', Notification.permission === 'granted' ? 'Allowed — notifications also show outside Northstar' : Notification.permission === 'denied' ? 'Blocked in this browser’s site settings' : 'Show them outside Northstar too (the browser asks once)', Notification.permission === 'default' ? btn('notallow', 'Allow') : '')] : []),
-        row('Check for new versions automatically', 'Asks GitHub about once an hour (sends only “Northstar/version”). Off: only when you press ⟳ Check for updates', sw('autoupd', !S.settings.no_update_check)),
+        ...(!window.WH_DESKTOP && 'Notification' in window ? [row('Browser notifications', Notification.permission === 'granted' ? 'Allowed — notifications also show outside QuietSignal' : Notification.permission === 'denied' ? 'Blocked in this browser’s site settings' : 'Show them outside QuietSignal too (the browser asks once)', Notification.permission === 'default' ? btn('notallow', 'Allow') : '')] : []),
+        row('Check for new versions automatically', 'Asks GitHub about once an hour (sends only “QuietSignal/version”). Off: only when you press ⟳ Check for updates', sw('autoupd', !S.settings.no_update_check)),
         row('Updates', 'Beta: also the test versions released before everyone else (they may have rough edges)', sel('updchan', S.settings.update_channel || '', [['', 'Stable'], ['beta', 'Beta']])),
         row('Download updates in the background', 'Nothing is installed until you choose to', sw('updfetch', !S.settings.no_update_fetch)),
       ]],
@@ -57,15 +57,15 @@ const Settings = {
       ]],
       ['security', '🔒', 'Security', [
         row('Your profile', 'Name, email (where recovery codes are sent), team', btn('profile', 'Edit…')),
-        row('PIN lock', lock.enabled ? `On — locks after ${lock.minutes ? lock.minutes + ' idle minutes' : 'start-up and Lock only'}` : 'Off — lock Northstar when you step away', btn('pin', lock.enabled ? 'Change…' : 'Set up…')),
+        row('PIN lock', lock.enabled ? `On — locks after ${lock.minutes ? lock.minutes + ' idle minutes' : 'start-up and Lock only'}` : 'Off — lock QuietSignal when you step away', btn('pin', lock.enabled ? 'Change…' : 'Set up…')),
         row('Master password', master.on ? 'On' : 'Off — protects your data if the data folder is copied', btn('master', master.on ? 'Change…' : 'Turn on…')),
-        row('Show my SSH keys', 'The 🔑 SSH keys window reads your public keys and ~/.ssh/config (read-only) — off: Northstar never looks in ~/.ssh', sw('sshkeys', !S.sshKeysOff)),
+        row('Show my SSH keys', 'The 🔑 SSH keys window reads your public keys and ~/.ssh/config (read-only) — off: QuietSignal never looks in ~/.ssh', sw('sshkeys', !S.sshKeysOff)),
       ]],
       ['data', '🗂', 'Data & backups', [
         row('Data folder', `<code class="set-path">${esc(S.dataDir || '')}</code>`, btn('dataopen', 'Open') + btn('datacopy', 'Copy path') + btn('dataloc', 'Change…')),
         row('Backups', `${latest ? 'Latest ' + esc(fmtDateTime(latest.when)) : 'None yet'}${backups.copy_to ? ` · also copied to <code class="set-path">${esc(backups.copy_to)}</code>` : ''}`, btn('backups', 'Manage…')),
         row('Save SSH session text', 'What each terminal shows, per server and day, searchable', sw('slog', !!S.settings.session_log) + btn('slogopen', 'Logs…')),
-        row('Import data', 'From an older Northstar data folder or a file', btn('import', 'Import…')),
+        row('Import data', 'From an older QuietSignal data folder or a file', btn('import', 'Import…')),
       ]],
       ['connections', '🏷', 'Connections', [
         row('Naming rules', 'Name servers and links by what their host name contains (e.g. -BAT- → Batch); this workspace only', btn('namerules', 'Edit…')),
@@ -132,11 +132,11 @@ $('#settingsBody').addEventListener('click', async e => {
 Settings.install = async () => {
   const removeOld = !!Settings.inst && !Settings.inst.installed;
   const desktop = $('[data-set="inst-desktop"]')?.checked, startup = $('[data-set="inst-startup"]')?.checked;
-  if (removeOld && !await askYes(`Install Northstar for easy access?\n\n• Copies it to ${Settings.inst.target}\n• Adds Northstar to the Start menu${desktop ? ' and the Desktop' : ''}${startup ? '\n• Starts it when you sign in to Windows' : ''}\n• Restarts Northstar from there and deletes the copy in\n  ${Settings.inst.exe}\n\nOpen sessions (SSH, FTP, SQL) close. Your data is not moved.`)) return Settings.render();
+  if (removeOld && !await askYes(`Install QuietSignal for easy access?\n\n• Copies it to ${Settings.inst.target}\n• Adds QuietSignal to the Start menu${desktop ? ' and the Desktop' : ''}${startup ? '\n• Starts it when you sign in to Windows' : ''}\n• Restarts QuietSignal from there and deletes the copy in\n  ${Settings.inst.exe}\n\nOpen sessions (SSH, FTP, SQL) close. Your data is not moved.`)) return Settings.render();
   try {
     const r = await api('POST', '/api/install', { desktop, startup, removeold: removeOld });
     if (r.moved) {
-      $('#settingsBody').innerHTML = '<p>✅ Installed. Northstar is restarting from its new place — a new window opens in a few seconds; you can close this one.</p><p class="muted tiny">Next time, start it from the Start menu: type “Northstar”. To pin it: right-click it there → Pin to taskbar.</p>';
+      $('#settingsBody').innerHTML = '<p>✅ Installed. QuietSignal is restarting from its new place — a new window opens in a few seconds; you can close this one.</p><p class="muted tiny">Next time, start it from the Start menu: type “QuietSignal”. To pin it: right-click it there → Pin to taskbar.</p>';
       return;
     }
     toast('Shortcuts updated');
@@ -156,7 +156,7 @@ $('#settingsBody').addEventListener('change', async e => {
     case 'notjira': await saveSettings({ no_notify_jira: !t.checked }); break;
     case 'notrem': await saveSettings({ no_notify_reminder: !t.checked }); break;
     case 'updchan': await saveSettings({ update_channel: t.value }); toast(t.value ? 'Beta updates: test versions are offered too' : 'Stable updates only'); Update.check?.(false); break;
-    case 'autoupd': await saveSettings({ no_update_check: !t.checked }); toast(t.checked ? 'Northstar checks for new versions by itself again' : 'No automatic update checks — press ⟳ Check for updates when you want'); break;
+    case 'autoupd': await saveSettings({ no_update_check: !t.checked }); toast(t.checked ? 'QuietSignal checks for new versions by itself again' : 'No automatic update checks — press ⟳ Check for updates when you want'); break;
     case 'updfetch': await saveSettings({ no_update_fetch: !t.checked }); toast(t.checked ? 'New versions download in the background — you choose when to install' : 'New versions are no longer downloaded until you ask'); break;
     case 'watch': if ($('#watchToggle').checked !== t.checked) $('#watchToggle').click(); break; // same as ● Capturing at the top
     case 'capall': await saveSettings({ capture_all: t.checked }); break;

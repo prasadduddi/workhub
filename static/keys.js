@@ -1,13 +1,13 @@
 'use strict';
 // ? — the keyboard shortcut sheet (press ? anywhere you are not typing).
-// Only shortcuts that really exist in Northstar are listed here.
+// Only shortcuts that really exist in QuietSignal are listed here.
 
 const Keys = {
   GROUPS: [
     ['Everywhere', [
       ['?', 'This list'], ['Ctrl+K', 'Search everything'], ['Ctrl+Shift+P · Ctrl+P', 'Command palette: any action, page, server, thread'], ['Ctrl+J', 'Assistant'], ['F1', 'Help'],
       ['Ctrl+L', 'Lock (with a PIN set)'], ['Ctrl+B', 'Hide / show the sidebar'], ['Ctrl+Alt+N', 'Quick note into the capture thread'],
-      ['Ctrl+Alt+W', 'Bring Northstar up from any program (Desktop version)'], ['Esc', 'Close a menu or dialog']]],
+      ['Ctrl+Alt+W', 'Bring QuietSignal up from any program (Desktop version)'], ['Esc', 'Close a menu or dialog']]],
     ['Search box', [
       ['↑ ↓', 'Choose a result'], ['Enter', 'Connect / open it'], ['Shift+Enter', 'Its details'],
       ['Alt+P · Alt+U', 'Copy password · username'], ['Alt+H · Alt+J', 'Copy host · JDBC / URL']]],

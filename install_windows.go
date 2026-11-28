@@ -13,7 +13,7 @@ import (
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // makeShortcut writes a .lnk with Windows' own shortcut maker (PowerShell,
-// no admin needed), with Northstar's icon.
+// no admin needed), with QuietSignal's icon.
 func makeShortcut(lnk, target, args, workDir string) error {
 	if err := os.MkdirAll(filepath.Dir(lnk), 0o755); err != nil {
 		return err
@@ -21,7 +21,7 @@ func makeShortcut(lnk, target, args, workDir string) error {
 	script := "$s = (New-Object -ComObject WScript.Shell).CreateShortcut(" + psQuote(lnk) + "); " +
 		"$s.TargetPath = " + psQuote(target) + "; $s.Arguments = " + psQuote(args) + "; " +
 		"$s.WorkingDirectory = " + psQuote(workDir) + "; $s.IconLocation = " + psQuote(target+",0") + "; " +
-		"$s.Description = 'Northstar'; $s.Save()"
+		"$s.Description = 'QuietSignal'; $s.Save()"
 	u := utf16.Encode([]rune(script))
 	b := make([]byte, len(u)*2)
 	for i, c := range u {

@@ -50,15 +50,18 @@ func TestSessionSurvivesRestart(t *testing.T) {
 		t.Fatalf("cookie: %+v", c)
 	}
 	// the app's own name as the address (the browser shows it, not 127.0.0.1); other names are refused
-	if w := do("northstar.localhost:47123", "/", c); w.Body.String() != "ok" {
-		t.Fatalf("northstar.localhost: %d %s", w.Code, w.Body.String())
+	if w := do("quietsignal.localhost:47123", "/", c); w.Body.String() != "ok" {
+		t.Fatalf("quietsignal.localhost: %d %s", w.Code, w.Body.String())
 	}
-	for _, h := range []string{"evil.example.com:47123", "northstar.localhost:9999", "northstar.localhost.evil.example.com:47123", "other.localhost:47123"} {
+	for _, h := range []string{"evil.example.com:47123", "quietsignal.localhost:9999", "quietsignal.localhost.evil.example.com:47123", "other.localhost:47123"} {
 		if w := do(h, "/", c); w.Code != http.StatusForbidden {
 			t.Fatalf("%s allowed: %d", h, w.Code)
 		}
 	}
-	if w := do("localhost:47123", "/?x=1", nil); w.Code != http.StatusFound || w.Header().Get("Location") != "http://northstar.localhost:47123/?x=1" {
+	if w := do("northstar.localhost:47123", "/?x=1", nil); w.Code != http.StatusFound || w.Header().Get("Location") != "http://quietsignal.localhost:47123/?x=1" {
+		t.Fatalf("the 1.21.0 address goes to the new one: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	if w := do("localhost:47123", "/?x=1", nil); w.Code != http.StatusFound || w.Header().Get("Location") != "http://quietsignal.localhost:47123/?x=1" {
 		t.Fatalf("localhost goes to the app's address: %d %s", w.Code, w.Header().Get("Location"))
 	}
 	// "after a restart": a new App with the same data folder accepts the same cookie
@@ -74,7 +77,7 @@ func TestSessionSurvivesRestart(t *testing.T) {
 
 	// no cookie (another browser, cookies cleared): a clear page, not a dead end
 	w = do(a.addr, "/", nil)
-	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Open Northstar from its icon") {
+	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Open QuietSignal from its icon") {
 		t.Fatalf("signed out: %d %s", w.Code, w.Body.String())
 	}
 	// a wrong key still gets nothing

@@ -1,4 +1,4 @@
-"""Northstar browser smoke test: drives the real page against the demo (made-up
+"""QuietSignal browser smoke test: drives the real page against the demo (made-up
 data, tools/demolab) and checks the main flows. Run it with tools/uitest/run.sh
 (or ./build.sh check). Prints one line per check and exits 1 if any failed.
 
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(str(e)))
     native = []  # the browser's own pop-ups ("127.0.0.1 says") — there should be none
     pg.on("dialog", lambda d: (native.append(d.type + ": " + d.message[:80]), d.accept()))
-    # Northstar's own yes/no box (askYes) replaces the browser's confirm(): OK it like the browser's was,
+    # QuietSignal's own yes/no box (askYes) replaces the browser's confirm(): OK it like the browser's was,
     # unless a check sets window.__askManual to answer it itself
     pg.add_init_script("""new MutationObserver(() => { if (window.__askManual) return;
         for (const d of document.querySelectorAll('dialog.askyes[open]')) d.querySelector('[data-ask=ok]')?.click(); })
@@ -375,7 +375,7 @@ with sync_playwright() as p:
         expect(opened and opened[0].startswith("https://teams.microsoft.com/l/chat/0/0?users=bob%40acme.example.com&message="), f"opened: {opened}")
         expect(ev("Teams.recent()[0]") == "bob@acme.example.com", "recipient not remembered")
         n = ev("Work.current.posts.length")
-        # what was copied in Teams, as Northstar's own clipboard read returns it (never the real clipboard in a test)
+        # what was copied in Teams, as QuietSignal's own clipboard read returns it (never the real clipboard in a test)
         pg.route("**/api/clipboard/html", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"html": "<p><b>Bob</b>: restarted app-01</p>", "text": "Bob: restarted app-01"})))
         ev("window._clipAsked2 = 0; const r2 = navigator.clipboard.read.bind(navigator.clipboard); navigator.clipboard.read = () => (window._clipAsked2++, r2()); 0")
         ev("Teams.addFrom()"); pg.wait_for_function(f"Work.current.posts.length === {n} + 1", timeout=5000)
@@ -402,7 +402,7 @@ with sync_playwright() as p:
         tid = ev("Work.list.find(w => w.title.startsWith('PAY-205')).id")
         ev(f"Work.open('{tid}')"); pg.wait_for_timeout(600)
         script = "#!/bin/bash\n# restart batch\ncd /opt/batch && ./stop.sh\n./start.sh\n"
-        # the text comes from Northstar's own clipboard read (no browser Allow / Block box): give it the script
+        # the text comes from QuietSignal's own clipboard read (no browser Allow / Block box): give it the script
         ev(f"window._clipAsked = 0; const r = navigator.clipboard.readText.bind(navigator.clipboard); navigator.clipboard.readText = () => (window._clipAsked++, r()); window.clipText = async () => {script!r}; 0")
         expect(isinstance(ev("api('GET', '/api/clipboard/text').then(r => typeof r.text)"), str), "no native clipboard read")
         n = ev("Work.current.posts.length")
@@ -660,7 +660,7 @@ with sync_playwright() as p:
         expect(not ev("document.querySelector('#chat').hidden"), "💬 didn't open the Assistant")
         pg.click("#chatFab"); pg.wait_for_timeout(200)
 
-    @check("+ New thread asks in Northstar's own box, right of the click (not the browser's prompt)")
+    @check("+ New thread asks in QuietSignal's own box, right of the click (not the browser's prompt)")
     def _():
         ev("show('tasks')"); pg.wait_for_timeout(300); pg.wait_for_function("!document.body.classList.contains('side-anim')", timeout=3000); pg.wait_for_timeout(100)  # the menu has finished sliding
         n = ev("Work.list.length")
@@ -813,6 +813,13 @@ with sync_playwright() as p:
         expect(not pg.is_visible("#nav [data-view=groups]"), "Groups still in the menu")
         expect(ev("show('groups'), document.querySelector('.view.active').id") == "view-groups", "Groups page no longer opens")
         ev("show('dashboard')")
+        # at the narrowest width, the long app name must not push « (and 📌) out of the menu
+        old_w = ev("document.documentElement.style.getPropertyValue('--side-w')")
+        ev("document.documentElement.style.setProperty('--side-w', '170px')"); pg.wait_for_timeout(200)
+        out = ev("""(() => { const s = document.querySelector('.side').getBoundingClientRect();
+          return ['#sideToggle', '#sidePin'].filter(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.width < 10 || r.right > s.right - 2; }) })()""")
+        ev(f"document.documentElement.style.setProperty('--side-w', {old_w!r} || '')")
+        expect(not out, f"cut off at the menu's edge: {out}")
         pg.click("#sideToggle"); pg.wait_for_timeout(300)
         expect(pg.is_visible("#sideToggle"), "» not visible on the rail")
         pg.click("#sideToggle"); pg.wait_for_timeout(300)
@@ -874,7 +881,7 @@ with sync_playwright() as p:
         ev(f"api('DELETE', '/api/snippets/{sid}')")
         ev("SQL.tabs = SQL.tabs.filter(t => t.sid !== 'smoke'); SQL.activate(SQL.tabs[0] || null)")
 
-    @check("API page: send a request through Northstar")
+    @check("API page: send a request through QuietSignal")
     def _():
         ev("show('api')"); pg.wait_for_timeout(400)
         ev("Api.edit(Api.blank(), true)")
@@ -900,6 +907,25 @@ with sync_playwright() as p:
         ev("Compare.openFiles(Compare.ref('smoke/A/x.properties'), Compare.ref('smoke/B/x.properties'))")
         pg.wait_for_function("Compare.st.mode === 'file'", timeout=10000)
         expect(ev("Compare.st.file.blocks.length") == 1, "one difference expected")
+        # the two-pane look: toolbar, path bars, red difference, overview, the line box, the status bar
+        for sel in ["#cmpDlg .cmp-tb", "#cmpDlg .cmp-path", "#cmpDlg tr.cr.chg", "#cmpDlg .cmp-map .mk.d", "#cmpDlg .cmp-line", "#cmpDlg .cmp-status"]:
+            expect(pg.query_selector(sel), f"missing {sel}")
+        expect("1 difference section" in pg.inner_text("#cmpDlg .cmp-status"), pg.inner_text("#cmpDlg .cmp-status"))
+        pg.click("#cmpDlg tr.cr.chg td.tx >> nth=0")
+        expect("b=2" in pg.inner_text("#cmpDlg .cmp-line") and "b=3" in pg.inner_text("#cmpDlg .cmp-line"), "the selected line, left above right")
+        # copy across, then ↶ Undo and ↷ Redo (button and Ctrl+Z / Ctrl+Y)
+        expect(ev("document.querySelector('#cmpDlg [data-cact=undo]').disabled"), "nothing to undo yet")
+        pg.click("#cmpDlg [data-cto=b]")
+        expect(ev("Compare.st.file.blocks.length") == 0 and ev("Compare.st.file.B[1]") == "b=2" and ev("Compare.st.file.dirtyB"), "copied to the right")
+        pg.click("#cmpDlg [data-cact=undo]")
+        expect(ev("Compare.st.file.blocks.length") == 1 and ev("Compare.st.file.B[1]") == "b=3" and not ev("Compare.st.file.dirtyB"), "undo puts it back")
+        pg.click("#cmpDlg [data-cact=redo]")
+        expect(ev("Compare.st.file.B[1]") == "b=2", "redo copies it again")
+        pg.click("#cmpDlg .cmp-status"); pg.keyboard.press("Control+z")
+        expect(ev("Compare.st.file.B[1]") == "b=3", "Ctrl+Z undoes")
+        pg.keyboard.press("Control+y")
+        expect(ev("Compare.st.file.B[1]") == "b=2", "Ctrl+Y redoes")
+        ev("Compare.undo(false); 0")  # leave it unchanged, so closing doesn't ask
         close_dialogs()
 
     @check("compare a file on two servers (read-only)")
@@ -941,12 +967,18 @@ with sync_playwright() as p:
         expect("SSH keys" in pg.inner_text("#ctxMenu"), "SSH keys not in the Tools menu when on")
         pg.keyboard.press("Escape")
 
-    @check("SSH keys window lists keys (read-only)")
+    @check("SSH keys window lists keys; ＋ Create key makes a new one for GitHub")
     def _():
         if ssh_keys_off():
             raise Skip("the SSH keys window is off in Settings")
         ev("SSHKeys.open()"); pg.wait_for_timeout(600)
         expect(pg.is_visible("#sshKeysDlg"), "keys window")
+        # ＋ Create key (the demo's home folder is made up): a new ed25519 key, listed and copied for GitHub
+        before = ev("SSHKeys.data.keys.length")
+        pg.fill("#skEmail", "jdoe@example.com"); pg.click("#sshKeysDlg [data-skmake]"); pg.wait_for_timeout(1000)
+        keys = ev("SSHKeys.data.keys.map(k => k.type + ' ' + k.comment)")
+        expect(len(keys) == before + 1 and "ssh-ed25519 jdoe@example.com" in keys, f"new key not listed: {keys}")
+        expect("Made" in pg.inner_text("#sshKeysDlg .sk-how") and "GitHub" in pg.inner_text("#sshKeysDlg .sk-how"), "no 'made and copied' note")
         close_dialogs()
 
     @check("? shortcut sheet")
@@ -956,11 +988,11 @@ with sync_playwright() as p:
         expect(ev("!!document.getElementById('keysDlg')?.open"), "sheet did not open")
         close_dialogs()
 
-    @check("questions are Northstar boxes titled Northstar, never the browser's “127.0.0.1 says”")
+    @check("questions are QuietSignal boxes titled QuietSignal, never the browser's “127.0.0.1 says”")
     def _():
         ev("window.__askManual = true; window._ans = 'pending'; askYes('Delete the thing?').then(v => _ans = v); 0")
         pg.wait_for_selector("dialog.askyes[open]")
-        expect("Northstar" in pg.inner_text("dialog.askyes .ask-head") and "127.0.0.1" not in pg.inner_text("dialog.askyes"), "no Northstar title")
+        expect("QuietSignal" in pg.inner_text("dialog.askyes .ask-head") and "127.0.0.1" not in pg.inner_text("dialog.askyes"), "no QuietSignal title")
         expect("danger" in pg.get_attribute("dialog.askyes [data-ask=ok]", "class"), "Delete question should have the delete-style OK")
         pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         expect(ev("_ans") is False, f"Esc should answer no: {ev('_ans')}")
@@ -968,7 +1000,7 @@ with sync_playwright() as p:
         pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
         expect(ev("_ans") is True, "Enter should answer yes")
         ev("askText('Name?', 'abc').then(v => _ans = v); 0"); pg.wait_for_selector("dialog.askbox[open]")
-        expect("Northstar" in pg.inner_text("dialog.askbox .ask-head"), "question box title")
+        expect("QuietSignal" in pg.inner_text("dialog.askbox .ask-head"), "question box title")
         pg.keyboard.type("xyz"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
         expect(ev("_ans") == "xyz", f"askText answer: {ev('_ans')}")
         ev("window.__askManual = false")
@@ -1174,10 +1206,11 @@ with sync_playwright() as p:
         labels = pg.inner_text("#ctxMenu")
         expect(all(x in labels for x in ("New workspace", "Open workspace", "Switch workspace", "Close workspace")), labels[:300])
         pg.keyboard.press("Escape")
-        ev("window.open = (u) => { window._wsURL = u; return {}; }; 0")  # catch the new window's address
+        ev("window._realOpen = window.open; window.open = (u) => { window._wsURL = u; return {}; }; 0")  # catch the new window's address
         wsn = "Smoke Demo " + str(int(time.time()) % 100000)  # a fresh name each run
         ev(f"Workspaces.go({{ name: '{wsn}', create: true, sample: true }}, 'new')")
         pg.wait_for_function("!!window._wsURL", timeout=30000)
+        ev("window.open = window._realOpen; 0")  # later checks open real windows
         u = ev("window._wsURL")
         expect(":%d/" % ev("+location.port") not in u, f"same port as this workspace: {u}")
         w = ctx.new_page(); w.goto(u)
@@ -1217,7 +1250,7 @@ with sync_playwright() as p:
     def _():
         ev("SupportReport.open()"); pg.wait_for_selector(".support-dlg[open] .support-text")
         t = pg.inner_text(".support-dlg .support-text")
-        expect("Northstar support report" in t and "Version:" in t and "Jira:" in t, t[:200])
+        expect("QuietSignal support report" in t and "Version:" in t and "Jira:" in t, t[:200])
         tok = ev("new URLSearchParams(location.search).get('t') || ''")
         expect("127.0.0.1" not in t and "acme.local" not in t and (not tok or tok not in t), "the report shows an address or the sign-in key")
         pg.click(".support-dlg [data-sr=close]")
@@ -1393,13 +1426,14 @@ with sync_playwright() as p:
               if (audio) { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); tr.push(...d.stream.getAudioTracks()); }
               return new MediaStream(tr); };
             window.__rec = [];
-            navigator.mediaDevices.getDisplayMedia = async o => (__rec.push(['screen', !!o.audio, o.video.displaySurface]), fake(true, !!o.audio));
+            navigator.mediaDevices.getDisplayMedia = async o => (__rec.push(['screen', !!o.audio, o.video.displaySurface]), fake(true, !!o.audio && !window.__noSys));
             navigator.mediaDevices.getUserMedia = async () => (__rec.push(['mic']), fake(false, true)); })(); 0""")
         ev("show('tasks')"); pg.wait_for_selector("#tplus")
         ev("Recorder.last = null; 0")
         pg.click("#tplus"); pg.wait_for_timeout(200)
         pg.click("#ctxMenu button:has-text('Record the screen')"); pg.wait_for_selector("dialog.recask[open]")
-        pg.check("dialog.recask [name=reck][value=window]"); pg.check("dialog.recask [data-snd=sys]")
+        pg.check("dialog.recask [name=reck][value=window]")
+        expect(ev("document.querySelector('dialog.recask [data-snd=mic]').checked && document.querySelector('dialog.recask [data-snd=sys]').checked"), "microphone and laptop sound should be on by default")
         pg.click("dialog.recask [data-rec=ok]")
         pg.wait_for_selector("#recBar", timeout=5000); pg.wait_for_timeout(1500)
         expect("Recording a window" in pg.inner_text("#recBar"), pg.inner_text("#recBar"))
@@ -1419,14 +1453,91 @@ with sync_playwright() as p:
         expect("Recording sound" in pg.inner_text("#recBar"), pg.inner_text("#recBar"))
         pg.click("#recBar [data-recbar=stop]"); pg.wait_for_function("!!Recorder.last", timeout=10000)
         d = ev("Recorder.last")
-        expect(sorted(x[0] for x in ev("__rec")) == ["mic", "screen"], f"asked for {ev('__rec')}")
+        expect(sorted(x[0] for x in ev("__rec")) == ["mic", "screen"] and ["screen", True, "browser"] in ev("__rec"), f"asked for {ev('__rec')}")
         expect(d["name"].startswith("sound-recording-"), f"saved {d}")
         ev(f"Work.open('{d['thread']}')"); pg.wait_for_selector(f".tbody audio[src='/api/props/files/{d['id']}']", timeout=5000)
+        # the others' sound not shared (no "Also share tab audio"): said at once, then only my voice if I choose so
+        ev("window.__noSys = true; window.__askManual = true; Recorder.last = null; Recorder.start('audio'); 0"); pg.wait_for_selector("dialog.recask[open]")
+        try:
+            pg.click("dialog.recask [data-rec=ok]"); pg.wait_for_selector("dialog.askyes[open]:has(.ask-msg)", timeout=5000)
+            expect("won’t be heard" in pg.inner_text("dialog.askyes:has(.ask-msg)") and "tab audio" in pg.inner_text("dialog.askyes:has(.ask-msg)"), pg.inner_text("dialog.askyes:has(.ask-msg)"))
+            pg.click("dialog.askyes:has(.ask-msg) [data-ask=no]"); pg.wait_for_selector("#recBar", timeout=5000)
+            bar = pg.inner_text("#recBar")
+            expect("🎙 you" in bar and "others" not in bar, bar)
+            pg.click("#recBar [data-recbar=stop]"); pg.wait_for_function("!!Recorder.last", timeout=10000)
+        finally:
+            ev("window.__noSys = false; window.__askManual = false; 0")
         # ✕ throws it away (asks first): nothing is saved
         ev("Recorder.last = null; Recorder.start('monitor'); 0"); pg.wait_for_selector("dialog.recask[open]")
         pg.click("dialog.recask [data-rec=ok]"); pg.wait_for_selector("#recBar", timeout=5000)
         pg.click("#recBar [data-recbar=discard]"); pg.wait_for_function("!document.querySelector('#recBar')", timeout=5000); pg.wait_for_timeout(500)
         expect(ev("Recorder.last") is None, "a discarded recording was saved")
+
+    @check("📝 a meeting's transcript: each side's sound goes with the recording as WAV; the thread says how it went")
+    def _():
+        # the speech engine "ready"; catch what the page sends
+        ev("""window._realApi2 = api; api = (m, u, b) => u === '/api/speech' && m === 'GET' ? Promise.resolve({ ready: true, setup: {}, models: [], done: [], pending: 1 }) : _realApi2(m, u, b);
+            window._realFetch = window.fetch; window._sent = null;
+            window.fetch = async (u, o) => { if (u === '/api/recording') { window._sent = {}; for (const [k, v] of o.body.entries()) window._sent[k] = v instanceof Blob ? { size: v.size, head: new TextDecoder().decode(await v.slice(0, 16).arrayBuffer()) } : v; } return _realFetch(u, o); }; 0""")
+        try:
+            ev("Recorder.last = null; Recorder.start('audio'); 0"); pg.wait_for_selector("dialog.recask[open]")
+            expect(ev("document.querySelector('dialog.recask [data-snd=txt]').checked"), "sound only: transcript should be ticked")
+            pg.click("dialog.recask [data-rec=ok]"); pg.wait_for_selector("#recBar", timeout=5000); pg.wait_for_timeout(1500)
+            pg.click("#recBar [data-recbar=stop]"); pg.wait_for_function("!!Recorder.last && !!window._sent", timeout=10000)
+            sent = ev("_sent")
+            expect(sent.get("transcribe") == "1" and sent["you"]["head"].startswith("RIFF") and "WAVE" in sent["you"]["head"] and sent["you"]["size"] > 16000
+                   and sent["others"]["size"] > 16000, f"sent {sent}")
+            d = ev("Recorder.last")
+            expect(d.get("transcribing"), f"saved {d}")
+            ev(f"Work.open('{d['thread']}')")
+            # no engine on the test PC: the reply under the recording says so (on a PC with it, the transcript)
+            pg.wait_for_function(f"_realApi2('GET', '/api/work/{d['thread']}').then(w => (w.posts || []).some(p => p.parent && /transcript couldn’t be written|Transcript:/.test(p.html || '')))", timeout=15000)
+        finally:
+            ev("api = _realApi2; window.fetch = _realFetch; 0")
+
+    @check("• Slack lists in a thread: “* ” / “- ” starts bullets, “1. ” numbers, Shift+Enter next bullet, twice ends the list")
+    def _():
+        ev("show('tasks')"); pg.wait_for_selector("#tbox")
+        ev("$('#tbox').innerHTML = ''; 0"); pg.click("#tbox")
+        pg.keyboard.type("* first"); pg.keyboard.press("Shift+Enter"); pg.keyboard.type("second")
+        expect(ev("[...document.querySelectorAll('#tbox ul > li')].map(l => l.textContent.replace(/\u200B/g, ''))") == ["first", "second"], ev("$('#tbox').innerHTML"))
+        pg.keyboard.press("Shift+Enter"); pg.keyboard.press("Shift+Enter"); pg.keyboard.type("after")
+        expect(ev("$('#tbox').querySelectorAll('li').length") == 2 and "after" in ev("$('#tbox').innerText") and not ev("[...$('#tbox').querySelectorAll('li')].some(l => l.textContent.includes('after'))"), ev("$('#tbox').innerHTML"))
+        pg.keyboard.press("Shift+Enter"); pg.keyboard.type("1. one")
+        expect(ev("[...document.querySelectorAll('#tbox ol > li')].map(l => l.textContent.replace(/\u200B/g, ''))") == ["one"], ev("$('#tbox').innerHTML"))
+        ev("$('#tbox').innerHTML = ''; 0"); pg.click("#tbox"); pg.keyboard.type("a - b and 2*3 *bold*")
+        expect(not ev("$('#tbox').querySelector('ul, ol')") and ev("!!$('#tbox b')"), "only at the start of a line: " + ev("$('#tbox').innerHTML"))
+        ev("$('#tbox').innerHTML = ''; Drafts.set(Work.current.id, ''); 0")
+
+    @check("⧉ a page in its own window keeps what was open: the thread, the compare")
+    def _():
+        for x in ctx.pages:  # a window an earlier check left open would be reused (no new window)
+            if x != pg:
+                x.close()
+        ev("show('tasks')"); pg.wait_for_selector("#workPop")
+        tid = ev("Work.list.find(w => !w.general && !w.archived).id")
+        ev(f"Work.open('{tid}')"); pg.wait_for_function(f"Work.current && Work.current.id === '{tid}'", timeout=5000)
+        with ctx.expect_page(timeout=8000) as pop:
+            pg.click("#workPop")
+        w = pop.value
+        try:
+            w.wait_for_function(f"typeof Work !== 'undefined' && Work.current && Work.current.id === '{tid}'", timeout=20000)
+        finally:
+            w.close()
+        pg.wait_for_timeout(500)
+        d = os.path.join(SIM, "data", "reference", "smoke")
+        ev("Compare.st = null; Compare.openFiles(Compare.ref('smoke/A/x.properties'), Compare.ref('smoke/B/x.properties'))")
+        pg.wait_for_function("Compare.st && Compare.st.mode === 'file'", timeout=10000)
+        with ctx.expect_page(timeout=8000) as pop:
+            pg.click("#cmpDlg [data-cpop]")
+        w = pop.value
+        try:
+            w.wait_for_function("typeof Compare !== 'undefined' && Compare.st && Compare.st.mode === 'file' && document.querySelector('#cmpDlg')?.open && Compare.st.file.blocks.length === 1", timeout=20000)
+            expect("x.properties" in w.inner_text("#cmpDlg .cmp-pbar"), "the compare's files in the new window")
+        finally:
+            w.close()
+        pg.wait_for_timeout(500)
+        expect(not ev("!!document.querySelector('#cmpDlg')?.open"), "the compare moved to the new window")
 
     @check("no page errors during the whole run")
     def _():

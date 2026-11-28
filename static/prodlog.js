@@ -9,8 +9,8 @@ const ProdLog = {
     let d = $('#prodLogDlg');
     if (!d) {
       d = Object.assign(document.createElement('dialog'), { id: 'prodLogDlg', className: 'askyes prodlog-dlg' });
-      d.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><h3>🛡 PROD activity log</h3>
-        <div class="muted tiny">What was done on PROD servers through Northstar: terminals opened, lines typed or pasted, SQL that changes data, commits, captures, commands run on several servers. Kept for a year, on this PC only. Lines typed at a password prompt and passwords in SQL are never kept.</div>
+      d.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div><h3>🛡 PROD activity log</h3>
+        <div class="muted tiny">What was done on PROD servers through QuietSignal: terminals opened, lines typed or pasted, SQL that changes data, commits, captures, commands run on several servers. Kept for a year, on this PC only. Lines typed at a password prompt and passwords in SQL are never kept.</div>
         <div class="row"><input id="prodLogQ" type="search" placeholder="Search: server, command, date (2026-11-27)…" style="flex:1">
           <button type="button" data-pl="csv" title="Save what's shown as a CSV file (opens in Excel)">⬇ Export CSV</button></div>
         <div class="prodlog-list"></div>

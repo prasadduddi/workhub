@@ -159,17 +159,17 @@ func (s *Store) removeJiraIssue(key string) {
 
 // ---- Jira REST ----
 //
-// Northstar only ever READS from Jira: the one way it talks to Jira is
+// QuietSignal only ever READS from Jira: the one way it talks to Jira is
 // jiraClient.get, which sends GET requests (through readOnlyJira, which
 // refuses anything else). Nothing in Jira is created, edited, commented on,
-// moved or deleted. "Remove" on the Jira page only stops tracking in Northstar.
+// moved or deleted. "Remove" on the Jira page only stops tracking in QuietSignal.
 
 // readOnlyJira refuses any request to Jira that could change something.
 type readOnlyJira struct{ next http.RoundTripper }
 
 func (t readOnlyJira) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return nil, fmt.Errorf("Northstar only reads from Jira (refused %s %s)", r.Method, r.URL.Path)
+		return nil, fmt.Errorf("QuietSignal only reads from Jira (refused %s %s)", r.Method, r.URL.Path)
 	}
 	next := t.next
 	if next == nil {
