@@ -41,7 +41,7 @@ const ConnImport = {
     const kind = c => ({ oracle: 'Oracle', postgres: 'PostgreSQL', ssh: 'SSH', sftp: 'SFTP', ftp: 'FTP', ftps: 'FTPS' }[c.protocol] || c.protocol || '');
     const db = c => c.extra?.service || c.extra?.sid || c.extra?.database || '';
     $('.ci-preview', this.dlg()).innerHTML = `<h4>${esc(label)} <span class="muted tiny">${esc(from || '')}</span></h4>
-      <div class="ci-row"><label><input type="checkbox" data-ciall checked> All</label><span class="muted tiny">${this.items.length} found · ${fresh} new · ${this.items.length - fresh} already in WorkHub</span><span class="spacer"></span><button class="primary" data-cigo>⬇ Import ticked</button></div>
+      <div class="ci-row"><label><input type="checkbox" data-ciall checked> All</label><span class="muted tiny">${this.items.length} found · ${fresh} new · ${this.items.length - fresh} already in Northstar</span><span class="spacer"></span><button class="primary" data-cigo>⬇ Import ticked</button></div>
       <div class="ci-tablewrap"><table class="ci-table"><tr><th></th><th>Name</th><th>Folder</th><th>Type</th><th>Host</th><th>User</th><th>🔑</th><th>Env</th><th></th></tr>
       ${this.items.map((c, i) => `<tr class="${c.exists ? 'have' : ''}"><td><input type="checkbox" data-ci="${i}" checked></td><td>${esc(c.name)}</td><td class="muted">${esc(c.folder || '')}</td><td>${esc(kind(c))}</td>
         <td class="mono">${esc(c.host)}${c.port ? ':' + c.port : ''}${db(c) ? ' / ' + esc(db(c)) : ''}</td><td>${esc(c.username || '')}</td>

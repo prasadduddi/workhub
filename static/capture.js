@@ -13,8 +13,8 @@ const AsstCapture = {
   ocr: true,
   n: 0,
 
-  // the Assistant opened or closed: ask WorkHub for copies while it is open
-  // (asking is also what tells WorkHub to hold copies back)
+  // the Assistant opened or closed: ask Northstar for copies while it is open
+  // (asking is also what tells Northstar to hold copies back)
   sync() {
     const open = !$('#chat').hidden;
     clearInterval(this.timer); this.timer = null;
@@ -28,7 +28,7 @@ const AsstCapture = {
     for (const p of r.proposals || []) if (!this.shown.has(p.id)) this.offer(p, false);
   },
 
-  kind(f) { // what kind of connection a finding is, as WorkHub would treat it
+  kind(f) { // what kind of connection a finding is, as Northstar would treat it
     const e = { ...f };
     if (canDB(e)) return ['🛢', dbKindOf(e) === 'oracle' ? 'an Oracle database' : 'a PostgreSQL database'];
     if (isFTP(e)) return ['📂', 'an FTP server'];

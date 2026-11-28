@@ -2,7 +2,7 @@
 
 package main
 
-// A light blue title bar (Windows 11), so the WorkHub window is easy to spot and
+// A light blue title bar (Windows 11), so the Northstar window is easy to spot and
 // to grab and drag. Windows 10 ignores it (there the title bar follows Windows'
 // own colour settings).
 
@@ -45,8 +45,8 @@ var (
 	tinted             sync.Map // hwnd → done
 )
 
-// tintAllWindows keeps giving every window of this WorkHub the light blue title bar — also the ones the
-// browser engine opens by itself (⧉ pop-out windows), which WorkHub never gets a handle for.
+// tintAllWindows keeps giving every window of this Northstar the light blue title bar — also the ones the
+// browser engine opens by itself (⧉ pop-out windows), which Northstar never gets a handle for.
 func tintAllWindows() {
 	pid, _, _ := pGetCurrentProcess.Call()
 	cb := syscall.NewCallback(func(hwnd, _ uintptr) uintptr {

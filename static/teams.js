@@ -43,7 +43,7 @@ const Teams = {
     if (st.signed_in) return this.pickChat();
     // no setup: what was copied in Teams (Ctrl+C on the messages)
     let html = '', text = '';
-    try { const r = await api('GET', '/api/clipboard/html'); html = r.html || ''; text = r.text || ''; } catch { /* WorkHub couldn't read it */ }
+    try { const r = await api('GET', '/api/clipboard/html'); html = r.html || ''; text = r.text || ''; } catch { /* Northstar couldn't read it */ }
     if (!html.trim() && !text.trim()) { // the browser's own clipboard, only as a last resort (it may ask Allow / Block)
       try {
         for (const item of await navigator.clipboard.read()) {

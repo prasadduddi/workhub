@@ -1,6 +1,6 @@
 package main
 
-// PIN lock: WorkHub locks itself after some minutes without use (and when it
+// PIN lock: Northstar locks itself after some minutes without use (and when it
 // starts, or on "Lock now"). While locked the API answers 423 to everything
 // except the lock endpoints, so nothing can be read until the PIN is typed.
 // The PIN and a one-time recovery code (for "Forgot PIN") are kept only as
@@ -320,8 +320,8 @@ func (a *App) handleLockEmail(w http.ResponseWriter, r *http.Request) {
 	a.lock.mailHash, a.lock.mailTill, a.lock.mailSent = pinHash(a.lock.mailSalt, code), time.Now().Add(15*time.Minute), time.Now()
 	a.lock.mu.Unlock()
 	host, _ := os.Hostname()
-	body := fmt.Sprintf("Your WorkHub PIN reset code is: %s\n\nIt works once, for 15 minutes, on %s.\nIf you didn't ask for it, someone tried to reset your WorkHub PIN on that computer.\n", code, orDefault(host, "your computer"))
-	if err := sendMail(to, "WorkHub PIN reset code", body); err != nil {
+	body := fmt.Sprintf("Your Northstar PIN reset code is: %s\n\nIt works once, for 15 minutes, on %s.\nIf you didn't ask for it, someone tried to reset your Northstar PIN on that computer.\n", code, orDefault(host, "your computer"))
+	if err := sendMail(to, "Northstar PIN reset code", body); err != nil {
 		a.lock.mu.Lock()
 		a.lock.mailHash, a.lock.mailSent = "", time.Time{}
 		a.lock.mu.Unlock()

@@ -1,7 +1,7 @@
 package main
 
 // A pretend Jira + Confluence for the demo workspace (see demolab.go): the
-// parts of their REST APIs WorkHub uses — issues with sub-tasks, linked CM
+// parts of their REST APIs Northstar uses — issues with sub-tasks, linked CM
 // changes with windows, pull requests, "my issues", Ask's search, the
 // Confluence local copy — and simple pages for /browse/KEY and wiki links so
 // clicking a link shows something. 127.0.0.1 only; made-up data. Sign-in:
@@ -99,7 +99,7 @@ var djPages = map[string]djPage{
 	"9003": {"Release checklist 4.3", "PAY", "<p>Before the PROD release: freeze merges, run the regression pack, get CM approval, announce the window in the release channel.</p><ol><li>Stop batch</li><li>Deploy app-01, app-02</li><li>DB scripts</li><li>Start batch, smoke test</li></ol>"},
 	"9004": {"Team lunch menu", "SOCIAL", "<p>Pizza on Fridays.</p>"},
 	"9005": {"Restarting payment services after an outage", "OPS", "<p>If payments stop after an outage, restarting the payment API usually clears stuck connections. Check the ORA errors in <code>/opt/payments/logs/application.log</code> first.</p>"},
-	"9006": {"Certificate renewal procedure", "OPS", "<p>Certificates on the batch servers expire yearly. Renew them in the keystore and restart the batch afterwards. WorkHub's Monitor shows the days left for every HTTPS check.</p>"},
+	"9006": {"Certificate renewal procedure", "OPS", "<p>Certificates on the batch servers expire yearly. Renew them in the keystore and restart the batch afterwards. Northstar's Monitor shows the days left for every HTTPS check.</p>"},
 	"9007": {"Partner file drop (SFTP / FTP)", "OPS", "<p>Partners put settlement files in <code>/inbound</code> on the partner server; we put reports in <code>/outbound</code>. Files are named <code>SETTLEMENT_YYYYMMDD.csv</code>.</p>"},
 	"9008": {"Payments database: useful queries", "PAY", "<p>Failed payments today: <code>SELECT * FROM v_failed_payments WHERE created_at &gt;= current_date</code>. Refunds waiting for approval: <code>SELECT * FROM refunds WHERE status = 'PENDING_APPROVAL'</code>.</p>"},
 }
@@ -179,7 +179,7 @@ func (l *demoLab) jiraHandler() http.Handler {
 	page := func(w http.ResponseWriter, title, body string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>%s</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:40px auto;color:#172b4d">
-<div style="background:#0052cc;color:#fff;padding:8px 14px;border-radius:6px;margin-bottom:18px">Acme Bank — pretend Jira &amp; Confluence (WorkHub demo, made-up data)</div>%s</body>`, html.EscapeString(title), body)
+<div style="background:#0052cc;color:#fff;padding:8px 14px;border-radius:6px;margin-bottom:18px">Acme Bank — pretend Jira &amp; Confluence (Northstar demo, made-up data)</div>%s</body>`, html.EscapeString(title), body)
 	}
 	mux.HandleFunc("/browse/", func(w http.ResponseWriter, r *http.Request) {
 		key := strings.TrimPrefix(r.URL.Path, "/browse/")
@@ -208,7 +208,7 @@ func (l *demoLab) jiraHandler() http.Handler {
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/rest/") && !strings.HasPrefix(r.URL.Path, "/wiki/rest/") {
-			page(w, "Jira", "<h1>Acme Bank Jira (demo)</h1><p>Open an issue from WorkHub's Jira page.</p>")
+			page(w, "Jira", "<h1>Acme Bank Jira (demo)</h1><p>Open an issue from Northstar's Jira page.</p>")
 			return
 		}
 		if r.Header.Get("Authorization") != "Bearer "+demoJiraToken {

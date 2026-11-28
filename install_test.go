@@ -9,7 +9,7 @@ import (
 
 // After "Install for easy access" the new copy deletes the one it came from.
 func TestRemoveOldCopy(t *testing.T) {
-	old := filepath.Join(t.TempDir(), "WorkHub-Desktop.exe")
+	old := filepath.Join(t.TempDir(), "Northstar-Desktop.exe")
 	os.WriteFile(old, []byte("MZ"), 0o755)
 	t.Setenv("WORKHUB_REMOVE_OLD", old)
 	removeOldCopy()

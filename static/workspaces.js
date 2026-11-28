@@ -1,6 +1,6 @@
 'use strict';
 // Workspaces (File → New / Open / Switch / Close workspace): each workspace is a
-// separate WorkHub with its own data. Opening one asks: this window or a new one.
+// separate Northstar with its own data. Opening one asks: this window or a new one.
 
 const Workspaces = {
   list: [], current: 'Default', desktop: false,
@@ -10,11 +10,11 @@ const Workspaces = {
   },
   others() { return this.list.filter(w => !w.current); },
 
-  // a small WorkHub box: message (and optional extra HTML) + buttons; resolves the chosen button's value (null = cancelled)
+  // a small Northstar box: message (and optional extra HTML) + buttons; resolves the chosen button's value (null = cancelled)
   box(title, bodyHTML, buttons) {
     return new Promise(done => {
       const d = Object.assign(document.createElement('dialog'), { className: 'askyes ws-box' });
-      d.innerHTML = `<div class="ask-head"><span class="ask-logo">W</span>WorkHub</div><h3 class="ws-title"></h3><div class="ws-body">${bodyHTML}</div>
+      d.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><h3 class="ws-title"></h3><div class="ws-body">${bodyHTML}</div>
         <div class="row end">${buttons.map(([v, label, cls]) => `<button type="button" data-ws="${v}" class="${cls || ''}">${label}</button>`).join('')}</div>`;
       d.querySelector('.ws-title').textContent = title;
       document.body.append(d);
@@ -35,7 +35,7 @@ const Workspaces = {
     let r;
     try { r = await api('POST', '/api/workspaces/open', { ...body, how }); } catch (err) { return toast(err.message, true); }
     if (r.opened) return toast(`“${r.name}” opened in its own window`);
-    if (how === 'new') { (window.open(r.url, '_blank') ? toast(`“${r.name}” opened in a new tab`) : toast('The new window was blocked — allow pop-ups for WorkHub', true)); return; }
+    if (how === 'new') { (window.open(r.url, '_blank') ? toast(`“${r.name}” opened in a new tab`) : toast('The new window was blocked — allow pop-ups for Northstar', true)); return; }
     location.href = r.url; // this window moves to that workspace
   },
 
@@ -71,7 +71,7 @@ const Workspaces = {
 
   async close() {
     await this.load();
-    if (this.current === 'Default') return toast('This is the Default workspace — to stop WorkHub use File → Quit', true);
+    if (this.current === 'Default') return toast('This is the Default workspace — to stop Northstar use File → Quit', true);
     if (!await askYes(`Close the workspace “${this.current}”?\n\nIt stops (its data is kept — open it again any time from File → Open workspace). The Default workspace takes over and opens next time.`, { ok: 'Close workspace' })) return;
     let r; try { r = await api('POST', '/api/workspaces/close'); } catch (err) { return toast(err.message, true); }
     if (this.desktop) return toast('Closing this workspace — Default opens in its own window');

@@ -363,7 +363,7 @@ func (a *App) handleWorkEmail(w http.ResponseWriter, r *http.Request) {
 			if at.Image {
 				sb.WriteString(fmt.Sprintf(`<p><img src="/api/props/files/%s" alt="%s"></p>`, at.ID, html.EscapeString(at.Name)))
 			} else {
-				sb.WriteString(fmt.Sprintf(`<p>📎 <a href="http://%s/api/props/files/%s?download=1">%s</a></p>`, a.addr, at.ID, html.EscapeString(at.Name)))
+				sb.WriteString(fmt.Sprintf(`<p>📎 <a href="http://%s/api/props/files/%s?download=1">%s</a></p>`, a.pageHost(), at.ID, html.EscapeString(at.Name)))
 			}
 		}
 		p, err := a.store.AddPost(id, Post{Kind: "note", HTML: sb.String(), From: map[bool]string{true: "Outlook", false: "Email"}[strings.EqualFold(filepath.Ext(fh.Filename), ".msg")]})

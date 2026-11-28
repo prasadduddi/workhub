@@ -100,7 +100,7 @@ const Menubar = {
         ['⬇ Import', null, [
           ['Connections from DBeaver / PuTTY / FileZilla / SQL Developer…', () => ConnImport.open()],
           '-',
-          ['WorkHub data (an older data folder)…', click('#importBtn')],
+          ['Northstar data (an older data folder)…', click('#importBtn')],
           ['Postman collection / environment…', () => { show('api'); $('#apiImportFiles').click(); }],
           ['Bruno collection folder…', () => { show('api'); $('#apiImportFolder').click(); }],
         ]],
@@ -108,8 +108,8 @@ const Menubar = {
         ['📁 Data folder', () => DataDir.open()],
         '-',
         ['🔒 Lock\tCtrl+L', click('#lockBtn')],
-        ['↻ Restart WorkHub', () => restartApp()],
-        ['Quit WorkHub', click('#quitBtn')],
+        ['↻ Restart Northstar', () => restartApp()],
+        ['Quit Northstar', click('#quitBtn')],
       ],
       Edit: [
         ['🔎 Search everything\tCtrl+K', () => { $('#search').focus(); $('#search').select(); }],
@@ -147,6 +147,7 @@ const Menubar = {
         ['🔍 Review a pull request…', () => Review.open()],
         ['📜 Tail a log', null, [...this.recentConns(canSSH).map(e => [this.connName(e), () => LogView.open(e)]), ...(this.recentConns(canSSH).length ? ['-'] : []), ['Choose a server in SSH…', go('terminal')]]],
         ['🌐 API requests', go('api')],
+        ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['⏺ Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
         ['🛡 PROD activity log…', () => ProdLog.open()],
         ['📧 Outlook monitoring…', () => { show('inbox'); const m = $('#mailPanel'); m.open = true; m.scrollIntoView({ block: 'start' }); }],
         ...(S.sshKeysOff ? [] : [['🔑 My SSH keys (copy for GitHub)…', () => SSHKeys.open()]]),
@@ -161,8 +162,8 @@ const Menubar = {
         ['✨ What\'s new', click('#whatsNewBtn')],
         ['📋 Copy a support report…', () => SupportReport.open()],
         '-',
-        [Update.ready?.() ? `↻ Restart to finish updating to ${Update.info.latest}` : Update.info?.newer ? `⬆ Install WorkHub ${Update.info.latest}…` : '⟳ Check for updates', () => Update.info?.newer ? Update.show() : Update.check(true)],
-        [`About — ${$('#appVersion')?.textContent || 'WorkHub'}`, () => Settings.open()],
+        [Update.ready?.() ? `↻ Restart to finish updating to ${Update.info.latest}` : Update.info?.newer ? `⬆ Install Northstar ${Update.info.latest}…` : '⟳ Check for updates', () => Update.info?.newer ? Update.show() : Update.check(true)],
+        [`About — ${$('#appVersion')?.textContent || 'Northstar'}`, () => Settings.open()],
       ],
     };
   },
@@ -170,12 +171,12 @@ const Menubar = {
   // Tools → Install: Settings at "This PC", with the Install button highlighted.
   async install() {
     const inst = await api('GET', '/api/install').catch(() => ({}));
-    if (!inst.supported) return toast('Install for easy access is for the Windows versions of WorkHub', true);
+    if (!inst.supported) return toast('Install for easy access is for the Windows versions of Northstar', true);
     await Settings.open();
     const b = $('#settingsBody [data-set="install"]'), row = b?.closest('.set-row') || $('#settingsBody .set-row');
     row?.scrollIntoView({ block: 'center' });
     if (b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 2400); b.focus(); }
-    else toast(`Already installed in ${inst.target} — it is in the Start menu (type “WorkHub”)`);
+    else toast(`Already installed in ${inst.target} — it is in the Start menu (type “Northstar”)`);
   },
 
   openMenu(name, btn) {

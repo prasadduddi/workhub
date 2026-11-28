@@ -28,7 +28,7 @@ type Event struct {
 	Update time.Time `json:"updated"`
 }
 
-// OutlookEvent is a meeting read from Outlook (never changed by WorkHub).
+// OutlookEvent is a meeting read from Outlook (never changed by Northstar).
 type OutlookEvent struct {
 	Subject   string    `json:"subject"`
 	Start     time.Time `json:"start"`

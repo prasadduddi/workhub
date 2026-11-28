@@ -1,7 +1,7 @@
 'use strict';
 // Calendar: a month grid and the selected day's agenda with your own events
 // (reminders, repeats), Outlook meetings (read-only, Windows) and CM-
-// implementation windows from the Jira page. Reminders pop up in WorkHub (and
+// implementation windows from the Jira page. Reminders pop up in Northstar (and
 // as a Windows notification when allowed) for your events and CM windows.
 
 const Cal = {
@@ -164,7 +164,7 @@ const Cal = {
     if ($('#remDlg').open) $('#remDlg').close();
     $('#remDlg').showModal(); // on top, even over the lock screen
     try {
-      if (window.Notification && Notification.permission === 'granted') for (const { o, when } of due) new Notification('WorkHub · ' + (o.kind === 'cm' ? 'CM ' : '') + when, { body: o.title });
+      if (window.Notification && Notification.permission === 'granted') for (const { o, when } of due) new Notification('Northstar · ' + (o.kind === 'cm' ? 'CM ' : '') + when, { body: o.title });
     } catch { /* desktop window may not support it */ }
   },
 };
@@ -187,8 +187,8 @@ $('#calAgenda').addEventListener('click', e => {
 });
 $('#calNew').onclick = () => Cal.edit(null, Cal.sel);
 $('#calNotify').onclick = async () => {
-  if (!window.Notification) return toast('Notifications are not available here — reminders still pop up inside WorkHub');
-  const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Windows notifications on' : 'Notifications not allowed — reminders still pop up inside WorkHub');
+  if (!window.Notification) return toast('Notifications are not available here — reminders still pop up inside Northstar');
+  const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Windows notifications on' : 'Notifications not allowed — reminders still pop up inside Northstar');
 };
 $('#evAllDay').onchange = () => Cal.allDay();
 $('#evSave').onclick = () => Cal.save();

@@ -1,11 +1,11 @@
-WorkHub - first test on the work laptop
+Northstar - first test on the work laptop
 =======================================
 Setup
-  1. Make a folder you own, e.g. Documents\WorkHub, and put WorkHub-web.exe in it.
-  2. Double-click WorkHub-web.exe.
+  1. Make a folder you own, e.g. Documents\Northstar, and put Northstar-web.exe in it.
+  2. Double-click Northstar-web.exe.
      - "Windows protected your PC"?  Click "More info" -> "Run anyway" (no admin needed).
      - Blocked by company policy?  Note the exact message, try another folder you own.
-  3. Your browser opens WorkHub. Leave the small black window open (closing it stops WorkHub).
+  3. Your browser opens Northstar. Leave the small black window open (closing it stops Northstar).
 
 Checks (note anything that fails, with the message shown)
   [ ] Watch clipboard is on. Copy:   host: test01.corp.local  user: me  password: x
@@ -18,8 +18,8 @@ Checks (note anything that fails, with the message shown)
   [ ] Files: double-click an SFTP server -> listing; upload + download a small file
   [ ] Files: an FTP server (port 21) if you have one
   [ ] Assistant (Ctrl+J): paste details + "ftp" or "terminal" -> confirm -> connects
-  [ ] Notes: new note, type, close the browser tab, re-open WorkHub -> text kept
-  [ ] Quit WorkHub, start again -> everything still there
+  [ ] Notes: new note, type, close the browser tab, re-open Northstar -> text kept
+  [ ] Quit Northstar, start again -> everything still there
 
 Your data: %LOCALAPPDATA%\WorkHub\data (shown at the bottom of the sidebar). Any version of
 the exe uses it. Old workhub-data folders are imported automatically on first run.
@@ -38,12 +38,12 @@ Status dots and text size
   [ ] Bookmarks: "Check links" -> green/red dots (hover a red dot for the reason)
   [ ] A-/A+ in PuTTY, SQL, Notepad++ (or Ctrl + mouse wheel over them); Ctrl +/- zooms everything
 
-Desktop version (WorkHub-Desktop.exe)
+Desktop version (Northstar-Desktop.exe)
   [ ] Opens in its own window, no console and no browser tab
   [ ] Links (dashboard Open, bookmarks) open in your normal browser
   [ ] Copy/paste, Export CSV and file downloads work inside the window
-  [ ] Close the window -> WorkHub stops; start again -> same size/position, same data
-  [ ] Start WorkHub-web.exe (web) afterwards -> same data shows in the browser
+  [ ] Close the window -> Northstar stops; start again -> same size/position, same data
+  [ ] Start Northstar-web.exe (web) afterwards -> same data shows in the browser
 
 Properties & JSON schemas
   [ ] + Application -> add sub-nodes (UAT, PROD); drag a node onto another to move it
@@ -62,7 +62,7 @@ Work items (Notepad++)
   [ ] + New under Work items (or chat: "new work item PAY-123 refund limits")
   [ ] Win+Shift+S then Ctrl+V on the page -> screenshot block; click to enlarge
   [ ] Copy a Jira/Confluence link, Ctrl+V -> link card with label; click opens in Chrome
-  [ ] Paste a paragraph -> note block; edit it; reopen WorkHub -> still there
+  [ ] Paste a paragraph -> note block; edit it; reopen Northstar -> still there
   [ ] Status / tags; search finds text inside the page; delete a block; move blocks up/down
 
 Work items as documents + Word copies
@@ -78,11 +78,11 @@ v1.6 checks
   [ ] SQL: ⟳ Reconnect keeps your SQL text; ⏏ Disconnect closes; also on right-click of a connection
   [ ] Tunnels: edit the SSH server you tunnel through → Tunnels: 1522:<db host>:1521 → open jdbc:oracle:thin:@localhost:1522:os08 in SQL (tunnel starts itself)
   [ ] Jira settings… (address + token) → add PAY-123 → pull requests and CM- items appear under it
-  [ ] The web version is now WorkHub-web.exe
+  [ ] The web version is now Northstar-web.exe
   [ ] SSH server → Edit → untick "Use tunnels": tunnels stop, the forwards stay saved; tick again to use them
       (also right-click → "Tunnels on — switch off")
   [ ] Desktop: with Chrome open, click / Ctrl+click / middle-click a link → new tab in that Chrome window
-      (no extra Edge or WorkHub window, no second Chrome)
+      (no extra Edge or Northstar window, no second Chrome)
   [ ] PuTTY / FileZilla / SQL: the "Group by" box next to the filter (Folders, Env, App, Domain / subnet, Type, My groups, User)
       or chat "group putty by app", "group sql connections by env"
   [ ] Copy an  ssh -N -L1522:<db host>:1521 user@<jump host>  command → an SSH connection with that tunnel appears
@@ -93,7 +93,7 @@ v1.6 checks
   [ ] Folders → 🔗 Link to a path… (Browse folder/file): shows it live, edits saved in place; Remove link leaves the files alone
   [ ] Desktop: Ctrl+Click a link or bookmark → new Chrome window; plain click → new tab
   [ ] First start of a new version: "What's new" pops up; tick "Don't show again" → gone until the next version; ✨ What's new & tips in the left menu reopens it
-  [ ] Jump server → Edit → tick "Start when WorkHub starts": tunnel opens at start-up (green ⇄ in the tree) and comes back if the network drops
+  [ ] Jump server → Edit → tick "Start when Northstar starts": tunnel opens at start-up (green ⇄ in the tree) and comes back if the network drops
   [ ] Most used / most recent first: Dashboard, search results, Bookmarks, Groups; ★ Most used at the top of PuTTY/FileZilla/SQL trees; SQL tree shows service names
   [ ] 🛟 Backups…: a dated zip appears next to the data folder at start-up (when data changed); Back up now; Open backup folder
 
@@ -108,9 +108,9 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] All · UAT · PROD beside the search -> PROD shows only PROD connections in Dashboard, SSH/SQL trees, Bookmarks
   [ ] "● Capturing" at the top -> click -> "⏸ Capture off"; copy/paste in other programs works normally;
       copy a host -> NOT captured; click again -> capturing; the copy made while paused is not captured
-  [ ] Close WorkHub to the tray -> right-click the tray icon -> Pause / Resume clipboard capture works
+  [ ] Close Northstar to the tray -> right-click the tray icon -> Pause / Resume clipboard capture works
   [ ] Dashboard: a NEW SSH connection -> 🔌 Test -> green dot if it logs in, red "⚠ Needs attention" if not
-  [ ] File -> Restart WorkHub with an SSH tab open -> asks first; WorkHub comes back (Desktop: its window; web: a new tab)
+  [ ] File -> Restart Northstar with an SSH tab open -> asks first; Northstar comes back (Desktop: its window; web: a new tab)
       and the SSH tab reconnects; the tray icon is not left behind twice. Also from the tray icon's right-click menu.
   [ ] ~/.ssh not read: ☰ and Tools menus have no "My SSH keys"; no 🔑 Keys button in the SSH tree;
       SSH terminal, SFTP, tunnels, Git fetch work as before; ~/.ssh (config, known_hosts) file dates unchanged.
@@ -120,7 +120,7 @@ Word documents into a thread, search, UAT/PROD, capture switch
       — if it says no OCR language: Windows Settings -> Time & language -> Language -> add the OCR/handwriting feature
   [ ] Close the Assistant -> copies are captured as before (NEW on the Dashboard)
   [ ] Double-click empty space in the left menu -> narrow icon rail; double-click again -> full menu
-  [ ] Restart WorkHub (File -> Restart) or reboot, then reload an old WorkHub tab / bookmark -> still signed in (no "Session expired")
+  [ ] Restart Northstar (File -> Restart) or reboot, then reload an old Northstar tab / bookmark -> still signed in (no "Session expired")
   [ ] Settings -> Security -> Show my SSH keys: off by default (no Keys button / menu item); tick it -> Tools -> My SSH keys works
   [ ] Top switch shows Others · UAT n · PROD n · All: PROD servers are not in the SSH/SQL trees or search until PROD is picked
   [ ] In a thread: drag a screenshot's corner -> smaller/bigger, kept after reload; right-click it -> Copy image -> paste into Paint/Teams
@@ -139,8 +139,8 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] (once IT registers the app) Settings -> Teams -> Tenant + Client ID -> Sign in with the code; Forward sends directly; Add from Teams lists chats
   [ ] Copy a script -> thread + -> Attach copied text as a file: name guessed (.sh/.sql/.ps1), Attach -> card with View / Copy / Download
   [ ] View -> change a line -> Save changes -> Copy gives the new text; Download opens/saves the file
-  [ ] Delete a thread / rename a folder / Quit: the question is a WorkHub box (title WorkHub), never "127.0.0.1 says"; Enter = OK, Esc = Cancel
-  [ ] PROD terminal: paste several lines -> WorkHub box asks first; Cancel pastes nothing
+  [ ] Delete a thread / rename a folder / Quit: the question is a Northstar box (title Northstar), never "127.0.0.1 says"; Enter = OK, Esc = Cancel
+  [ ] PROD terminal: paste several lines -> Northstar box asks first; Cancel pastes nothing
   [ ] Windows: open a thread -> messages, names, thread list and message box in Lato (Slack's font), even without Lato installed
   [ ] Thread header: ↓ Newest first puts the newest message on top; ↑ Oldest first back
   [ ] Drag a thread onto another: indented under it; ▾ folds; drop on "Threads" = top again; search the parent finds sub-thread messages
@@ -150,7 +150,7 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] Thread file View / new snippet / API body: coloured code editor; API answer coloured
   [ ] Ask page: a question finds Confluence pages and Jira issues together; words yellow; click opens the page/issue
   [ ] Settings -> Ask: Same as my Jira login (Cloud) -> Test = connected; Server/DC token works
-  [ ] WorkHub-Desktop: Settings -> Ask -> Sign in with browser -> Confluence window, log in (SSO) -> it hides, Test = connected; Jira sign-in still works
+  [ ] Northstar-Desktop: Settings -> Ask -> Sign in with browser -> Confluence window, log in (SSO) -> it hides, Test = connected; Jira sign-in still works
   [ ] (optional) AI answers: add an Anthropic key, switch on -> Ask shows "Answer" with numbered source links
   [ ] SSH / FTP / SQL tree and thread list: ⧉ New window opens that whole page in its own window; ⇲ Dock back
   [ ] New window: first time centred; move/resize it, Dock back, open again -> same place and size (FTP and SSH remember their own)
@@ -165,9 +165,9 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] Real server: right-click -> Capture traffic -> filter port 22? no: e.g. port 1521 -> Start: packets live; click one -> bytes; Stop; Save .pcap opens in Wireshark
   [ ] Server without tcpdump / sudo password: the window says why
   [ ] Attach copied text: no Allow / Block box (Desktop and browser)
-  [ ] Windows 11: WorkHub-Desktop title bar is light blue
+  [ ] Windows 11: Northstar-Desktop title bar is light blue
   [ ] File -> New workspace "Demo" with sample data -> Open in a new window: own window (Desktop), sample servers / threads / notes / calendar; Default untouched
-  [ ] File -> Switch workspace -> Default -> This window: the window shows Default; quit and start WorkHub -> it reopens the last one
+  [ ] File -> Switch workspace -> Default -> This window: the window shows Default; quit and start Northstar -> it reopens the last one
   [ ] With two workspaces open: copy text in one's window -> captured only there
   [ ] File -> Close workspace (in Demo): Demo stops, Default opens; next start opens Default
   [ ] Add from Teams: no Allow / Block box (Desktop)
@@ -185,7 +185,7 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] PROD SQL: an UPDATE + Commit -> both in the PROD activity log; Export CSV opens in Excel
   [ ] Ask -> My threads & notes: finds a thread message
   [ ] SSH: select 3 real servers -> Run command "df -h" -> three outputs; one PROD -> asked first
-  [ ] Windows work laptop: WorkHub opens quickly; thread filter finds a thread by a word in a message
+  [ ] Windows work laptop: Northstar opens quickly; thread filter finds a thread by a word in a message
   [ ] Mac: right-click a real server -> Open in Terminal -> Terminal opens, ssh connects (paste the password with ⌘V); tunnels work
   [ ] Mac: FileZilla installed in Applications -> Open in FileZilla connects; SQL Developer / DBeaver open from Applications
   [ ] Windows: the menu still says Open in PuTTY (no Terminal)
@@ -195,3 +195,15 @@ Word documents into a thread, search, UAT/PROD, capture switch
   [ ] Windows: demo workspace -> Jira page has the issues, Calendar has CM windows + Outlook meetings, Ask finds the runbook, Settings -> Email -> Check now captures emails
   [ ] Windows: demo workspace -> Monitor all up except "Reporting service (stopped)"; HTTPS shows 12 days left (red)
   [ ] Windows Defender / firewall doesn't ask about the demo servers (127.0.0.1 only)
+  [ ] Windows desktop window AND browser: Tools -> Record the screen or a window -> Entire screen -> the picker opens; record 20 s; Stop -> the video is in the active thread, plays, skips forward
+  [ ] Windows: One window (PuTTY / FileZilla / Outlook) -> the file name has the program's name (recording-...-putty-...)
+  [ ] Windows: Entire screen + "Sound from the computer" (tick "Also share system audio") -> the video has sound
+  [ ] Windows: a Teams meeting -> Tools -> Record sound only -> both your voice and the others are in the recording; a 1-hour meeting saves
+  [ ] Windows desktop window: the microphone question appears (the first time) and the recording works after Allow
+  [ ] The saved .mp4 / .webm plays in Windows Media Player and attaches to Teams / Outlook / Jira
+  [ ] Mac: Chrome needs System Settings -> Privacy & Security -> Screen Recording; the computer's sound may not come with Entire screen (then only the microphone)
+  [ ] Windows: Northstar-Desktop.exe / Northstar-web.exe open at northstar.localhost:<port> (Edge and the desktop window); window title, tray, taskbar icon (white N) say Northstar
+  [ ] Windows: share the screen in Edge / Teams -> the picker and "is sharing your screen" bar say northstar.localhost, not 127.0.0.1
+  [ ] Windows: an old WorkHub Start-menu / desktop shortcut is renamed Northstar after the first start; Settings -> This PC -> Install moves it to %LOCALAPPDATA%\Programs\Northstar
+  [ ] Windows: 1.20.0 can't update itself to this version (the file names changed) -> download Northstar-Desktop.exe once from the releases page; later updates work by themselves
+  [ ] Windows: a file link in an old thread post (made at 127.0.0.1) still downloads

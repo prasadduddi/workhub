@@ -1,6 +1,6 @@
 'use strict';
 // Reopen the last session: the SSH terminals, SQL tabs, thread and page that
-// were open. After WorkHub restarts itself (an update, Install) it reopens
+// were open. After Northstar restarts itself (an update, Install) it reopens
 // them at once; after a normal start it offers to. Connections that need a
 // password you haven't saved are skipped; PROD ones are asked about first.
 
@@ -61,7 +61,7 @@ const Session = {
     if (s.thread && typeof Work !== 'undefined') { try { await Work.loadList?.(); if (Work.list?.some(w => w.id === s.thread)) await Work.open(s.thread); } catch { /* gone */ } }
     if (s.view && document.getElementById('view-' + s.view)) show(s.view);
     const n = ssh.filter(go).length + sql.filter(go).length;
-    toast((auto ? 'WorkHub restarted — ' : '') + (n ? `reopened ${n} connection${n > 1 ? 's' : ''}` : 'reopened') +
+    toast((auto ? 'Northstar restarted — ' : '') + (n ? `reopened ${n} connection${n > 1 ? 's' : ''}` : 'reopened') +
       (skipped.length ? ` · not reopened (no saved password): ${skipped.map(e => e.name || e.host).join(', ')}` : ''), false);
   },
 };

@@ -242,7 +242,7 @@ func mergeTunnelSpecs(old, add string) string {
 	return strings.Join(out, ", ")
 }
 
-// tunnelsAuto: started when WorkHub starts and kept running.
+// tunnelsAuto: started when Northstar starts and kept running.
 func tunnelsAuto(e Entry) bool {
 	return e.Extra["tunnels_auto"] == "1" && !tunnelsOff(e) && e.Extra["tunnels"] != ""
 }
@@ -261,7 +261,7 @@ func loginRefused(err error) bool {
 
 var keeperTick = 15 * time.Second
 
-// tunnelKeeper starts "start when WorkHub starts" tunnels and restarts them
+// tunnelKeeper starts "start when Northstar starts" tunnels and restarts them
 // when the SSH connection drops: network errors are retried with a growing
 // pause (30 s … 10 min); a refused login waits until the connection is edited.
 func (a *App) tunnelKeeper() {
@@ -341,7 +341,7 @@ func explainRefused(e Entry, err error) error {
 		port = map[string]int{"oracle": 1521, "postgres": 5432}[dbKind(e)]
 	}
 	return fmt.Errorf("nothing is listening on localhost:%d on this PC. If you normally reach this database through a PuTTY tunnel, "+
-		"edit the SSH server you tunnel through and add Tunnels: %d:<database host>:<database port> — WorkHub then starts it automatically (%v)", port, port, err)
+		"edit the SSH server you tunnel through and add Tunnels: %d:<database host>:<database port> — Northstar then starts it automatically (%v)", port, port, err)
 }
 
 // ---- HTTP ----
@@ -395,7 +395,7 @@ func (a *App) handleTunnelsStart(w http.ResponseWriter, r *http.Request) {
 func (a *App) handleTunnelsEnabled(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		On   bool  `json:"on"`
-		Auto *bool `json:"auto"` // optional: start when WorkHub starts
+		Auto *bool `json:"auto"` // optional: start when Northstar starts
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, err)

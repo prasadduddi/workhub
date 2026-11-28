@@ -15,7 +15,8 @@ function threadStatusHTML(w) {
 
 // ---- keep pasted/saved HTML safe: only simple formatting survives ----
 const SAFE_TAGS = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI',
-  'A', 'IMG', 'PRE', 'CODE', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'HR', 'INPUT', 'SUB', 'SUP', 'MARK']);
+  'A', 'IMG', 'PRE', 'CODE', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'HR', 'INPUT', 'SUB', 'SUP', 'MARK', 'VIDEO', 'AUDIO']);
+const FILE_SRC = /^\/api\/props\/files\/[0-9a-f]+$/;
 function sanitizeHTML(html) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   const clean = node => {
@@ -26,13 +27,20 @@ function sanitizeHTML(html) {
       }
       for (const at of [...el.attributes]) {
         const n = at.name.toLowerCase();
-        const keep = (el.tagName === 'A' && n === 'href') || (el.tagName === 'IMG' && (n === 'src' || n === 'alt' || n === 'data-file' || (n === 'width' && /^\d{2,4}$/.test(at.value)))) ||
+        const keep = (el.tagName === 'A' && n === 'href') || (['VIDEO', 'AUDIO'].includes(el.tagName) && n === 'src') || (el.tagName === 'IMG' && (n === 'src' || n === 'alt' || n === 'data-file' || (n === 'width' && /^\d{2,4}$/.test(at.value)))) ||
           (['TD', 'TH'].includes(el.tagName) && (n === 'colspan' || n === 'rowspan')) || (el.tagName === 'INPUT' && (n === 'type' || n === 'checked'));
         if (!keep) el.removeAttribute(at.name);
       }
       if (el.tagName === 'A') {
-        const h = el.getAttribute('href') || '';
-        if (!/^(https?:|mailto:)/i.test(h)) el.removeAttribute('href'); else { el.target = '_blank'; el.rel = 'noopener'; }
+        let h = el.getAttribute('href') || '';
+        const own = h.match(/^https?:\/\/(?:127\.0\.0\.1|(?:[\w-]+\.)?localhost):\d+(\/api\/props\/files\/[0-9a-f]+(?:\?download=1)?)$/);
+        if (own) el.setAttribute('href', h = own[1]); // a file link saved with the app's old address: keep it working at the new one
+        if (/^\/api\/props\/files\/[0-9a-f]+(\?download=1)?$/.test(h)) { /* a file in Northstar (a recording's download link) */ }
+        else if (!/^(https?:|mailto:)/i.test(h)) el.removeAttribute('href'); else { el.target = '_blank'; el.rel = 'noopener'; }
+      }
+      if (['VIDEO', 'AUDIO'].includes(el.tagName)) { // only recordings kept in Northstar, never from the web
+        if (!FILE_SRC.test(el.getAttribute('src') || '')) el.remove(); else el.replaceChildren();
+        continue;
       }
       if (el.tagName === 'IMG' && !/^\/api\/props\/files\/[0-9a-f]+$/.test(el.getAttribute('src') || '') && !/^data:image\//.test(el.getAttribute('src') || '')) {
         // Remote pictures (from web pages) can't be kept offline: leave a link instead.
@@ -864,7 +872,7 @@ page.addEventListener('click', async e => {
     }
     if (pact === 'more') return postMenu(p, postEl, pactEl.getBoundingClientRect());
   }
-  // Links in posts open in the browser; links to WorkHub posts open them here.
+  // Links in posts open in the browser; links to Northstar posts open them here.
   const a = e.target.closest('.tbody a[href], a.tcard[data-ext]');
   if (a && !e.target.closest('[contenteditable=true]')) {
     e.preventDefault();
@@ -1213,10 +1221,11 @@ function guessSnippetName(t) {
 const Attach = {
   menu(btn) {
     const r = btn.getBoundingClientRect();
-    setTimeout(() => Tree.showMenu({ clientX: r.left, clientY: r.top - 110 }, [
+    setTimeout(() => Tree.showMenu({ clientX: r.left, clientY: r.top - 170 }, [
       ['📋 Attach copied text as a file…', () => this.snippet(true)],
       ['✎ New snippet file…', () => this.snippet(false)],
       ['📎 Attach files from this PC…', () => this.pickFiles()],
+      ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['⏺ Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
     ]));
   },
   pickFiles() {
@@ -1304,6 +1313,7 @@ function enhanceAttachments(root) {
     p.classList.add('tatt');
     p.insertAdjacentHTML('beforeend', `<span class="tatt-btns">${txt ? `<button type="button" class="icon" data-att="view" data-aid="${aid}" data-nm="${esc(nm)}" title="Open it here (edit too)">View</button><button type="button" class="icon" data-att="copy" data-aid="${aid}" data-nm="${esc(nm)}" title="Copy the file's text">Copy</button>` : ''}<a class="btn icon" href="/api/props/files/${aid}?download=1" download="${esc(nm)}" title="Download">⬇</a></span>`);
   }
+  if (typeof fixMediaLength === 'function') for (const v of root?.querySelectorAll('.tbody video, .tbody audio') || []) fixMediaLength(v); // ⏺ recordings
 }
 page.addEventListener('click', async e => {
   if (e.target.closest('#tplus')) { e.preventDefault(); return Attach.menu(e.target.closest('#tplus')); }

@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 7 of 7: start-up, and later features (presentation mode, notifications, support report, recycle bin…).
+// Northstar page, part 7 of 7: start-up, and later features (presentation mode, notifications, support report, recycle bin…).
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- start ----------
@@ -46,7 +46,7 @@ const Backups = {
 $('#backupOneDrive').onclick = () => Backups.copyTo(Backups.onedrive);
 $('#backupCopyOff').onclick = () => Backups.copyTo('');
 $('#backupCopyPick').onclick = async () => {
-  toast('Choose a folder in the window that opened (it may be behind WorkHub)');
+  toast('Choose a folder in the window that opened (it may be behind Northstar)');
   const r = await api('POST', '/api/local/pick', { key: 'backup-copy' }).catch(err => (toast(err.message, true), null));
   if (r?.ok) Backups.copyTo(r.path);
 };
@@ -125,7 +125,7 @@ const SupportReport = {
   async open() {
     let r; try { r = await api('GET', '/api/support'); } catch (err) { return toast(err.message, true); }
     const d = Object.assign(document.createElement('dialog'), { className: 'askyes support-dlg' });
-    d.innerHTML = `<div class="ask-head"><span class="ask-logo">W</span>WorkHub</div><h3>📋 Support report</h3>
+    d.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><h3>📋 Support report</h3>
       <div class="muted tiny">What's in it, to paste when asking for help. Passwords, tokens, addresses, host names, IPs and emails are replaced by &lt;…&gt; — check before you send it.</div>
       <pre class="support-text"></pre><div class="row end"><button type="button" data-sr="close">Close</button><button type="button" class="primary" data-sr="copy">📋 Copy</button></div>`;
     d.querySelector('.support-text').textContent = r.report;
@@ -141,7 +141,7 @@ const RecycleBin = {
     let d = $('#binDlg');
     if (!d) {
       d = Object.assign(document.createElement('dialog'), { id: 'binDlg', className: 'askyes bin-dlg' });
-      d.innerHTML = `<div class="ask-head"><span class="ask-logo">W</span>WorkHub</div><h3>🗑 Recycle bin</h3>
+      d.innerHTML = `<div class="ask-head"><span class="ask-logo">N</span>Northstar</div><h3>🗑 Recycle bin</h3>
         <div class="muted tiny">Deleted threads, connections and notes stay here for 30 days, then go for good.</div>
         <div class="bin-list"></div><div class="row end"><button type="button" data-bin="empty">Empty the bin</button><button type="button" class="primary" data-bin="close">Close</button></div>`;
       document.body.append(d);

@@ -5,7 +5,7 @@ package main
 // key.master, sealed with a key made from the master password, and a second
 // time with a one-time recovery code (which is emailed to the user). It is not
 // tied to this PC, so a backup opens on a new laptop with the password. The
-// password is asked on the first start of each new version of WorkHub; after
+// password is asked on the first start of each new version of Northstar; after
 // that, key.cache (tied to this Windows login, like key.bin, and to the
 // version) opens the data until the next update. Nothing about the password
 // itself is stored.
@@ -241,10 +241,10 @@ func (a *App) mailRecovery(to, rec string) map[string]string {
 		return out
 	}
 	host, _ := os.Hostname()
-	body := fmt.Sprintf("Your WorkHub master password recovery code is:\n\n    %s\n\n"+
-		"If you forget the master password, type this code instead of it when WorkHub starts on %s, then choose a new password.\n"+
+	body := fmt.Sprintf("Your Northstar master password recovery code is:\n\n    %s\n\n"+
+		"If you forget the master password, type this code instead of it when Northstar starts on %s, then choose a new password.\n"+
 		"Each new code replaces the previous one. Keep this email; delete it if you turn the master password off.\n", rec, orDefault(host, "your computer"))
-	if err := sendMail(to, "WorkHub master password recovery code", body); err != nil {
+	if err := sendMail(to, "Northstar master password recovery code", body); err != nil {
 		out["mail_error"] = err.Error()
 	} else {
 		out["sent_to"] = maskEmail(to)

@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 3 of 7: SSH terminal, files (local + SFTP), the connection tree.
+// Northstar page, part 3 of 7: SSH terminal, files (local + SFTP), the connection tree.
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- terminal ----------
@@ -863,14 +863,14 @@ const Tree = {
           await api('POST', `/api/tunnels/${e.id}/enabled`, { on: off });
           toast(off ? 'Tunnels switched on (' + e.extra.tunnels + ')' : 'Tunnels switched off — settings kept'); poll();
         }]);
-        if (!off) items.push([auto ? '☑ Start when WorkHub starts — turn off' : '☐ Start when WorkHub starts', async () => {
+        if (!off) items.push([auto ? '☑ Start when Northstar starts — turn off' : '☐ Start when Northstar starts', async () => {
           await api('POST', `/api/tunnels/${e.id}/enabled`, { on: true, auto: !auto });
-          toast(auto ? 'Tunnels start only when needed now' : 'Tunnels will start with WorkHub (and reconnect if dropped) — starting now…'); poll();
+          toast(auto ? 'Tunnels start only when needed now' : 'Tunnels will start with Northstar (and reconnect if dropped) — starting now…'); poll();
         }]);
         if (!off) items.push(['Start tunnels (' + e.extra.tunnels + ')', async () => {
           try { const r = await api('POST', `/api/tunnels/${e.id}/start`); toast('Tunnels running: ' + r.forwards.join(', ') + (r.warning ? ' — ' + r.warning : '')); }
           catch (err) { toast(err.message, true); }
-        }], ['Stop tunnels', async () => { await api('POST', `/api/tunnels/${e.id}/stop`); toast('Tunnels stopped' + (e.extra.tunnels_auto === '1' ? ' (they restart within a minute while "Start when WorkHub starts" is on)' : '')); Tunnels.load(); }], '-');
+        }], ['Stop tunnels', async () => { await api('POST', `/api/tunnels/${e.id}/stop`); toast('Tunnels stopped' + (e.extra.tunnels_auto === '1' ? ' (they restart within a minute while "Start when Northstar starts" is on)' : '')); Tunnels.load(); }], '-');
       }
       if (problems(e).some(p => p[0] === 'password')) items.push(['🔑 Logs in with a key / SSO (no password)', async () => { await api('POST', '/api/entries', { ...entryInput(e), password: e.password, extra: { ...(e.extra || {}), auth: 'key' } }); poll(); toast(`${e.name}: marked as key login`); }]);
       if (isConn(e) && typeof Popout !== 'undefined' && !Popout.me) items.push(['⧉ Open in its own window', () => Popout.popConn(e, Popout.connHow(e, mode))]);

@@ -1,6 +1,6 @@
 package main
 
-// 🔎 Ask → "My threads & notes": your own WorkHub threads (every message) and
+// 🔎 Ask → "My threads & notes": your own Northstar threads (every message) and
 // notes are searched too, on this PC, next to Confluence and Jira. With AI answers
 // switched on, the best matches go to the AI like the other results.
 

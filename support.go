@@ -86,7 +86,7 @@ func (a *App) supportReport() string {
 	var b strings.Builder
 	w := func(f string, args ...any) { fmt.Fprintf(&b, f+"\n", args...) }
 	st := a.store.Settings()
-	w("WorkHub support report — %s", time.Now().Format("2006-01-02 15:04"))
+	w("Northstar support report — %s", time.Now().Format("2006-01-02 15:04"))
 	w("(no passwords, tokens, addresses, host names, IPs or emails — they are replaced by <…>)")
 	w("")
 	kind := "web"
@@ -134,7 +134,7 @@ func (a *App) supportReport() string {
 	}
 	sort.Strings(feats)
 	if len(feats) == 0 {
-		w("  none since WorkHub started")
+		w("  none since Northstar started")
 	}
 	for _, f := range feats {
 		for _, e := range featErrs.m[f] {

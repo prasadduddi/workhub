@@ -2,7 +2,7 @@ package main
 
 // Import Word documents (.docx) as task threads. Headings, bold/italic,
 // lists, links, tables and pictures are kept; pictures go into the encrypted
-// file store. A document WorkHub exported itself (dated paragraphs) is split
+// file store. A document Northstar exported itself (dated paragraphs) is split
 // back into its posts; any other document gets one post per heading.
 
 import (
@@ -23,7 +23,7 @@ import (
 
 type docxRel struct{ Target, Mode string }
 
-// a bullet or number typed into the text ("•\t", "1.\t"), as WorkHub's own Word copies have
+// a bullet or number typed into the text ("•\t", "1.\t"), as Northstar's own Word copies have
 var listMark = regexp.MustCompile(`^(?:[•◦▪‣·\-]|\d+[.)])[\t  ]+`)
 
 // exported thread: "📌 ↳ reply · Mon 2 Jan 2006 15:04" paragraphs start posts
@@ -237,7 +237,7 @@ func (s *Store) ImportDocxInto(id, name string, data []byte, fileLink func(Attac
 	var b strings.Builder
 	b.WriteString("<p>📄 <b>" + html.EscapeString(orDefault(d.title, strings.TrimSuffix(base, path.Ext(base)))) + "</b></p>")
 	for _, p := range d.parts {
-		if p.head != "" { // a post heading of a thread WorkHub exported: keep it as a line
+		if p.head != "" { // a post heading of a thread Northstar exported: keep it as a line
 			b.WriteString("<p><i>" + html.EscapeString(map[bool]string{true: "↳ reply · "}[p.reply]+p.head) + "</i></p>")
 			continue
 		}
@@ -940,7 +940,7 @@ func (a *App) handleWorkDocxInto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	link := func(at Attachment) string {
-		return fmt.Sprintf("http://%s/api/props/files/%s?download=1", a.addr, at.ID)
+		return fmt.Sprintf("http://%s/api/props/files/%s?download=1", a.pageHost(), at.ID)
 	}
 	var posted []Post
 	var problems []string

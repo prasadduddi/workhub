@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 6 of 7: Outlook monitoring, local prompts, Git, notes / editor, resizable layout.
+// Northstar page, part 6 of 7: Outlook monitoring, local prompts, Git, notes / editor, resizable layout.
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- Outlook monitoring ----------

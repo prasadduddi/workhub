@@ -2,10 +2,10 @@
 
 package main
 
-// Tray icon (Desktop version): closing the window hides WorkHub to the
+// Tray icon (Desktop version): closing the window hides Northstar to the
 // notification area, so clipboard capture, tunnels and transfers keep going.
 // Click the icon to bring the window back; right-click for Open / Quit.
-// ⚙ Settings → "Close button keeps WorkHub running" switches it off (close = quit).
+// ⚙ Settings → "Close button keeps Northstar running" switches it off (close = quit).
 
 import (
 	"syscall"
@@ -77,7 +77,7 @@ func copyUTF16(dst []uint16, s string) {
 	copy(dst[:len(dst)-1], u)
 }
 
-// trayAdd puts WorkHub's icon in the notification area (once).
+// trayAdd puts Northstar's icon in the notification area (once).
 func trayAdd() {
 	if trayShown {
 		return
@@ -88,7 +88,7 @@ func trayAdd() {
 	icon, _, _ := pLoadImage.Call(inst, 1 /* the app icon */, 1 /* IMAGE_ICON */, cx, cy, 0)
 	d := trayData(nifMessage | nifIcon | nifTip)
 	d.HIcon = icon
-	copyUTF16(d.SzTip[:], "WorkHub — click to open")
+	copyUTF16(d.SzTip[:], "Northstar — click to open")
 	if ok, _, _ := pShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(d))); ok != 0 {
 		trayShown = true
 	}
@@ -102,15 +102,15 @@ func trayRemove() {
 	}
 }
 
-// trayTip tells, the first time, that WorkHub is still running.
+// trayTip tells, the first time, that Northstar is still running.
 func trayTip() {
 	if trayTipShown || !trayShown {
 		return
 	}
 	trayTipShown = true
 	d := trayData(nifInfo)
-	copyUTF16(d.SzInfoTitle[:], "WorkHub is still running")
-	copyUTF16(d.SzInfo[:], "Clipboard capture, tunnels and transfers carry on. Click the WorkHub icon here to open it, or right-click → Quit.")
+	copyUTF16(d.SzInfoTitle[:], "Northstar is still running")
+	copyUTF16(d.SzInfo[:], "Clipboard capture, tunnels and transfers carry on. Click the Northstar icon here to open it, or right-click → Quit.")
 	d.DwInfoFlags = 1 // NIIF_INFO
 	pShellNotifyIcon.Call(nimModify, uintptr(unsafe.Pointer(d)))
 }
@@ -130,8 +130,8 @@ func trayMenu(hwnd uintptr) {
 		return
 	}
 	defer pDestroyMenu.Call(m)
-	open, _ := syscall.UTF16PtrFromString("Open WorkHub")
-	quit, _ := syscall.UTF16PtrFromString("Quit WorkHub")
+	open, _ := syscall.UTF16PtrFromString("Open Northstar")
+	quit, _ := syscall.UTF16PtrFromString("Quit Northstar")
 	pAppendMenu.Call(m, 0, trayMenuOpen, uintptr(unsafe.Pointer(open)))
 	if captureSwitch != nil { // pause capture when it gets in the way of copy and paste
 		label := "Pause clipboard capture"
@@ -143,7 +143,7 @@ func trayMenu(hwnd uintptr) {
 	}
 	pAppendMenu.Call(m, 0x800 /* MF_SEPARATOR */, 0, 0)
 	if restartApp != nil {
-		rs, _ := syscall.UTF16PtrFromString("Restart WorkHub")
+		rs, _ := syscall.UTF16PtrFromString("Restart Northstar")
 		pAppendMenu.Call(m, 0, trayMenuRestart, uintptr(unsafe.Pointer(rs)))
 	}
 	pAppendMenu.Call(m, 0, trayMenuQuit, uintptr(unsafe.Pointer(quit)))
@@ -205,7 +205,7 @@ func init() {
 	beforeExit = append(beforeExit, trayRemove)
 }
 
-// trayNotify shows a Windows notification from WorkHub's tray icon (🔔 notify.go); the icon is added if needed.
+// trayNotify shows a Windows notification from Northstar's tray icon (🔔 notify.go); the icon is added if needed.
 func trayNotify(title, body string) {
 	if trayHwnd == 0 {
 		return

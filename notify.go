@@ -2,7 +2,7 @@ package main
 
 // 🔔 Notifications: a monitor goes down (or up again), a tracked Jira issue
 // changes status, a thread reminder is due. Desktop: a Windows notification from
-// WorkHub's tray icon; the page also gets them (GET /api/notifications) to show
+// Northstar's tray icon; the page also gets them (GET /api/notifications) to show
 // them — the browser version as browser notifications. Each kind can be switched
 // off in ⚙ Settings → General.
 
@@ -76,7 +76,7 @@ func (a *App) handleNotifications(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"notices": out, "last": last, "native": systemNotify != nil})
 }
 
-// reminderLoop: a thread reminder that comes due → a notification (once; not for ones due before WorkHub started).
+// reminderLoop: a thread reminder that comes due → a notification (once; not for ones due before Northstar started).
 func (a *App) reminderLoop() {
 	told := map[string]bool{}
 	since := time.Now()

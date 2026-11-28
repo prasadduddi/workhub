@@ -1,23 +1,23 @@
 'use strict';
 // ⧉ Pop out: an SSH terminal, a SQL tab, a thread or a whole page in its own
 // window, without the sidebar and menus. ⇲ Dock back (or closing that window)
-// puts it back into WorkHub. SQL tabs move without reconnecting (their
-// session lives in WorkHub itself); SSH terminals reconnect with the same login.
+// puts it back into Northstar. SQL tabs move without reconnecting (their
+// session lives in Northstar itself); SSH terminals reconnect with the same login.
 // The windows talk over a BroadcastChannel (same origin, also in the Desktop version).
 
 const Popout = {
-  chan: 'BroadcastChannel' in window ? new BroadcastChannel('WorkHub-popout') : null,
+  chan: 'BroadcastChannel' in window ? new BroadcastChannel('Northstar-popout') : null,
   me: (() => { const m = new URLSearchParams(location.search).get('popout')?.match(/^(\w+):(.+)$/); return m ? { kind: m[1], id: m[2] } : null; })(),
-  out: new Map(), // in WorkHub: what is popped out, key → { kind, id, label }
+  out: new Map(), // in Northstar: what is popped out, key → { kind, id, label }
   docked: false,
 
-  // ---------- in WorkHub: send something out ----------
+  // ---------- in Northstar: send something out ----------
   open(kind, id, label, payload) {
-    if (!this.chan) return toast('This browser can’t open WorkHub windows side by side', true);
+    if (!this.chan) return toast('This browser can’t open Northstar windows side by side', true);
     if (payload) try { localStorage.setItem(`wh-pop:${kind}:${id}`, JSON.stringify(payload)); } catch { /* full */ }
     const p = this.place(kind, id);
     const w = window.open(`/?popout=${kind}:${encodeURIComponent(id)}`, `wh-${kind}-${id}`, `popup,width=${p.w},height=${p.h},left=${p.x},top=${p.y}`);
-    if (!w && !window.WH_DESKTOP) { toast('The new window was blocked — allow pop-ups for WorkHub', true); return false; }
+    if (!w && !window.WH_DESKTOP) { toast('The new window was blocked — allow pop-ups for Northstar', true); return false; }
     this.out.set(`${kind}:${id}`, { kind, id, label });
     this.chips();
     return true;
@@ -61,14 +61,14 @@ const Popout = {
   },
   popPage(view) { this.open('page', view, Menubar?.label?.(view) || view); },
 
-  // the chips in WorkHub's top bar: one per popped-out window; click docks it back
+  // the chips in Northstar's top bar: one per popped-out window; click docks it back
   chips() {
     let box = $('#popChips');
     if (!box) { box = Object.assign(document.createElement('div'), { id: 'popChips', className: 'popchips' }); $('header.appbar')?.insertBefore(box, $('#gsearch')); }
-    box.innerHTML = [...this.out.entries()].map(([k, o]) => `<button class="popchip" data-popk="${esc(k)}" title="In its own window — click to dock it back into WorkHub">⧉ ${esc(o.label)} <span>⇲</span></button>`).join('');
+    box.innerHTML = [...this.out.entries()].map(([k, o]) => `<button class="popchip" data-popk="${esc(k)}" title="In its own window — click to dock it back into Northstar">⧉ ${esc(o.label)} <span>⇲</span></button>`).join('');
   },
 
-  // ---------- back into WorkHub ----------
+  // ---------- back into Northstar ----------
   async dockIn(kind, id, p) {
     this.out.delete(`${kind}:${id}`); this.chips();
     if (kind === 'ssh') { const e = byId(id); if (e) await Term.open(e, { confirmed: true }); }
@@ -76,7 +76,7 @@ const Popout = {
     else if (kind === 'thread' || kind === 'thread1') { show('tasks'); await Work.open(id); }
     else if (kind === 'conn') { const [how, eid] = id.split('~'); const e = byId(eid); if (e) await this.openConn(how, e); }
     else if (kind === 'page') show(id);
-    toast('Docked back into WorkHub');
+    toast('Docked back into Northstar');
   },
   adoptSQL(p) {
     const e = byId(p.entryId); if (!e) return;
@@ -90,13 +90,13 @@ const Popout = {
     const { kind, id } = this.me;
     document.body.classList.add('popout');
     const bar = Object.assign(document.createElement('div'), { id: 'popBar', className: 'popbar' });
-    bar.innerHTML = `<span class="popicon">${ICON_NEWWIN}</span><b class="poptitle">WorkHub</b><span class="muted tiny">— its own window</span><span class="spacer"></span><button class="primary icon winbtn" id="popDock" aria-label="Dock back to WorkHub" title="Dock back to WorkHub — closes this window and puts it back into WorkHub">${ICON_DOCK}</button>`;
+    bar.innerHTML = `<span class="popicon">${ICON_NEWWIN}</span><b class="poptitle">Northstar</b><span class="muted tiny">— its own window</span><span class="spacer"></span><button class="primary icon winbtn" id="popDock" aria-label="Dock back to Northstar" title="Dock back to Northstar — closes this window and puts it back into Northstar">${ICON_DOCK}</button>`;
     $('main')?.prepend(bar);
     $('#popDock').onclick = () => this.dockOut();
     window.addEventListener('beforeunload', () => this.dockOut(true)); // closing the window docks it back too
     this.chan?.addEventListener('message', ev => { if (ev.data?.type === 'dock-request' && ev.data.key === `${kind}:${id}`) this.dockOut(); });
     for (let i = 0; i < 120 && (Lock.shown || !S.entries.length); i++) await new Promise(r => setTimeout(r, 250)); // data loaded
-    let title = 'WorkHub';
+    let title = 'Northstar';
     if (kind === 'ssh') { const e = byId(id); if (e) { title = `SSH ${e.username ? e.username + '@' : ''}${e.host}`; await Term.open(e, { confirmed: true }); } }
     else if (kind === 'sql') {
       let p = null; try { p = JSON.parse(localStorage.getItem(`wh-pop:sql:${id}`)); localStorage.removeItem(`wh-pop:sql:${id}`); } catch { /* none */ }
@@ -111,7 +111,7 @@ const Popout = {
     }
     else if (kind === 'page') { document.body.classList.add('pop-page'); show(id); Tree.render?.(); title = Menubar?.label?.(id) || id; }
     $('#popBar .poptitle').textContent = title;
-    document.title = `${title} — WorkHub`;
+    document.title = `${title} — Northstar`;
     window.whSetTitle?.(document.title);
   },
   dockOut(closing) {
@@ -132,7 +132,7 @@ const Popout = {
 if (Popout.me) {
   Popout.startOut();
 } else {
-  // WorkHub: windows docking back, and the chips
+  // Northstar: windows docking back, and the chips
   Popout.chan?.addEventListener('message', ev => { if (ev.data?.type === 'dock') Popout.dockIn(ev.data.kind, ev.data.id, ev.data.payload); });
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-popk]'); if (!c) return;

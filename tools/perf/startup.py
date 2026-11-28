@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""How fast does WorkHub start with a lot of data?
+"""How fast does Northstar start with a lot of data?
 
   tools/perf/startup.py [--fill]      (run with tools/uitest/.venv/bin/python)
 
-Builds WorkHub into dist/perf, fills a separate data folder (dist/perf/data) with
+Builds Northstar into dist/perf, fills a separate data folder (dist/perf/data) with
 made-up data the first time (or with --fill): 3,000 connections, 300 threads with
 100 messages each, 1,000 notes. Then starts it cold three times and prints:
   - server: start → answering
   - page: open → usable (connections drawn), and → quiet (no more requests)
   - the slowest requests during start-up and the page's long tasks
-Nothing here touches your own WorkHub data.
+Nothing here touches your own Northstar data.
 """
 import json, os, shutil, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +41,7 @@ def start():
             break  # answering (401 without the cookie)
         except Exception:
             if time.time() - t0 > 60:
-                raise SystemExit("WorkHub didn't start — see dist/perf/workhub.log")
+                raise SystemExit("Northstar didn't start — see dist/perf/workhub.log")
             time.sleep(0.02)
     ready = time.time() - t0
     while not os.path.exists(tok):

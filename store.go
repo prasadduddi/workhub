@@ -167,7 +167,7 @@ type State struct {
 	LocalDir     string            `json:"local_dir,omitempty"`         // last folder in This PC
 	MailFrom     time.Time         `json:"mail_since,omitzero"`         // newest mail already checked
 	MailIDs      []string          `json:"mail_seen,omitempty"`         // EntryIDs already captured
-	Ignored      []string          `json:"ignored_bookmarks,omitempty"` // browser bookmark URLs deleted in WorkHub
+	Ignored      []string          `json:"ignored_bookmarks,omitempty"` // browser bookmark URLs deleted in Northstar
 	Props        []*PropNode       `json:"props,omitempty"`             // Properties page tree
 	WorkItems    []*WorkItem       `json:"work_items,omitempty"`        // Notepad++ work item pages
 	Jira         JiraConfig        `json:"jira"`
@@ -290,7 +290,7 @@ func (s *Store) decrypt(blob []byte) ([]byte, error) { return decryptWith(s.key,
 
 func decryptWith(key, blob []byte) ([]byte, error) {
 	if !strings.HasPrefix(string(blob), fileMagic) {
-		return nil, errors.New("not a WorkHub data file")
+		return nil, errors.New("not a Northstar data file")
 	}
 	blob = blob[len(fileMagic):]
 	block, err := aes.NewCipher(key)
@@ -629,8 +629,8 @@ func (s *Store) Opened(id string) {
 
 // SyncBookmarks imports the browsers' bookmarks: new ones are added and
 // renamed or moved ones updated. It never removes anything (the browser is
-// only read), skips links already in WorkHub (see normURL) and links the user
-// deleted in WorkHub.
+// only read), skips links already in Northstar (see normURL) and links the user
+// deleted in Northstar.
 func (s *Store) SyncBookmarks(list []Bookmark) (added, removed int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -816,7 +816,7 @@ func entryKey(host string, port int, user, url string) string {
 
 // Ingest parses text, stores the clip and merges findings into entries.
 // Clipboard captures without findings are dropped unless CaptureAll is on.
-// tidyClips (at start): removes WorkHub's own sign-in links that older
+// tidyClips (at start): removes Northstar's own sign-in links that older
 // versions captured (and the token in any text), and merges captures of the
 // same text into the first one.
 func (s *Store) tidyClips() {
@@ -881,7 +881,7 @@ func (s *Store) tidyClips() {
 	s.changed()
 }
 
-// selfLinkOnly: the text is just WorkHub's own (token-less) sign-in link.
+// selfLinkOnly: the text is just Northstar's own (token-less) sign-in link.
 func selfLinkOnly(t string) bool {
 	return regexp.MustCompile(`(?i)^\s*https?://(?:127\.0\.0\.1|localhost):\d+/?\S*t=•••\S*\s*$`).MatchString(t)
 }
@@ -898,12 +898,12 @@ func (s *Store) seenClip(text string) bool {
 	return false
 }
 
-// selfLink is WorkHub's own sign-in link (http://127.0.0.1:PORT/?t=TOKEN):
+// selfLink is Northstar's own sign-in link (http://northstar.localhost:PORT/?t=TOKEN, or 127.0.0.1):
 // never captured, and its token never stored.
-var selfLink = regexp.MustCompile(`(?i)(https?://(?:127\.0\.0\.1|localhost):\d+/?[^\s"'<>]*?[?&]t=)[0-9a-f]{16,}`)
+var selfLink = regexp.MustCompile(`(?i)(https?://(?:127\.0\.0\.1|(?:[\w-]+\.)?localhost):\d+/?[^\s"'<>]*?[?&]t=)[0-9a-f]{16,}`)
 
-// selfAddr: any link to a local WorkHub sign-in address (token or not).
-var selfAddr = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|localhost):\d+/?[^\s]*[?&]t=`)
+// selfAddr: any link to a local Northstar sign-in address (token or not).
+var selfAddr = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|(?:[\w-]+\.)?localhost):\d+/?[^\s]*[?&]t=`)
 
 func (s *Store) Ingest(text, source, project string) (*Clip, []EntryView) {
 	return s.IngestFrom(text, source, "", project)
@@ -913,7 +913,7 @@ func (s *Store) Ingest(text, source, project string) (*Clip, []EntryView) {
 func (s *Store) IngestFrom(text, source, from, project string) (*Clip, []EntryView) {
 	if selfLink.MatchString(text) {
 		if strings.TrimSpace(selfLink.ReplaceAllString(text, "")) == "" || strings.TrimSpace(selfLink.ReplaceAllString(text, "")) == "#tasks" {
-			return nil, nil // just WorkHub's own link
+			return nil, nil // just Northstar's own link
 		}
 		text = selfLink.ReplaceAllString(text, "${1}•••")
 	}
@@ -923,7 +923,7 @@ func (s *Store) IngestFrom(text, source, from, project string) (*Clip, []EntryVi
 	var findings []Finding
 	for _, f := range all {
 		if selfAddr.MatchString(f.URL) {
-			continue // WorkHub's own address
+			continue // Northstar's own address
 		}
 		if f.URL == "" || !blockedURL(f.URL, s.st.Settings.BlockedSites) {
 			findings = append(findings, f)
@@ -1052,7 +1052,7 @@ func (s *Store) FindEntry(f Finding) string {
 }
 
 // IsKnownValue reports whether text is exactly a stored value, i.e. the user
-// just copied something out of WorkHub itself.
+// just copied something out of Northstar itself.
 func (s *Store) IsKnownValue(text string) bool {
 	t := strings.TrimSpace(text)
 	s.mu.RLock()
@@ -1345,7 +1345,7 @@ func appendUnique(list []string, v string) []string {
 
 // ---- importing data folders from older versions ----
 
-// readDataFolder decrypts another WorkHub data folder (same Windows user).
+// readDataFolder decrypts another Northstar data folder (same Windows user).
 func readDataFolder(dir string) (State, error) {
 	var st State
 	raw, err := os.ReadFile(filepath.Join(dir, "key.bin"))

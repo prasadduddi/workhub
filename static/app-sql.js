@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 5 of 7: SQL (Oracle / PostgreSQL), its object tree, snippets.
+// Northstar page, part 5 of 7: SQL (Oracle / PostgreSQL), its object tree, snippets.
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- SQL (Oracle / PostgreSQL) ----------

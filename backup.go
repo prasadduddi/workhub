@@ -1,11 +1,11 @@
 package main
 
-// Automatic backups: a zip of the whole data folder, made when WorkHub starts
+// Automatic backups: a zip of the whole data folder, made when Northstar starts
 // and every morning — only if something changed since the last one. They go
 // next to the data folder (<data>-backups), so losing the data folder doesn't
 // lose them, and the newest 30 are kept. Each can also be copied to a second
 // folder, such as OneDrive (Settings.BackupCopy), where the newest 30 are
-// kept too. Restoring: quit WorkHub, unzip one into an empty folder and
+// kept too. Restoring: quit Northstar, unzip one into an empty folder and
 // choose it with "Data location…".
 
 import (
@@ -78,11 +78,26 @@ type backupInfo struct {
 	When time.Time `json:"when"`
 }
 
+// Backups made before the app was renamed keep their old name and are still listed.
+const (
+	backupPrefix    = "Northstar-backup-"
+	oldBackupPrefix = "WorkHub-backup-"
+)
+
+func isBackupName(n string) bool {
+	return (strings.HasPrefix(n, backupPrefix) || strings.HasPrefix(n, oldBackupPrefix)) && strings.HasSuffix(n, ".zip")
+}
+
+// backupDate: the date part of a backup's name, e.g. "2026-11-28-1405.zip".
+func backupDate(n string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(n, backupPrefix), oldBackupPrefix)
+}
+
 func (a *App) backups() []backupInfo {
 	ents, _ := os.ReadDir(a.backupDir())
 	out := []backupInfo{}
 	for _, e := range ents {
-		if e.IsDir() || !strings.HasPrefix(e.Name(), "WorkHub-backup-") || !strings.HasSuffix(e.Name(), ".zip") {
+		if e.IsDir() || !isBackupName(e.Name()) {
 			continue
 		}
 		if info, err := e.Info(); err == nil {
@@ -116,7 +131,7 @@ func (a *App) backup(force bool) (string, error) {
 		a.store.Flush() // what's on screen is on disk
 		fp = a.dataFingerprint()
 	}
-	name := "WorkHub-backup-" + time.Now().Format("2006-01-02-1504") + ".zip"
+	name := backupPrefix + time.Now().Format("2006-01-02-1504") + ".zip"
 	path := uniqueName(filepath.Join(dir, name))
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
@@ -206,11 +221,12 @@ func (a *App) copyBackup(path string) {
 	ents, _ := os.ReadDir(to)
 	var names []string
 	for _, e := range ents {
-		if !e.IsDir() && strings.HasPrefix(e.Name(), "WorkHub-backup-") && strings.HasSuffix(e.Name(), ".zip") {
+		if !e.IsDir() && isBackupName(e.Name()) {
 			names = append(names, e.Name())
 		}
 	}
-	sort.Sort(sort.Reverse(sort.StringSlice(names))) // the names carry the date: newest first
+	// the names carry the date: newest first (by the date, whichever name it has)
+	sort.Slice(names, func(i, j int) bool { return backupDate(names[i]) > backupDate(names[j]) })
 	for _, n := range names[min(backupKeep, len(names)):] {
 		_ = os.Remove(filepath.Join(to, n))
 	}
@@ -221,7 +237,7 @@ func oneDriveDir(workspace string) string {
 	for _, v := range []string{"OneDriveCommercial", "OneDrive", "OneDriveConsumer"} {
 		if d := os.Getenv(v); d != "" {
 			if st, err := os.Stat(d); err == nil && st.IsDir() {
-				name := "WorkHub backups"
+				name := "Northstar backups"
 				if workspace != "" {
 					name += " - " + workspace
 				}

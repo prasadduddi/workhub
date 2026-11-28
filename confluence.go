@@ -2,9 +2,9 @@ package main
 
 // Confluence (read only), for "Ask Confluence & Jira": searching pages and
 // reading a page's text. Sign-in types as for Jira: cloud (email + API token),
-// server (personal access token), basic (user + password), browser (WorkHub-
+// server (personal access token), basic (user + password), browser (Northstar-
 // Desktop: a sign-in window, SSO/MFA included — see jira_browser.go), or
-// "jira" (the same site and login as WorkHub's Jira connection: Atlassian
+// "jira" (the same site and login as Northstar's Jira connection: Atlassian
 // Cloud, where Confluence is at <site>/wiki). Tokens never go to the page.
 
 import (
@@ -107,7 +107,7 @@ func (a *App) confGet0(path string, out any) error {
 	var body string
 	if c.Mode == "browser" {
 		if confWinFetch == nil {
-			return errors.New("“Sign in with browser” works in WorkHub-Desktop.exe — in the web version use a token")
+			return errors.New("“Sign in with browser” works in Northstar-Desktop.exe — in the web version use a token")
 		}
 		if err := confWinOpen(c.BaseURL+"/", false, false); err != nil {
 			return err
@@ -278,7 +278,7 @@ func (a *App) handleConfluenceBrowser(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	if confWinOpen == nil {
-		writeErr(w, 400, errors.New("“Sign in with browser” works in WorkHub-Desktop.exe — in the web version use a token"))
+		writeErr(w, 400, errors.New("“Sign in with browser” works in Northstar-Desktop.exe — in the web version use a token"))
 		return
 	}
 	if in.Hide {

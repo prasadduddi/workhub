@@ -1,7 +1,7 @@
 package main
 
-// "Install for easy access" (⚙ Settings): copies WorkHub into the user's own
-// programs folder (%LOCALAPPDATA%\Programs\WorkHub — no admin, out of the way
+// "Install for easy access" (⚙ Settings): copies Northstar into the user's own
+// programs folder (%LOCALAPPDATA%\Programs\Northstar — no admin, out of the way
 // of Downloads clean-ups and accidental deletes), adds it to the Start menu
 // and, if wanted, to the Desktop and to start with Windows, then restarts
 // from there and removes the old copy. The data folder is not touched.
@@ -17,24 +17,58 @@ import (
 	"time"
 )
 
-func installDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "WorkHub") }
+// newExeName: the release files' names since the app was renamed
+// (WorkHub-Desktop.exe → Northstar-Desktop.exe); other names stay.
+func newExeName(n string) string {
+	if rest, ok := strings.CutPrefix(n, "WorkHub-"); ok && (rest == "web.exe" || rest == "Desktop.exe") {
+		return "Northstar-" + rest
+	}
+	return n
+}
+
+func installDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Northstar") }
 func startMenuDir() string {
 	return filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs")
 }
 
-// shortcutName: "WorkHub", or "WorkHub - ClientB" for a named workspace.
+// shortcutName: "Northstar", or "Northstar - ClientB" for a named workspace.
 func (a *App) shortcutName() string {
 	if a.workspace != "" {
-		return "WorkHub - " + a.workspace + ".lnk"
+		return "Northstar - " + a.workspace + ".lnk"
 	}
-	return "WorkHub.lnk"
+	return "Northstar.lnk"
 }
 
-func (a *App) shortcutPaths() map[string]string {
+func (a *App) shortcutPaths() map[string]string { return a.shortcutsNamed(a.shortcutName()) }
+
+func (a *App) shortcutsNamed(name string) map[string]string {
 	return map[string]string{
-		"start_menu": filepath.Join(startMenuDir(), a.shortcutName()),
-		"startup":    filepath.Join(startMenuDir(), "Startup", a.shortcutName()),
-		"desktop":    filepath.Join(desktopDir(), a.shortcutName()),
+		"start_menu": filepath.Join(startMenuDir(), name),
+		"startup":    filepath.Join(startMenuDir(), "Startup", name),
+		"desktop":    filepath.Join(desktopDir(), name),
+	}
+}
+
+// oldShortcuts: the shortcuts as they were named before the app was renamed.
+func (a *App) oldShortcuts() map[string]string {
+	name := "WorkHub.lnk"
+	if a.workspace != "" {
+		name = "WorkHub - " + a.workspace + ".lnk"
+	}
+	return a.shortcutsNamed(name)
+}
+
+// renameOldShortcuts gives shortcuts made before the rename the new name
+// (they still start the same program), at start-up.
+func (a *App) renameOldShortcuts() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	cur := a.shortcutPaths()
+	for k, old := range a.oldShortcuts() {
+		if fileExists(old) && !fileExists(cur[k]) {
+			_ = os.Rename(old, cur[k])
+		}
 	}
 }
 
@@ -79,19 +113,22 @@ func (a *App) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	exe := currentExe()
 	if exe == "" {
-		writeErr(w, 500, errors.New("can't tell where WorkHub is running from"))
+		writeErr(w, 500, errors.New("can't tell where Northstar is running from"))
 		return
 	}
-	dir, target := installDir(), filepath.Join(installDir(), filepath.Base(exe))
+	dir, target := installDir(), filepath.Join(installDir(), newExeName(filepath.Base(exe)))
 	moved := !samePath(filepath.Dir(exe), dir)
 	if moved {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			writeErr(w, 500, err)
 			return
 		}
-		names := map[string]bool{filepath.Base(exe): true, "WorkHub-web.exe": true, "WorkHub-Desktop.exe": true} // its twin too, if beside it
+		names := map[string]bool{filepath.Base(exe): true} // its twin too, if beside it (also with the name it had before the rename)
+		for _, n := range []string{"Northstar-web.exe", "Northstar-Desktop.exe", "WorkHub-web.exe", "WorkHub-Desktop.exe"} {
+			names[n] = true
+		}
 		for name := range names {
-			src, dst := filepath.Join(filepath.Dir(exe), name), filepath.Join(dir, name)
+			src, dst := filepath.Join(filepath.Dir(exe), name), filepath.Join(dir, newExeName(name))
 			if !fileExists(src) {
 				continue
 			}
@@ -115,6 +152,9 @@ func (a *App) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	sc := a.shortcutPaths()
 	want := map[string]bool{"start_menu": true, "desktop": in.Desktop, "startup": in.Startup}
+	for _, p := range a.oldShortcuts() { // the new ones replace them
+		_ = os.Remove(p)
+	}
 	for k, p := range sc {
 		if want[k] {
 			if err := makeShortcut(p, target, args, dir); err != nil {
@@ -134,7 +174,7 @@ func (a *App) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// removeOldCopy deletes the exe WorkHub was installed from, once that copy
+// removeOldCopy deletes the exe Northstar was installed from, once that copy
 // has stopped (called at start-up after "Install for easy access").
 func removeOldCopy() {
 	old := os.Getenv("WORKHUB_REMOVE_OLD")

@@ -1,7 +1,7 @@
 'use strict';
 // 🔑 My SSH keys (☰ menu): the public keys in your ~/.ssh, ready to paste into
 // GitHub (Settings → SSH and GPG keys), and the hosts in ~/.ssh/config.
-// Read-only: WorkHub never changes anything in ~/.ssh.
+// Read-only: Northstar never changes anything in ~/.ssh.
 
 const SSHKeys = {
   async open() {
@@ -30,9 +30,9 @@ const SSHKeys = {
         <div class="muted tiny">Changed ${esc(fmtDateTime(k.modified))}</div></div>`).join('');
     const hosts = r.hosts.length ? `<h4>Hosts in ~/.ssh/config</h4><table class="sk-hosts"><tr><th>Host</th><th>HostName</th><th>User</th><th>Port</th><th>Key</th></tr>${r.hosts.map(h => `<tr><td>${esc(h.host)}</td><td>${esc(h.hostname || '')}</td><td>${esc(h.user || '')}</td><td>${esc(h.port || '')}</td><td class="mono tiny">${esc(h.identity || '')}</td></tr>`).join('')}</table>` : '';
     d.innerHTML = `<div class="sk-head"><h3>🔑 My SSH keys</h3><span class="spacer"></span><button class="icon" data-skreload title="Read again">↻</button><button class="icon" data-skclose>✕</button></div>
-      <p class="muted tiny">From <code>${esc(r.dir || '~/.ssh')}</code> — WorkHub only reads this folder; it never changes it, and private keys are never read or copied.</p>
+      <p class="muted tiny">From <code>${esc(r.dir || '~/.ssh')}</code> — Northstar only reads this folder; it never changes it, and private keys are never read or copied.</p>
       ${r.error ? `<div class="sk-note">${esc(r.error)}</div>` : ''}
-      ${keys || `<div class="empty">${r.exists ? 'No public keys (.pub or PuTTY .ppk) found in this folder.' : 'There is no .ssh folder in your user folder.'}<br><span class="muted tiny">A key is made with <code>ssh-keygen -t ed25519 -C "you@example.com"</code> in a command prompt (or PuTTYgen) — WorkHub doesn't create keys.</span></div>`}
+      ${keys || `<div class="empty">${r.exists ? 'No public keys (.pub or PuTTY .ppk) found in this folder.' : 'There is no .ssh folder in your user folder.'}<br><span class="muted tiny">A key is made with <code>ssh-keygen -t ed25519 -C "you@example.com"</code> in a command prompt (or PuTTYgen) — Northstar doesn't create keys.</span></div>`}
       ${r.keys.length ? `<div class="sk-how"><b>Add a key to GitHub:</b> 📋 Copy for GitHub → <a href="#" data-skgh>open GitHub → New SSH key ↗</a> → paste it into <i>Key</i>, give it a title, Add. The fingerprint GitHub shows afterwards should match the one here.</div>` : ''}
       ${hosts}`;
   },

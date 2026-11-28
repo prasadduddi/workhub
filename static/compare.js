@@ -22,7 +22,7 @@ const Compare = {
   // Read a side as text: { text, eol, binary }.
   async read(s) {
     if (s.kind === 'remote') {
-      const e = byId(s.id); if (!e) throw new Error('That server is no longer in WorkHub');
+      const e = byId(s.id); if (!e) throw new Error('That server is no longer in Northstar');
       if (needsCreds(e) && !this.creds[e.id]) { const c = await askCreds(e); if (!c) throw new Error('No login for ' + e.host); this.creds[e.id] = c; }
       const d = await api('POST', '/api/compare/remote', { id: e.id, path: s.path, ...(this.creds[e.id] || {}) });
       if (d.binary) return { binary: true, size: d.size };

@@ -60,7 +60,7 @@ func resolveDataFolder(p string) (dir string, hasData bool) {
 	return p, false
 }
 
-// restart starts a fresh copy of WorkHub (which picks up the new data
+// restart starts a fresh copy of Northstar (which picks up the new data
 // folder and opens a new browser tab) and exits this one.
 func (a *App) restart() {
 	if a.store != nil {
@@ -75,7 +75,7 @@ func (a *App) restart() {
 		err = cmd.Start()
 	}
 	if err != nil {
-		fmt.Println("Restart failed, please start WorkHub again:", err)
+		fmt.Println("Restart failed, please start Northstar again:", err)
 	}
 	os.Exit(0)
 }
@@ -128,7 +128,7 @@ func (a *App) handleDataDirSet(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Mode == "copy" {
 			if fileExists(filepath.Join(target, "workhub.dat")) {
-				writeErr(w, 400, errors.New("that folder already has WorkHub data; choose \"use\" or an empty folder"))
+				writeErr(w, 400, errors.New("that folder already has Northstar data; choose \"use\" or an empty folder"))
 				return
 			}
 			if err := a.copyDataTo(target); err != nil {
@@ -184,25 +184,25 @@ func htmlEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }
 
-const recoveryPage = `<!doctype html><html><head><meta charset="utf-8"><title>WorkHub - data problem</title>
+const recoveryPage = `<!doctype html><html><head><meta charset="utf-8"><title>Northstar - data problem</title>
 <style>body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;max-width:640px;margin:60px auto;padding:0 16px;color:#1d2330;background:#f4f5f7}
 .box{background:#fff;border:1px solid #dde1e6;border-radius:12px;padding:20px 24px}code{background:#eef0f3;padding:2px 6px;border-radius:4px;word-break:break-all}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #2f6fde;background:#2f6fde;color:#fff;cursor:pointer;margin:6px 6px 0 0}
 button.alt{background:#fff;color:#2f6fde}#msg{color:#c93535;margin-top:10px}</style></head><body><div class="box">
-<h2>WorkHub can't open its data</h2>
+<h2>Northstar can't open its data</h2>
 <p><b>Problem:</b> %s</p><p><b>Data folder:</b> <code>%s</code></p>
 <p>Your data has not been changed or deleted. Choose the folder that holds your <code>workhub-data</code>
-(for example where an older copy of WorkHub was), or go back to the standard location.</p>
+(for example where an older copy of Northstar was), or go back to the standard location.</p>
 <button id="pick">Choose data folder…</button><button class="alt" id="def">Use standard location</button>
 <div id="msg"></div></div>
 <script>
 const msg = t => document.getElementById('msg').textContent = t;
 async function post(u, b) { const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b||{})}); const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; }
-function done() { document.body.innerHTML = '<div class="box"><h2>Restarting WorkHub…</h2><p>A new tab opens in a few seconds. You can close this one.</p></div>'; }
+function done() { document.body.innerHTML = '<div class="box"><h2>Restarting Northstar…</h2><p>A new tab opens in a few seconds. You can close this one.</p></div>'; }
 document.getElementById('pick').onclick = async () => {
   msg('Choose the folder in the window that opened (it may be behind the browser)…');
   try { const r = await post('/api/datadir/pick'); if (r.cancelled) return msg('');
-    if (!r.has_data && !confirm('No WorkHub data in ' + r.path + '. Start an empty workspace there?')) return msg('');
+    if (!r.has_data && !confirm('No Northstar data in ' + r.path + '. Start an empty workspace there?')) return msg('');
     await post('/api/datadir/set', {path: r.path, mode: 'use'}); done(); } catch (e) { msg(e.message); }
 };
 document.getElementById('def').onclick = async () => { try { await post('/api/datadir/set', {mode: 'default'}); done(); } catch (e) { msg(e.message); } };

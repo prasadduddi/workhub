@@ -87,7 +87,7 @@ func TestDemoLabSSH(t *testing.T) {
 	if got := run("nosuchcmd"); !strings.Contains(got, "command not found") {
 		t.Fatalf("unknown: %q", got)
 	}
-	// WorkHub's terminal start-up: PID marker, then a shell that follows cd
+	// Northstar's terminal start-up: PID marker, then a shell that follows cd
 	s, _ := c.NewSession()
 	_ = s.RequestPty("xterm", 40, 120, ssh.TerminalModes{})
 	in, _ := s.StdinPipe()

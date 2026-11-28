@@ -1,4 +1,4 @@
-// genicon draws the WorkHub icon and writes:
+// genicon draws the Northstar icon and writes:
 //
 //	rsrc_windows_amd64.syso  icon (resource ID 1) + version info, linked into
 //	                         both Windows builds automatically by "go build"
@@ -20,13 +20,13 @@ import (
 )
 
 // draw renders the icon at size px with 4x supersampling: a blue rounded
-// tile with a white "W", as in the app's sidebar.
+// tile with a white "N", as in the app's sidebar.
 func draw(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	const ss = 4
 	s := float64(size)
-	r := 0.22 * s // corner radius
-	w := [][2]float64{{0.20, 0.28}, {0.345, 0.74}, {0.50, 0.40}, {0.655, 0.74}, {0.80, 0.28}}
+	r := 0.22 * s                                                             // corner radius
+	w := [][2]float64{{0.29, 0.74}, {0.29, 0.27}, {0.71, 0.73}, {0.71, 0.26}} // the strokes of the "N"
 	stroke := 0.105 * s / 2
 	segDist := func(px, py float64) float64 {
 		best := math.MaxFloat64
@@ -61,7 +61,7 @@ func draw(size int) *image.NRGBA {
 			if tile == 0 {
 				continue
 			}
-			// Blue with a slight top-to-bottom gradient, white "W" on top.
+			// Blue with a slight top-to-bottom gradient, white "N" on top.
 			g := float64(y) / s
 			br, bg, bb := 58-18*g, 125-30*g, 235-25*g
 			f := white / tile
@@ -93,8 +93,8 @@ func main() {
 	vi.SetFileVersion("1.0.0.0")
 	vi.SetProductVersion("1.0.0.0")
 	for k, v := range map[string]string{
-		version.ProductName: "WorkHub", version.FileDescription: "WorkHub", version.InternalName: "WorkHub",
-		version.OriginalFilename: "WorkHub", version.CompanyName: "WorkHub", version.LegalCopyright: "WorkHub",
+		version.ProductName: "Northstar", version.FileDescription: "Northstar", version.InternalName: "Northstar",
+		version.OriginalFilename: "Northstar", version.CompanyName: "Northstar", version.LegalCopyright: "Northstar",
 	} {
 		_ = vi.Set(0, k, v)
 	}

@@ -1,6 +1,6 @@
 package main
 
-// The demo lab: pretend servers that run inside WorkHub while a demo
+// The demo lab: pretend servers that run inside Northstar while a demo
 // workspace (File → New workspace → sample data) is open, so every feature can
 // be shown on any PC — SSH and SFTP servers (demossh.go, demoshell.go), an FTP
 // server (demoftp.go), a PostgreSQL database (demopg.go), Jira and Confluence

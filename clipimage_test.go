@@ -65,7 +65,7 @@ func TestSourceLabel(t *testing.T) {
 		`C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE|RE: Release plan - Outlook`: "Outlook — RE: Release plan",
 		`C:\Program Files\Google\Chrome\Application\chrome.exe|Jenkins - Google Chrome`:          "Chrome — Jenkins",
 		`C:\Tools\putty.exe|PuTTY`: "PuTTY",
-		`C:\Users\x\AppData\Local\Programs\WorkHub\WorkHub-Desktop.exe|WorkHub`: "",
+		`C:\Users\x\AppData\Local\Programs\Northstar\Northstar-Desktop.exe|Northstar`: "",
 	} {
 		var e, title string
 		for i := range exe {

@@ -18,7 +18,7 @@ func TestShotToolNames(t *testing.T) {
 	}
 }
 
-// One snip reaches WorkHub twice (clipboard picture + saved file): posted once.
+// One snip reaches Northstar twice (clipboard picture + saved file): posted once.
 // Two snips a minute apart are both posted.
 func TestShotPairing(t *testing.T) {
 	var l shotLog

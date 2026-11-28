@@ -13,7 +13,7 @@ import (
 func fakeJira(t *testing.T) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
-			t.Errorf("WorkHub must only read from Jira, but sent %s %s", r.Method, r.URL.Path)
+			t.Errorf("Northstar must only read from Jira, but sent %s %s", r.Method, r.URL.Path)
 		}
 		if r.Header.Get("Authorization") != "Bearer tok" {
 			w.WriteHeader(401)

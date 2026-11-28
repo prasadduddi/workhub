@@ -1,4 +1,4 @@
-// WorkHub: a portable, no-install, no-admin workbench that collects work
+// Northstar: a portable, no-install, no-admin workbench that collects work
 // information (hosts, ports, URLs, credentials) from the clipboard and offers
 // SSH terminals, SFTP transfers and notes from one local browser UI.
 package main
@@ -56,7 +56,7 @@ type App struct {
 
 	shots shotLog // screenshots posted (clipboard and Screenshots folder)
 
-	restarted atomic.Bool // started by WorkHub itself (update, install): the page reopens the last session
+	restarted atomic.Bool // started by Northstar itself (update, install): the page reopens the last session
 
 	demo atomic.Pointer[demoLab] // a demo workspace's pretend servers (demolab.go); nil elsewhere
 }
@@ -66,7 +66,7 @@ func main() {
 	dataDir := flag.String("data", "", `data folder (default: %LOCALAPPDATA%\WorkHub\data, or the folder chosen in the app)`)
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser on start")
 	workspace := flag.String("workspace", "", "separate workspace name, e.g. ClientB (own data, key and port); Default = the default one")
-	serverOnly := flag.Bool("server-only", false, "run without a window (another WorkHub window shows it)")
+	serverOnly := flag.Bool("server-only", false, "run without a window (another Northstar window shows it)")
 	sampleData := flag.Bool("sample-data", false, "a new workspace starts with made-up sample data (for demos)")
 	flag.Parse()
 	wsGiven := false
@@ -114,7 +114,7 @@ func main() {
 		backedUp:  map[string]bool{},
 	}
 	app.restarted.Store(os.Getenv("WORKHUB_RESTART") == "1")
-	url := fmt.Sprintf("http://%s/?t=%s", app.addr, app.token)
+	url := fmt.Sprintf("http://%s/?t=%s", app.pageHost(), app.token)
 
 	_ = os.MkdirAll(dir, 0o700) // a brand-new data folder: make it before writing into it
 	if err := os.WriteFile(filepath.Join(dir, "session.token"), []byte(app.token), 0o600); err != nil {
@@ -185,6 +185,7 @@ func main() {
 			app.startDemoLab() // a demo workspace only: pretend servers on 127.0.0.1
 			go app.monitorLoop()
 			removeOldCopy() // after "Install for easy access"
+			go app.renameOldShortcuts()
 			go func() { time.Sleep(15 * time.Second); cleanOldExe(); app.pruneSessionLogs() }()
 			sw.set(app.routes())
 		})
@@ -192,7 +193,7 @@ func main() {
 	// Don't just exit when the data can't be opened (the console window would
 	// vanish): show a page where the user can pick another data folder.
 	showRecovery := func(err error) {
-		fmt.Println("WorkHub cannot open its data:", err)
+		fmt.Println("Northstar cannot open its data:", err)
 		fmt.Println("  Open:  ", url, " to choose another data folder.")
 		app.recoveryErr = err.Error()
 		sw.set(app.recoveryRoutes())
@@ -211,7 +212,7 @@ func main() {
 	switch {
 	case opened:
 	case !app.accessOK() || hasMaster(dir):
-		fmt.Println("WorkHub is waiting for its password in the window.")
+		fmt.Println("Northstar is waiting for its password in the window.")
 		sw.set(app.gateRoutes(func(key []byte) error {
 			store, err := OpenStoreKey(dir, key)
 			if err != nil {
@@ -235,13 +236,13 @@ func main() {
 		app.shutdown()
 	}()
 
-	fmt.Println("WorkHub", version, "is running.")
+	fmt.Println("Northstar", version, "is running.")
 	fmt.Println("  Open:  ", url)
 	fmt.Println("  Data:  ", dir)
 	fmt.Println("Close this window (or use Quit in the app) to stop.")
 	srv := &http.Server{Handler: sw}
 	if isDesktop && !*serverOnly {
-		// Desktop version: own window; closing it stops WorkHub. Without
+		// Desktop version: own window; closing it stops Northstar. Without
 		// WebView2 it carries on in the browser like the web version.
 		go func() { fatal("%v", srv.Serve(ln)) }()
 		if runDesktop(url, app.openLink) {
@@ -259,16 +260,16 @@ func main() {
 // fatal prints the error and waits a little so it can be read before a
 // double-clicked console window closes.
 func fatal(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "WorkHub error: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "Northstar error: "+format+"\n", args...)
 	if isDesktop {
-		desktopMessage("WorkHub", fmt.Sprintf(format, args...))
+		desktopMessage("Northstar", fmt.Sprintf(format, args...))
 		os.Exit(1)
 	}
 	time.Sleep(15 * time.Second)
 	os.Exit(1)
 }
 
-// listen binds the port. If WorkHub with the same data folder is already
+// listen binds the port. If Northstar with the same data folder is already
 // running it opens that window instead and returns a nil listener. After a
 // restart it waits briefly for the previous process to release the port.
 func listen(port int, dir string) (net.Listener, error) {
@@ -279,10 +280,10 @@ func listen(port int, dir string) (net.Listener, error) {
 			return ln, nil
 		}
 		if url, ok := existingInstance(dir, port); ok {
-			// An older WorkHub left running would otherwise keep showing its
+			// An older Northstar left running would otherwise keep showing its
 			// old screens: ask it to close and take over.
 			if running := instanceVersion(dir, port); running != version && version != "dev" {
-				fmt.Printf("Closing the running WorkHub %s to start %s…\n", orDefault(running, "(older)"), version)
+				fmt.Printf("Closing the running Northstar %s to start %s…\n", orDefault(running, "(older)"), version)
 				if stopInstance(dir, port) {
 					for j := 0; j < 40; j++ {
 						time.Sleep(250 * time.Millisecond)
@@ -292,8 +293,8 @@ func listen(port int, dir string) (net.Listener, error) {
 					}
 				}
 			}
-			fmt.Println("WorkHub is already running:", url)
-			if !isDesktop || !runDesktop(url, (&App{}).openLink) { // desktop: a window onto the running WorkHub
+			fmt.Println("Northstar is already running:", url)
+			if !isDesktop || !runDesktop(url, (&App{}).openLink) { // desktop: a window onto the running Northstar
 				openBrowser(url)
 			}
 			return nil, nil
@@ -310,7 +311,7 @@ func listen(port int, dir string) (net.Listener, error) {
 var version = "dev"
 
 // defaultDataDir is one fixed per-user folder, so every copy and version of
-// copy of WorkHub (whatever folder it runs from) sees the same data.
+// copy of Northstar (whatever folder it runs from) sees the same data.
 func defaultDataDir() string {
 	if d := os.Getenv("LOCALAPPDATA"); d != "" {
 		return filepath.Join(d, "WorkHub", "data")
@@ -402,14 +403,14 @@ func copyDir(src, dst string) error {
 	return nil
 }
 
-// restartApp restarts WorkHub, for the tray menu.
+// restartApp restarts Northstar, for the tray menu.
 var restartApp func()
 
 // captureSwitch reads "Watch clipboard" (flip: turns it over first), for the
-// tray menu: capture can be paused without opening or closing WorkHub.
+// tray menu: capture can be paused without opening or closing Northstar.
 var captureSwitch func(flip bool) bool
 
-// beforeExit runs just before WorkHub quits (e.g. removing the tray icon).
+// beforeExit runs just before Northstar quits (e.g. removing the tray icon).
 var beforeExit []func()
 
 func (a *App) shutdown() {
@@ -423,7 +424,7 @@ func (a *App) shutdown() {
 	os.Exit(0)
 }
 
-// instanceCall talks to the WorkHub already running on port with its saved
+// instanceCall talks to the Northstar already running on port with its saved
 // session token (cookie names: "wh<port>" from v1.1, "wh" in v1.0).
 func instanceCall(dir string, port int, method, path string) (*http.Response, error) {
 	tok, err := os.ReadFile(filepath.Join(dir, "session.token"))
@@ -436,7 +437,7 @@ func instanceCall(dir string, port int, method, path string) (*http.Response, er
 	return (&http.Client{Timeout: 3 * time.Second}).Do(req)
 }
 
-// instanceVersion returns the running WorkHub's version ("" if unknown/old).
+// instanceVersion returns the running Northstar's version ("" if unknown/old).
 func instanceVersion(dir string, port int) string {
 	resp, err := instanceCall(dir, port, "GET", "/api/version")
 	if err != nil {
@@ -450,7 +451,7 @@ func instanceVersion(dir string, port int) string {
 	return v.AppVersion
 }
 
-// stopInstance asks the running WorkHub to save and quit.
+// stopInstance asks the running Northstar to save and quit.
 func stopInstance(dir string, port int) bool {
 	resp, err := instanceCall(dir, port, "POST", "/api/quit")
 	if err != nil {
@@ -475,7 +476,7 @@ func existingInstance(dir string, port int) (string, bool) {
 	if string(b) != pingReply(dir) { // a different workspace is on that port
 		return "", false
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d/?t=%s", port, strings.TrimSpace(string(tok))), true
+	return fmt.Sprintf("http://%s:%d/?t=%s", appHost, port, strings.TrimSpace(string(tok))), true
 }
 
 // pingReply identifies the instance by its data folder so a second
@@ -487,6 +488,19 @@ func pingReply(dir string) string {
 	return fmt.Sprintf("workhub %x", h.Sum64())
 }
 
+// appHost is the address the page is opened at, so the browser shows the
+// app's name, not "127.0.0.1:47950", e.g. in "… wants to share your screen".
+// Browsers send every *.localhost name to this PC itself (never to the
+// network or DNS), so it is as local as 127.0.0.1; a web page elsewhere can't
+// use that name (DNS rebinding stays blocked). 127.0.0.1 keeps working too.
+const appHost = "northstar.localhost"
+
+// pageHost: northstar.localhost:<port>.
+func (a *App) pageHost() string {
+	_, port, _ := net.SplitHostPort(a.addr)
+	return appHost + ":" + port
+}
+
 // cookieName includes the port: browsers share cookies across ports, and each
 // workspace has its own session token.
 func (a *App) cookieName() string {
@@ -494,17 +508,17 @@ func (a *App) cookieName() string {
 	return "wh" + port
 }
 
-// signedOutPage: this browser has no WorkHub cookie (another browser or
-// profile, cookies cleared, or a different data folder). Starting WorkHub
+// signedOutPage: this browser has no Northstar cookie (another browser or
+// profile, cookies cleared, or a different data folder). Starting Northstar
 // opens a signed-in window; nothing here can sign in by itself.
-const signedOutPage = `<!doctype html><meta charset="utf-8"><title>WorkHub</title>
+const signedOutPage = `<!doctype html><meta charset="utf-8"><title>Northstar</title>
 <body style="font:15px/1.5 Segoe UI,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f4f5f7;color:#1d2330">
 <div style="max-width:440px;background:#fff;border:1px solid #dde1e6;border-radius:12px;padding:24px 28px">
-<h2 style="margin:0 0 8px">Open WorkHub from its icon</h2>
-<p style="margin:0 0 6px">This browser window isn't signed in to WorkHub — for example after clearing cookies, or in another browser.</p>
-<p style="margin:0;color:#555d69">Start WorkHub (Start menu, desktop or tray icon): it opens a signed-in window. You can close this one.</p></div></body>`
+<h2 style="margin:0 0 8px">Open Northstar from its icon</h2>
+<p style="margin:0 0 6px">This browser window isn't signed in to Northstar — for example after clearing cookies, or in another browser.</p>
+<p style="margin:0;color:#555d69">Start Northstar (Start menu, desktop or tray icon): it opens a signed-in window. You can close this one.</p></div></body>`
 
-// browserKey is the key the browser's WorkHub cookie carries. It is kept in
+// browserKey is the key the browser's Northstar cookie carries. It is kept in
 // the data folder (only you can read it; not in backups) so a restart — an
 // update, File → Restart, a reboot — doesn't sign open tabs and bookmarks out.
 func browserKey(dir string) string {
@@ -536,7 +550,7 @@ func randomHex(n int) string {
 func (a *App) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, port, _ := net.SplitHostPort(a.addr)
-		if r.Host != a.addr && r.Host != "localhost:"+port {
+		if r.Host != a.addr && r.Host != "localhost:"+port && r.Host != a.pageHost() {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
@@ -544,8 +558,8 @@ func (a *App) guard(next http.Handler) http.Handler {
 			w.Write([]byte(pingReply(a.dataDir)))
 			return
 		}
-		if r.Host == "localhost:"+port && r.Method == http.MethodGet { // the cookie lives on 127.0.0.1: go there
-			http.Redirect(w, r, "http://"+a.addr+r.URL.RequestURI(), http.StatusFound)
+		if r.Host == "localhost:"+port && r.Method == http.MethodGet { // the cookie lives on the app's address: go there
+			http.Redirect(w, r, "http://"+a.pageHost()+r.URL.RequestURI(), http.StatusFound)
 			return
 		}
 		if t := r.URL.Query().Get("t"); t != "" && subtle.ConstantTimeCompare([]byte(t), []byte(a.token)) == 1 {
@@ -563,7 +577,7 @@ func (a *App) guard(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		if a.isLocked() && !a.lockAllowed(r.URL.Path) {
-			writeErr(w, http.StatusLocked, errors.New("WorkHub is locked"))
+			writeErr(w, http.StatusLocked, errors.New("Northstar is locked"))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -746,6 +760,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/work/{id}/doc", a.handleWorkDoc)
 	mux.HandleFunc("POST /api/work/{id}/doc", a.handleWorkDoc) // sendBeacon on tab close
 	mux.HandleFunc("POST /api/work/{id}/files", a.handleWorkFile)
+	mux.HandleFunc("POST /api/recording", a.handleRecording)
 	mux.HandleFunc("POST /api/work/{id}/word", a.handleWorkWord)
 	mux.HandleFunc("POST /api/work/{id}/markdown", a.handleWorkMarkdown)
 	mux.HandleFunc("PUT /api/work/{id}/blocks/{bid}", a.handleWorkBlock)

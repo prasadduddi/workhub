@@ -2,7 +2,7 @@ package main
 
 // Reference folders: a plain folder tree of files kept for reference (JSON,
 // YAML, properties, schemas, scripts…). Everything is ordinary files in
-// <data>/reference, so every WorkHub version — and Explorer — sees the same
+// <data>/reference, so every Northstar version — and Explorer — sees the same
 // files, nothing depends on the app's own data format, and nothing is ever
 // lost: overwritten files keep their old copies in <data>/reference-history
 // and deleted ones move to <data>/reference-deleted.
@@ -112,7 +112,7 @@ func (a *App) refAbs(p string) (string, string, error) {
 	return loc.rel, loc.abs, nil
 }
 
-var errLinked = errors.New("this is inside a linked folder — WorkHub only shows and edits those files; add, move or delete them in Explorer")
+var errLinked = errors.New("this is inside a linked folder — Northstar only shows and edits those files; add, move or delete them in Explorer")
 
 type RefItem struct {
 	Path    string    `json:"path"`
@@ -490,7 +490,7 @@ func (a *App) handleRefMove(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleRefDelete moves the file or folder to reference-deleted/<time>/…
-// (kept, never erased by WorkHub).
+// (kept, never erased by Northstar).
 func (a *App) handleRefDelete(w http.ResponseWriter, r *http.Request) {
 	if loc, err := a.refLoc(r.URL.Query().Get("path")); err == nil && loc.linkFile != "" {
 		dest := filepath.Join(a.refDeleted(), time.Now().Format("2006-01-02_150405"), filepath.FromSlash(loc.rel)+linkExt)

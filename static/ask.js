@@ -45,7 +45,7 @@ const Ask = {
   },
   render(q, r) {
     const ico = s => s.source === 'confluence' ? '<span class="ask-src conf" title="Confluence">📄 Confluence</span>'
-      : s.source === 'workhub' ? `<span class="ask-src mine" title="Yours, in WorkHub">${s.kind === 'note' ? '📝 Note' : '🧵 Thread'}</span>` : '<span class="ask-src jira" title="Jira">◆ Jira</span>';
+      : s.source === 'workhub' ? `<span class="ask-src mine" title="Yours, in Northstar">${s.kind === 'note' ? '📝 Note' : '🧵 Thread'}</span>` : '<span class="ask-src jira" title="Jira">◆ Jira</span>';
     const out = [];
     out.push(`<div class="muted tiny ask-srcs">Searched: ${r.sources?.length ? r.sources.map(esc).join(' · ') : 'nothing yet'}</div>`);
     if (r.errors?.length) out.push(`<div class="ask-err">${r.errors.map(esc).join('<br>')}${r.errors.some(e => e.startsWith('Confluence')) ? ' — <a href="#" data-askset>set up Confluence in ⚙ Settings → Ask</a>' : ''}</div>`);
@@ -79,12 +79,12 @@ const Ask = {
       row('Confluence address', mode === 'jira' ? 'Leave empty to use your Jira site + /wiki' : 'e.g. https://acme.atlassian.net/wiki or https://confluence.acme.com', inp('conf-url', c.base_url, mode === 'jira' ? '(your Jira site)/wiki' : 'https://…')),
       ...(mode === 'cloud' || mode === 'basic' ? [row(mode === 'cloud' ? 'Email' : 'Username', '', inp('conf-user', c.user, mode === 'cloud' ? 'you@example.com' : 'username'))] : []),
       ...(['cloud', 'server', 'basic'].includes(mode) ? [row(mode === 'basic' ? 'Password' : 'Token', 'Stored encrypted; never shown again. Cloud: id.atlassian.com → Security → API tokens. Server/DC: your profile → Personal Access Tokens.', inp('conf-token', '', this.conf?.has_token ? '(saved — leave blank to keep)' : 'token', 'password'))] : []),
-      ...(mode === 'browser' ? [row('Sign in', this.conf?.browser ? 'A Confluence window opens: log in as usual (SSO / MFA). WorkHub notices when you are in and hides the window.' : 'Works in WorkHub-Desktop.exe — in the web version pick a token sign-in.',
+      ...(mode === 'browser' ? [row('Sign in', this.conf?.browser ? 'A Confluence window opens: log in as usual (SSO / MFA). Northstar notices when you are in and hides the window.' : 'Works in Northstar-Desktop.exe — in the web version pick a token sign-in.',
         `<span id="confSignState" class="muted tiny">${signed}</span> ${btn('conf-signin', '🔑 Sign in with browser…', 'primary')}`)] : []),
       row('Check the connection', '', `<span id="confTestState" class="muted tiny">${signed}</span> ${btn('conf-test', 'Test')}`),
       ...await this.indexRows(row, btn, sw, sel),
       row('✨ AI answers', 'Off by default. When on, the Ask page can write a short answer from the best matches: those pages and issues are sent to Anthropic (Claude) with your own API key — check that your company allows this.', sw('ask-ai', this.cfg.ai)),
-      row('Anthropic API key', 'From console.anthropic.com → API keys. Kept in WorkHub (encrypted), never shown again.', `${inp('ask-key', '', this.cfg.has_key ? '(saved — leave blank to keep)' : 'sk-ant-…', 'password')}${this.cfg.has_key ? ' ' + btn('ask-key-del', 'Remove') : ''}`),
+      row('Anthropic API key', 'From console.anthropic.com → API keys. Kept in Northstar (encrypted), never shown again.', `${inp('ask-key', '', this.cfg.has_key ? '(saved — leave blank to keep)' : 'sk-ant-…', 'password')}${this.cfg.has_key ? ' ' + btn('ask-key-del', 'Remove') : ''}`),
       row('AI model', 'Default: claude-opus-5-5', inp('ask-model', this.cfg.model, 'claude-opus-5-5')),
     ];
   },
@@ -94,7 +94,7 @@ const Ask = {
     const state = ix.running ? `⏳ ${esc(ix.progress || 'syncing…')}` : ix.pages ? `${ix.pages} pages from ${Object.keys(ix.per_space || {}).length} space(s) · synced ${esc(fmtTime(ix.last_sync))}${ix.size ? ' · ' + fmtSize(ix.size) : ''}` : 'Not downloaded yet';
     return [
       `<div class="set-h">📚 Local copy of Confluence</div>`,
-      row('Keep a local copy', 'The pages of the spaces you pick are downloaded once and kept in WorkHub (encrypted, not in backups); 🔎 Ask then searches them instantly, offline too, with word endings matched (restart ≈ restarting). Check your company allows keeping Confluence pages on your laptop.', sw('ci-on', ix.on)),
+      row('Keep a local copy', 'The pages of the spaces you pick are downloaded once and kept in Northstar (encrypted, not in backups); 🔎 Ask then searches them instantly, offline too, with word endings matched (restart ≈ restarting). Check your company allows keeping Confluence pages on your laptop.', sw('ci-on', ix.on)),
       row('Spaces', ix.spaces?.length ? (ix.spaces || []).map(k => `${esc(k)} (${ix.per_space?.[k] || 0} page${ix.per_space?.[k] === 1 ? '' : 's'})`).join(', ') : 'None chosen yet', `<span id="ciSpaces"></span>${btn('ci-pick', 'Choose spaces…')}`),
       row('Fetch changed pages', 'New and edited pages are fetched this often; once a day every page is checked again, so deleted and moved pages drop out.', sel('ci-every', String(ix.every || 60), [['15', 'Every 15 minutes'], ['30', 'Every 30 minutes'], ['60', 'Every hour'], ['120', 'Every 2 hours'], ['240', 'Every 4 hours'], ['480', 'Every 8 hours'], ['1440', 'Once a day']])),
       row('Status', `<span id="ciState">${state}</span>${ix.error ? `<div class="ask-err tiny">${esc(ix.error)}</div>` : ''}`, `${btn('ci-sync', '↻ Sync now')} ${btn('ci-rebuild', 'Rebuild')} ${ix.pages ? btn('ci-del', 'Delete the copy') : ''}`),

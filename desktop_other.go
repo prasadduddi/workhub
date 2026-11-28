@@ -2,7 +2,7 @@
 
 package main
 
-// Web version: WorkHub opens in the browser (see desktop_windows.go).
+// Web version: Northstar opens in the browser (see desktop_windows.go).
 
 const isDesktop = false
 

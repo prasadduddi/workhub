@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 4 of 7: the assistant chat, bookmarks.
+// Northstar page, part 4 of 7: the assistant chat, bookmarks.
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- assistant chat ----------
@@ -249,13 +249,13 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 // ---------- bookmarks ----------
 // Every open is counted; the Smart view puts what you use most and most
 // recently on top, then groups by application (from the URL pattern) or site.
-// Desktop version: links open in the normal browser, not inside WorkHub.
+// Desktop version: links open in the normal browser, not inside Northstar.
 function openExternal(u) {
   if (window.WH_DESKTOP && window.whOpenExternal) window.whOpenExternal(u, !!window.WH_NEW_WINDOW?.()); // Ctrl+Click → new Chrome window
   else window.open(u, '_blank', 'noopener');
 }
-// A file attached in WorkHub (task threads, Properties) downloads here, in the
-// WorkHub window — never in a new tab or the outside browser, which isn't
+// A file attached in Northstar (task threads, Properties) downloads here, in the
+// Northstar window — never in a new tab or the outside browser, which isn't
 // signed in. Also fixes links in posts saved by earlier versions.
 document.addEventListener('click', ev => {
   const a = ev.target.closest('a[href*="/api/props/files/"]');
@@ -385,7 +385,7 @@ const Bookmarks = {
   },
 
   tools(e) {
-    return `<button class="icon" data-bmcopy="${e.id}" title="Copy URL">URL</button>${e.password ? `<button class="icon" data-bmpw="${e.id}" title="Copy password">pw</button>` : ''}<button class="icon" data-bmedit="${e.id}" title="Edit">✎</button>${e.hidden ? `<button class="icon" data-bmrestore="${e.id}" title="Show this bookmark again">↺ Restore</button>` : `<button class="icon danger" data-bmdel="${e.id}" title="Remove from WorkHub (your browser is not changed)">🗑</button>`}`;
+    return `<button class="icon" data-bmcopy="${e.id}" title="Copy URL">URL</button>${e.password ? `<button class="icon" data-bmpw="${e.id}" title="Copy password">pw</button>` : ''}<button class="icon" data-bmedit="${e.id}" title="Edit">✎</button>${e.hidden ? `<button class="icon" data-bmrestore="${e.id}" title="Show this bookmark again">↺ Restore</button>` : `<button class="icon danger" data-bmdel="${e.id}" title="Remove from Northstar (your browser is not changed)">🗑</button>`}`;
   },
 
   sortVal(e, k) {
@@ -429,7 +429,7 @@ const Bookmarks = {
       app: e => urlLabel(e.url) || 'Other',
       site: e => siteOf(e.host),
       env: e => e.env || 'No environment',
-      folder: e => e.folder || 'Saved in WorkHub',
+      folder: e => e.folder || 'Saved in Northstar',
     }[this.mode];
     let external = [];
     if (this.mode === 'smart') {
@@ -521,7 +521,7 @@ $('#bmBoard').addEventListener('toggle', ev => { if (ev.target.classList?.contai
 $('#bmBoard').addEventListener('click', async ev => {
   const t = ev.target.closest('button');
   if (t?.dataset.bmdel) {
-    // Hide rather than delete: WorkHub remembers it so the next sync doesn't import it again.
+    // Hide rather than delete: Northstar remembers it so the next sync doesn't import it again.
     const e = byId(t.dataset.bmdel);
     await api('POST', `/api/entries/${e.id}/hide`, { hidden: true }).catch(err => toast(err.message, true));
     toast(`Removed "${e.name}" — turn on "Show hidden" to restore it`);

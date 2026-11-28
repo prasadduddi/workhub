@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts a WorkHub demo on this computer with made-up data for a fictional
+# Starts a Northstar demo on this computer with made-up data for a fictional
 # customer, two pretend servers (SSH/SFTP) and a pretend Jira.
 #   tools/demolab/run-demo.sh          start (first run seeds the data)
 #   tools/demolab/run-demo.sh stop     stop everything
@@ -14,11 +14,11 @@ stop() {
   for f in "$SIM"/*.pid; do
     [ -f "$f" ] || continue
     p=$(cat "$f"); kill "$p" 2>/dev/null || true
-    # wait for it to exit: a WorkHub still shutting down removes the new one's session.token
+    # wait for it to exit: a Northstar still shutting down removes the new one's session.token
     for i in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
     rm -f "$f"
   done
-  # workspaces opened from the demo (File → New workspace) run as their own WorkHub: stop those too
+  # workspaces opened from the demo (File → New workspace) run as their own Northstar: stop those too
   pkill -f "$SIM/workhub -workspace" 2>/dev/null || true
   return 0
 }

@@ -16,7 +16,7 @@ const Monitor = {
   notify(d) {
     for (const c of d.checks) {
       const was = this.last[c.id];
-      // down / up: told by WorkHub's notifications (🔔 notify.go), not here too
+      // down / up: told by Northstar's notifications (🔔 notify.go), not here too
       if (c.up !== null) this.last[c.id] = c.up;
     }
     const down = d.checks.filter(c => c.up === false && !c.blocked).length;
@@ -99,7 +99,7 @@ const Monitor = {
     const body = { on: d.on, interval: d.interval, allow_prod: d.allow_prod, checks: d.checks.map(({ id, entry_id, name, kind, target, group, host, env }) => ({ id, entry_id, name, kind, target, group, host, env })), ...patch };
     try { this.data = await api('POST', '/api/monitor', body); this.render(); } catch (err) { toast(err.message, true); this.load(); }
   },
-  // Pick from what WorkHub knows: Tomcat pages/ports and Oracle listeners.
+  // Pick from what Northstar knows: Tomcat pages/ports and Oracle listeners.
   async add() {
     const list = await api('GET', '/api/monitor/suggest').catch(err => (toast(err.message, true), null));
     if (!list) return;

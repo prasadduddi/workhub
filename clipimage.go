@@ -93,11 +93,20 @@ func sourceLabel(exe, title string) string {
 		title = string([]rune(title)[:80]) + "…"
 	}
 	switch {
-	case app == "" || app == "Workhub-desktop" || app == "Workhub-web":
+	case app == "" || isOwnExe(app): // copied in this app itself
 		return ""
 	case title == "" || strings.EqualFold(title, app):
 		return app
 	default:
 		return app + " — " + title
 	}
+}
+
+// isOwnExe: this app's own program, by its name now or before the rename.
+func isOwnExe(app string) bool {
+	switch strings.ToLower(app) {
+	case "northstar-desktop", "northstar-web", "workhub-desktop", "workhub-web":
+		return true
+	}
+	return false
 }

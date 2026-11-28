@@ -1,5 +1,5 @@
 'use strict';
-// PIN lock screen and settings. WorkHub (the server) refuses everything while
+// PIN lock screen and settings. Northstar (the server) refuses everything while
 // locked, so this screen only collects the PIN; the idle timer here asks the
 // server to lock after the chosen minutes without mouse or keyboard use.
 
@@ -86,8 +86,8 @@ const Lock = {
   settings() {
     const on = this.enabled;
     $('#pinIntro').innerHTML = on
-      ? 'Change your PIN or how soon WorkHub locks. The current PIN is needed for any change.'
-      : 'With a PIN, WorkHub starts locked and locks itself after the minutes you choose, so nobody can read your passwords at an unlocked laptop. You get a <b>recovery code</b> for “Forgot PIN” — write it down.';
+      ? 'Change your PIN or how soon Northstar locks. The current PIN is needed for any change.'
+      : 'With a PIN, Northstar starts locked and locks itself after the minutes you choose, so nobody can read your passwords at an unlocked laptop. You get a <b>recovery code</b> for “Forgot PIN” — write it down.';
     $('#pinCurRow').hidden = !on;
     $('#pinNewLabel').textContent = on ? 'New PIN (leave empty to keep it)' : 'New PIN (4–8 digits)';
     $('#pinRemove').hidden = !on;
@@ -123,7 +123,7 @@ const Lock = {
   },
 
   async remove() {
-    if (!await askYes('Remove the PIN? WorkHub will no longer lock.')) return;
+    if (!await askYes('Remove the PIN? Northstar will no longer lock.')) return;
     try { await api('POST', '/api/lock/set', { current: $('#pinCur').value, remove: true }); this.enabled = false; $('#pinDlg').close(); toast('PIN removed'); }
     catch (err) { toast(err.message, true); }
   },
@@ -181,7 +181,7 @@ $('#pfCancel').onclick = () => $('#profileDlg').close();
 $('#pfCopy').onclick = () => copyText(Profile.text(), 'Your details copied');
 Profile.load();
 
-// 🔐 Master password: when on, WorkHub asks for it on the first start of each
+// 🔐 Master password: when on, Northstar asks for it on the first start of each
 // new version and the data can't be opened without it (see master.go). The
 // recovery code is emailed to the user's own address. Separate from the PIN,
 // which locks the open app after some idle minutes.
@@ -191,8 +191,8 @@ const Master = {
     const r = await api('GET', '/api/master').catch(() => ({}));
     this.on = !!r.on;
     $('#masterState').textContent = this.on
-      ? 'On — WorkHub asks for it the first time each new version starts (after an update). Change it here (you get a new recovery code by email), or turn it off.'
-      : 'Off. Turn it on and WorkHub asks for it the first time each new version starts; your saved connections and passwords can\'t be opened without it, even from a copy of the data folder. If you forget it, the recovery code emailed to you opens your data.';
+      ? 'On — Northstar asks for it the first time each new version starts (after an update). Change it here (you get a new recovery code by email), or turn it off.'
+      : 'Off. Turn it on and Northstar asks for it the first time each new version starts; your saved connections and passwords can\'t be opened without it, even from a copy of the data folder. If you forget it, the recovery code emailed to you opens your data.';
     $('#masterEmail').value = r.email || '';
     $('#masterCurL').hidden = !this.on;
     $('#masterOff').hidden = !this.on;
@@ -218,14 +218,14 @@ const Master = {
       $('#masterRecMsg').innerHTML = r.sent_to
         ? `📧 Your recovery code has been emailed to <b>${esc(r.sent_to)}</b>. Keep that email — it is the only way in if you forget the password.`
         : `⚠ The code couldn't be emailed (${esc(r.mail_error || 'unknown error')}). <b>Write it down now</b> — it is shown only once.`;
-      $('#masterState').textContent = this.on ? '✅ Master password changed. The old recovery code no longer works.' : '✅ Master password is on. WorkHub will ask for it the first time a new version starts.';
+      $('#masterState').textContent = this.on ? '✅ Master password changed. The old recovery code no longer works.' : '✅ Master password is on. Northstar will ask for it the first time a new version starts.';
       $('#masterClose').textContent = r.sent_to ? 'Done' : 'I have saved the code';
       this.on = true;
     } catch (err) { this.msg(err.message, this.on ? '#masterCur' : '#masterNew'); } finally { $('#masterSave').disabled = false; }
   },
   async off() {
     if (!$('#masterCur').value) return this.msg('Type the current master password to turn it off', '#masterCur');
-    if (!await askYes('Turn off the master password? WorkHub will open your data without asking (only your Windows login protects it).')) return;
+    if (!await askYes('Turn off the master password? Northstar will open your data without asking (only your Windows login protects it).')) return;
     try {
       await api('POST', '/api/master/remove', { current: $('#masterCur').value });
       $('#masterDlg').close(); this.on = false;

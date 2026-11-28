@@ -1,5 +1,5 @@
 'use strict';
-// WorkHub page, part 2 of 7 (after app.js): search, organising, 📅 Today, the entry dialog, captured.
+// Northstar page, part 2 of 7 (after app.js): search, organising, 📅 Today, the entry dialog, captured.
 // The page's script is split into parts loaded in order (index.html); they share one global scope.
 
 // ---------- search ----------
@@ -908,7 +908,7 @@ $('#extSave').onclick = async () => {
 };
 
 // Where details came from, in words.
-const SOURCE_NAMES = { clipboard: 'Copied (clipboard)', paste: 'Pasted into WorkHub', outlook: 'Outlook email', chrome: 'Chrome bookmark', edge: 'Edge bookmark',
+const SOURCE_NAMES = { clipboard: 'Copied (clipboard)', paste: 'Pasted into Northstar', outlook: 'Outlook email', chrome: 'Chrome bookmark', edge: 'Edge bookmark',
   bookmark: 'Browser bookmark', screenshot: 'Screenshot', manual: 'Added by hand', note: 'From a note', import: 'Imported' };
 const sourceName = c => (SOURCE_NAMES[c.source] || c.source || 'Unknown') + (c.detail ? ` (${c.detail})` : '');
 // The latest capture, or for older entries what we know: bookmark source or when it was added.
@@ -1078,7 +1078,7 @@ $('#savedSearches').addEventListener('contextmenu', ev => {
     ['Change the search…', async () => { const q = await askText('Search (words and filters like env:prod app:batch):', x.query); if (q?.trim()) Saved.put(list.map((y, j) => j === i ? { ...y, query: q.trim() } : y)); }],
     ['Delete', () => Saved.put(list.filter((_, j) => j !== i))]]);
 });
-// Desktop version: Ctrl+Alt+W anywhere in Windows brings WorkHub up with the search box ready.
+// Desktop version: Ctrl+Alt+W anywhere in Windows brings Northstar up with the search box ready.
 window.whHotkey = () => { show('dashboard'); $('#search').focus(); $('#search').select(); Recent.render(); };
 
 // Table view: tick rows, then change them all at once.

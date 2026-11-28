@@ -1,4 +1,4 @@
-// accesshash sets WorkHub's team access password: it writes access.go with
+// accesshash sets Northstar's team access password: it writes access.go with
 // a salt and a hash, never the password itself.
 //
 //	go run ./tools/accesshash            asks for the password
@@ -43,7 +43,7 @@ func main() {
 	}
 	src := fmt.Sprintf(`package main
 
-// Team access password for this build: anyone starting a copy of WorkHub
+// Team access password for this build: anyone starting a copy of Northstar
 // must type it once per PC (see gate.go). Only a salted hash is here. Set or
 // change it with:  go run ./tools/accesshash
 // Empty accessCheck = no access password.

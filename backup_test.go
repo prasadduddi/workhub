@@ -59,7 +59,7 @@ func TestBackups(t *testing.T) {
 // Backups are also copied to a second folder (e.g. OneDrive), newest 30 kept.
 func TestBackupCopy(t *testing.T) {
 	root := t.TempDir()
-	dir, copyTo := filepath.Join(root, "data"), filepath.Join(root, "OneDrive", "WorkHub backups")
+	dir, copyTo := filepath.Join(root, "data"), filepath.Join(root, "OneDrive", "Northstar backups")
 	st, _ := OpenStore(dir)
 	st.Ingest("ssh ops@app01.corp.local", "paste", "General")
 	set := st.Settings()
@@ -76,7 +76,7 @@ func TestBackupCopy(t *testing.T) {
 		t.Fatalf("copy: %v %q", err, backupCopyErr)
 	}
 	for i := 0; i < 35; i++ { // older ones already there
-		os.WriteFile(filepath.Join(copyTo, "WorkHub-backup-2020-01-"+string(rune('a'+i%26))+string(rune('a'+i/26))+".zip"), []byte("x"), 0o600)
+		os.WriteFile(filepath.Join(copyTo, "Northstar-backup-2020-01-"+string(rune('a'+i%26))+string(rune('a'+i/26))+".zip"), []byte("x"), 0o600)
 	}
 	a.copyBackup(filepath.Join(a.backupDir(), n))
 	ents, _ := os.ReadDir(copyTo)

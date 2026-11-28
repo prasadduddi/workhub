@@ -7,7 +7,7 @@ const Pcap = {
   id: null, e: null, last: 0, rows: [], timer: null,
   async open(e) {
     if (!e) return toast('Pick a server to capture on', true);
-    if (isProd(e) && !await askYes(`⚠ PROD — capture network traffic on ${prodName ? prodName(e) : e.host}?\n\nWorkHub runs tcpdump there (with sudo) until you press Stop.`)) return;
+    if (isProd(e) && !await askYes(`⚠ PROD — capture network traffic on ${prodName ? prodName(e) : e.host}?\n\nNorthstar runs tcpdump there (with sudo) until you press Stop.`)) return;
     this.e = e; this.reset();
     const d = this.dlg();
     d.querySelector('.pc-title').textContent = `📡 Capture traffic — ${e.name || e.host}`;
@@ -26,7 +26,7 @@ const Pcap = {
         <label title="Stop by itself after this many packets (empty = no limit)">Stop after <input data-pc="maxp" type="number" min="1" placeholder="packets" style="width:90px"></label>
         <label title="Stop by itself after this many minutes (empty = no limit)">or <input data-pc="maxm" type="number" min="1" placeholder="minutes" style="width:80px"></label>
         <label class="pc-chk" title="tcpdump needs root: runs it with sudo (with the server's saved password)"><input type="checkbox" data-pc="sudo" checked> use sudo <span class="muted tiny pc-user"></span></label>
-        <label class="pc-chk" title="Leave out this SSH connection's own packets, so they don't flood the list"><input type="checkbox" data-pc="hidessh" checked> leave out WorkHub's SSH</label>
+        <label class="pc-chk" title="Leave out this SSH connection's own packets, so they don't flood the list"><input type="checkbox" data-pc="hidessh" checked> leave out Northstar's SSH</label>
         <button type="button" class="primary" data-pc="start">▶ Start</button><button type="button" data-pc="stop" hidden>■ Stop</button>
         <button type="button" data-pc="save" disabled title="Download everything captured as a .pcap file — open it in Wireshark">⬇ Save .pcap</button>
         <button type="button" data-pc="thread" disabled title="Keep the .pcap in a task thread, with a short summary">🧵 To a thread…</button>
