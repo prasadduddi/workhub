@@ -52,7 +52,7 @@ const Props = {
     const files = (n.files || []).filter(f => !f.image), shots = (n.files || []).filter(f => f.image);
     el.innerHTML = `
       <div class="ghead"><h3>${esc(n.name)}</h3><span class="muted tiny">${esc(this.path(n))}</span><span class="spacer"></span>
-        <button data-pa="child">+ Sub-node</button><button data-pa="rename">Rename</button><button data-pa="delete" class="danger">Delete</button></div>
+        <button data-pa="child">+ Sub-node</button><button data-pa="rename">Rename</button><button data-pa="delete" class="danger">🗑 Delete</button></div>
       <div class="gsec"><h4>Instructions <span class="n" id="propSaved"></span></h4>
         <textarea id="propText" placeholder="Notes for this application or environment: how to deploy, restart order, contacts, gotchas…">${esc(n.text || '')}</textarea></div>
       <div class="gsec pdrop" data-drop="files"><h4>Files <span class="n">${files.length}</span><span class="spacer"></span>

@@ -39,7 +39,7 @@ const Session = {
     const s = S.settings.last_session && { ...S.settings.last_session, ssh: S.sshOff ? [] : S.settings.last_session.ssh }; // SSH switched off: none to reopen
     const has = s && (s.ssh?.length || s.sql?.length || s.thread);
     if (has && S.restarted) await this.restore(s, true);
-    else if (has && !S.settings.no_reopen) {
+    else if (has && !S.settings.no_reopen && (s.ssh?.length || s.sql?.length)) { // only real sessions are worth asking about; a thread alone isn't (it asked on every start)
       const what = this.describe(s);
       if (what) toast(`Reopen what you had open last time (${what})?`, false, () => this.restore(s), 'Reopen');
     }

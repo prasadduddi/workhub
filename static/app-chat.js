@@ -18,6 +18,7 @@ const Chat = {
     c.hidden = force === undefined ? !c.hidden : !force;
     if (!c.hidden) this.place();
     $('#chatFab').classList.toggle('on', !c.hidden); // highlighted while the assistant is open
+    document.body.classList.toggle('chat-open', !c.hidden); // the page makes room for it (it used to cover the thread)
     if (!c.hidden) { $('#chatText').focus(); if (!$('#chatLog').children.length) this.help(true); }
     if (typeof AsstCapture !== 'undefined') AsstCapture.sync(); // while open: copies are offered here first
   },

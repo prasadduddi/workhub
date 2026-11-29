@@ -203,6 +203,8 @@ func (s *Store) ReadAttachment(id string) (Attachment, []byte, error) {
 		a = n.Files[i]
 	} else if wa := s.workAttachment(id); wa != nil { // a work item's file
 		a, found = *wa, true
+	} else if s.noteHasSketch(id) { // ✏️ a note's drawing
+		a, found = Attachment{ID: id, Name: "sketch.png", Mime: "image/png", Image: true}, true
 	}
 	s.mu.RUnlock()
 	if !found {

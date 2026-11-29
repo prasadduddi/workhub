@@ -188,11 +188,19 @@ function fileType(f) {
   if (/^\d+$/.test(ext) && /\.(log|out)\.\d+$/i.test(f.name)) return 'Log (rotated)';
   return FILE_TYPES[ext] || ext.toUpperCase() + ' file';
 }
+// Lists say when in one friendly way everywhere: "10:11" (today, as Outlook and Slack), "Yesterday 10:11",
+// "Mon 10:11" (this week), "13 Nov" (this year), "13 Nov 2025". The exact time: whenTitle.
 const fmtTime = t => {
   const d = new Date(t);
   if (isNaN(d) || d.getFullYear() < 1971) return '';
-  return d.toLocaleDateString() === new Date().toLocaleDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
+  const now = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((day(now) - day(d)) / 864e5), hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (days === 0) return hm;
+  if (days === 1) return 'Yesterday ' + hm;
+  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'short' }) + ' ' + hm;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 };
+const whenTitle = t => { const d = new Date(t); return isNaN(d) || d.getFullYear() < 1971 ? '' : d.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 
 // ---------- state ----------
 const S = {
@@ -454,6 +462,7 @@ function roomForWork() {
   setTimeout(() => { fitActiveTerm(); window.dispatchEvent(new Event('resize')); }, 50);
 }
 function show(view) {
+  if (document.activeElement?.id !== 'search' && $('#searchHint')) $('#searchHint').hidden = true; // search tips never stay over another page
   if (WORK_VIEWS.includes(view)) roomForWork();
   else if (S.userSide) S.userSide = false;
   else if (S.autoSide) { // put the sidebar back as it was
@@ -610,7 +619,7 @@ function renderSettings() {
   $('#watchToggle').checked = !!S.settings.watch;
   const cap = $('#capBtn'), on = !!S.settings.watch;
   cap.classList.toggle('on', on);
-  cap.innerHTML = on ? '<span class="capdot"></span>Capturing' : '⏸ Capture off';
+  cap.innerHTML = on ? '<span class="capdot"></span><span class="nlbl">Capturing</span>' : '⏸<span class="nlbl"> Capture off</span>'; // .nlbl: hidden on a narrow window (the dot / ⏸ stay)
   cap.title = on ? 'QuietSignal is watching the clipboard. Click to pause it — e.g. if copy and paste in Windows misbehaves; QuietSignal keeps running.' : 'Clipboard capture is paused: nothing you copy is read. Click to start it again.';
   $('#captureAll').checked = !!S.settings.capture_all;
   $('#bmSync').checked = !S.settings.no_browser_sync;
@@ -622,9 +631,22 @@ async function saveSettings(patch) {
   labelCache.clear();
   renderSettings();
 }
-$('#wsName').onclick = async () => {
+// the workspace name: a menu — switch to another, open / make one, or rename this one (a click used to rename at once)
+async function renameWorkspace() {
   const n = await askText('Workspace name (e.g. the client this laptop is for)', S.settings.workspace || '');
   if (n && n.trim()) saveSettings({ workspace: n.trim() });
+}
+$('#wsName').onclick = async () => {
+  const r = $('#wsName').getBoundingClientRect();
+  await Workspaces.load();
+  const others = Workspaces.others().map(w => [`⇄ Switch to ${w.name}${w.running ? '  (open)' : ''}`, () => Workspaces.switchTo(w.name)]);
+  Tree.showMenu({ clientX: r.left, clientY: r.bottom + 4 }, [
+    ...(others.length ? [...others, '-'] : []),
+    ['🗂 Open workspace…', () => Workspaces.open()],
+    ['🗂 New workspace…', () => Workspaces.create()],
+    '-',
+    ['✎ Rename this workspace…', renameWorkspace],
+  ]);
 };
 $('#capBtn').onclick = () => $('#watchToggle').click(); // the same switch, always in reach at the top
 $('#settingsTop').onclick = () => Settings.open(); // ⚙ at the top right

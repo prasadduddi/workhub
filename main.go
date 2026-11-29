@@ -637,6 +637,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/notes", a.handleListNotes)
 	mux.HandleFunc("POST /api/notes", a.handleSaveNote)
 	mux.HandleFunc("DELETE /api/notes/{id}", a.handleDeleteNote)
+	mux.HandleFunc("POST /api/notes/{id}/sketch", a.handleNoteSketch)
+	mux.HandleFunc("DELETE /api/notes/{id}/sketch/{sketch}", a.handleNoteSketchDelete)
 	mux.HandleFunc("GET /api/file", a.handleReadFile)
 	mux.HandleFunc("PUT /api/file", a.handleWriteFile)
 	mux.HandleFunc("POST /api/file", a.handleWriteFile) // sendBeacon on tab close
@@ -812,6 +814,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/ref/file", a.handleRefRead)
 	mux.HandleFunc("PUT /api/ref/file", a.handleRefWrite)
 	mux.HandleFunc("POST /api/ref/move", a.handleRefMove)
+	mux.HandleFunc("POST /api/ref/copy", a.handleRefCopy)
 	mux.HandleFunc("DELETE /api/ref/file", a.handleRefDelete)
 	mux.HandleFunc("POST /api/ref/reveal", a.handleRefReveal)
 	mux.HandleFunc("POST /api/ref/open", a.handleRefOpen)

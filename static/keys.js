@@ -27,13 +27,23 @@ const Keys = {
     let d = $('#keysDlg');
     if (!d) {
       d = Object.assign(document.createElement('dialog'), { id: 'keysDlg', className: 'keysdlg' });
-      d.innerHTML = `<div class="keys-head"><h3>⌨ Keyboard shortcuts</h3><span class="spacer"></span><button class="icon" data-kclose>✕</button></div>
+      d.innerHTML = `<div class="keys-head"><h3>⌨ Keyboard shortcuts</h3><input type="search" class="kfind" placeholder="Find a shortcut, e.g. copy, thread, run" aria-label="Find a shortcut"><span class="spacer"></span><button class="icon" data-kclose>✕</button></div>
         <div class="keys-grid">${this.GROUPS.map(([g, rows]) => `<section><h4>${esc(g)}</h4>${rows.map(([k, t]) => `<div class="krow"><span class="kk">${k.split(' · ').map(x => x.split(/(?<=\S)\+(?=\S)/).map(p => `<kbd>${esc(p)}</kbd>`).join('+')).join(' · ')}</span><span>${esc(t)}</span></div>`).join('')}</section>`).join('')}</div>
-        <p class="muted tiny">Press <kbd>?</kbd> again or <kbd>Esc</kbd> to close.</p>`;
+        <p class="muted tiny"><kbd>Esc</kbd> closes this list.</p>`;
       document.body.append(d);
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-kclose]')) d.close(); });
+      d.querySelector('.kfind').addEventListener('input', e => { // only the rows (and sections) that match
+        const q = e.target.value.trim().toLowerCase();
+        d.querySelectorAll('.keys-grid section').forEach(sec => {
+          let any = false;
+          sec.querySelectorAll('.krow').forEach(r => { const hit = !q || r.textContent.toLowerCase().includes(q) || sec.querySelector('h4').textContent.toLowerCase().includes(q); r.hidden = !hit; any ||= hit; });
+          sec.hidden = !any;
+        });
+      });
     }
-    d.open ? d.close() : d.showModal();
+    if (d.open) return d.close();
+    d.querySelector('.kfind').value = ''; d.querySelector('.kfind').dispatchEvent(new Event('input'));
+    d.showModal(); d.querySelector('.kfind').focus();
   },
 };
 

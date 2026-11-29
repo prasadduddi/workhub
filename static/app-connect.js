@@ -604,7 +604,7 @@ const Tree = {
     const isDb = canDB(e) && !node.flat, dbt = isDb && SQL.tabs.find(t => t.entry.id === e.id);
     const dbOpen = isDb && SQL.expanded.has(e.id);
     out += `<div class="tnode item ${this.selected === e.id ? 'sel' : ''} ${e.extra?.color ? 'tinted' : ''}" draggable="true" style="padding-left:${8 + depth * 14}px${/^#[0-9a-f]{6}$/i.test(e.extra?.color || '') ? `;--rowbg:${e.extra.color}` : ''}" data-id="${e.id}" title="${esc((e.name && e.name !== e.host ? e.name + '\n' : '') + target)}">
-      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || withCopyTag(esc(treeName(e)), e)}</span>${Tunnels.chip(e)}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<small class="dbaddr">${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : e.host)}</small>` : cardName(e) ? `<small>${esc(cardName(e).replace(/<[^>]*>/g, ''))}${port !== def ? ' :' + port : ''}</small>` : port !== def ? `<small>:${port}</small>` : ''}${connState(e) === 'dropped' ? '<span class="droptag">disconnected</span>' : ''}${lastSeen(e)}</div>`;
+      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || withCopyTag(esc(treeName(e)), e)}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${lastSeen(e)}${Tunnels.chip(e)}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<small class="dbaddr">${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : e.host)}</small>` : cardName(e) ? `<small>${esc(cardName(e).replace(/<[^>]*>/g, ''))}${port !== def ? ' :' + port : ''}</small>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
     if (dbOpen) {
       const pad = `style="padding-left:${8 + (depth + 1) * 14}px"`;
       if (dbt) out += SQL.treeHTML(dbt, depth + 1);
@@ -745,7 +745,7 @@ const Tree = {
     const m = $('#ctxMenu');
     const row = (it, i) => it === '-' ? '<hr>' : it[2]
       ? `<div class="ctxsub"><button class="ctxsub-btn" ${it[1] ? `data-i="${i}"` : `data-sub="${i}"`}>${esc(it[0])}<span class="ctxarrow">▸</span></button><div class="ctxsub-menu">${it[2].map((x, j) => row(x, `${i}.${j}`)).join('')}</div></div>`
-      : it[1] ? `<button data-i="${i}">${esc(it[0])}</button>` : `<button disabled title="Nothing connected right now">${esc(it[0])}</button>`;
+      : it[1] ? `<button data-i="${i}"${/^🗑/.test(it[0]) ? ' class="ctxdanger"' : ''}>${esc(it[0])}</button>` : `<button disabled title="Nothing connected right now">${esc(it[0])}</button>`;
     m.innerHTML = items.map((it, i) => row(it, i)).join('');
     m.hidden = false;
     m.style.left = Math.max(4, Math.min(ev.clientX, innerWidth - m.offsetWidth - 8)) + 'px'; // its real width: wide menus stay on screen

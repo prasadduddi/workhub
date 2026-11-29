@@ -171,3 +171,45 @@ func TestReferenceLinks(t *testing.T) {
 		t.Fatalf("missing target not flagged: %s", tree)
 	}
 }
+
+// Copy / Paste in Folders: a file and a whole folder are copied, a taken name
+// gets " (2)", nothing is replaced, and a folder can't go into itself.
+func TestReferenceCopy(t *testing.T) {
+	dir := t.TempDir()
+	st, _ := OpenStore(dir)
+	a := &App{store: st, dataDir: dir}
+	root := a.refRoot()
+	os.MkdirAll(filepath.Join(root, "UAT", "conf"), 0o700)
+	os.MkdirAll(filepath.Join(root, "PROD"), 0o700)
+	os.WriteFile(filepath.Join(root, "UAT", "app.properties"), []byte("env=uat"), 0o600)
+	os.WriteFile(filepath.Join(root, "UAT", "conf", "db.yml"), []byte("db: uat"), 0o600)
+	os.WriteFile(filepath.Join(root, "PROD", "app.properties"), []byte("env=prod"), 0o600)
+	cp := func(from, to string) (int, string) {
+		rec := httptest.NewRecorder()
+		a.handleRefCopy(rec, httptest.NewRequest("POST", "/api/ref/copy", strings.NewReader(`{"from":"`+from+`","to_dir":"`+to+`"}`)))
+		var out map[string]string
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out["path"]
+	}
+	if code, p := cp("UAT/app.properties", "PROD"); code != 200 || p != "PROD/app (2).properties" {
+		t.Fatalf("file into a folder with the same name: %d %q", code, p)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "PROD", "app.properties")); string(b) != "env=prod" {
+		t.Fatal("the file already there was replaced")
+	}
+	if code, p := cp("UAT", "PROD"); code != 200 || p != "PROD/UAT" {
+		t.Fatalf("folder: %d %q", code, p)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "PROD", "UAT", "conf", "db.yml")); string(b) != "db: uat" {
+		t.Fatal("the folder's files weren't copied")
+	}
+	if code, _ := cp("UAT", "UAT/conf"); code != 400 {
+		t.Fatalf("a folder into itself: %d", code)
+	}
+	if code, _ := cp("UAT/app.properties", "UAT/app.properties"); code != 400 {
+		t.Fatalf("pasting into a file: %d", code)
+	}
+	if code, _ := cp("../outside", "PROD"); code != 404 { // cleaned to "outside" in Folders: not there
+		t.Fatalf("a path outside: %d", code)
+	}
+}

@@ -83,7 +83,7 @@ const Groups = {
       ${sec('Links', c.links.length, c.links.map(e => row(e, `${linkLabel(e.url) ? `<span class="ulabel"${ruleStyle(e.url)}>${esc(linkLabel(e.url))}</span>` : ''}<button class="icon" data-gs="open" data-id="${e.id}">Open</button>`)).join(''))}
       ${sec('Notes & files', c.notes.length + c.files.length, c.notes.map(n => `<div class="grow link" data-gn="note:${n.id}">📝 ${esc(n.title || 'Untitled')}</div>`).join('') + c.files.map(f => `<div class="grow link" data-gn="file:${esc(f.path)}">📄 ${esc(f.path)}</div>`).join(''))}
       ${sec('Git repositories', c.repos.length, c.repos.map(p => `<div class="grow link" data-gr="${esc(p)}">⎇ ${esc(p)}</div>`).join(''))}
-      ${sec('Captured', c.clips.length, c.clips.map(cl => `<div class="grow clipline"><span class="muted tiny">${new Date(cl.created).toLocaleString()} · ${esc(cl.source)}</span> <span class="clipone">${maskedText(cl.text.replace(/\s+/g, ' '))}</span></div>`).join(''))}`;
+      ${sec('Captured', c.clips.length, c.clips.map(cl => `<div class="grow clipline"><span class="muted tiny" title="${esc(whenTitle(cl.created))}">${fmtTime(cl.created)} · ${esc(cl.source)}</span> <span class="clipone">${maskedText(cl.text.replace(/\s+/g, ' '))}</span></div>`).join(''))}`;
     $('#groupMain').insertAdjacentHTML('beforeend', (empty.length ? `<div class="muted tiny gempty">Nothing yet in: ${empty.join(' · ')}</div>` : '')
       + (c.servers.length || c.links.length ? `<div class="muted tiny dotkey"><span class="dot ok"></span> worked last time · <span class="dot fail"></span> failed · <span class="dot none"></span> not tried yet</div>` : ''));
     this.lastCollect = c;

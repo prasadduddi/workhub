@@ -57,7 +57,7 @@ const MsgLog = {
         <span class="msglog-ico">${it.notice ? '🔔' : it.err ? '⚠' : '•'}</span>
         <span class="msglog-t"><span>${esc(it.notice ? it.notice.title : it.msg)}</span>${it.notice?.body ? `<span class="muted tiny">${esc(it.notice.body)}</span>` : ''}
           <span class="muted tiny">${esc(ago(it.at))}${can ? ` · <u>${esc(it.notice ? 'Open' : it.label || 'Open')}</u>` : ''}</span></span></div>`;
-    }).join('') : '<div class="muted msglog-empty">No messages yet.</div>';
+    }).join('') : '<div class="muted msglog-empty">No messages yet.<br><span class="tiny">Monitor alerts, Jira status changes, reminders and finished transcripts show here.</span></div>';
   },
 };
 MsgLog.load();

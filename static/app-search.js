@@ -310,7 +310,7 @@ function ago(t) {
 function lastSeen(e) {
   const ok = lastOKAt(e), when = t => new Date(t).toLocaleString();
   const okTag = ok ? `<span class="lastok" title="Last connected successfully: ${esc(when(ok))}">✓ ${ago(ok)}</span>` : '';
-  if (e.status === 'fail') return `<span class="lastfail" title="${esc(`Last try failed${e.status_at ? ' ' + when(e.status_at) : ''}: ${e.status_msg || ''}${ok ? '\nLast worked: ' + when(ok) : '\nNever connected successfully yet'}`)}">✕</span>${okTag}`;
+  if (e.status === 'fail') return `<span class="lastfail" title="${esc(`Last try failed${e.status_at ? ' ' + when(e.status_at) : ''}: ${e.status_msg || ''}${ok ? '\nLast worked: ' + when(ok) : '\nNever connected successfully yet'}`)}">⚠ failed${e.status_at ? ' ' + ago(e.status_at) : ''}</span>`; // the failure is what matters; when it last worked is in the tooltip
   return okTag;
 }
 // Status dot: green = last connection/link check worked, red = failed, grey = not tried.
@@ -1180,8 +1180,12 @@ async function retest(list) {
 }
 $('#stats').addEventListener('click', ev => { if (ev.target.closest('#retestBtn')) retest(filtered()); });
 
-$('#search').addEventListener('focus', () => { $('#searchHint').hidden = false; Recent.render(); });
-$('#search').addEventListener('blur', () => setTimeout(() => ($('#searchHint').hidden = !$('#search').value.trim()), 150));
+// the tips (and recent searches) show while the box is empty; once you type, the results have the room
+$('#search').addEventListener('focus', () => { $('#searchHint').hidden = !!$('#search').value.trim(); Recent.render(); });
+// the tips show only while you are in the search box: leaving it, Esc, or another page hides them (they covered pages)
+$('#search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#search')) $('#searchHint').hidden = true; }, 150));
+$('#search').addEventListener('keydown', ev => { if (ev.key === 'Escape') $('#searchHint').hidden = true; });
+$('#search').addEventListener('input', () => { $('#searchHint').hidden = !!$('#search').value.trim() || document.activeElement !== $('#search'); });
 // View ▾: filters, grouping, layout, card size and passwords in one panel.
 function viewSummary() {
   const parts = [{ cards: 'Cards', table: 'Table', grid: 'Grid' }[S.layout] || 'Cards'];
@@ -1258,6 +1262,9 @@ async function openEntryDialog(e) {
   f.favorite.checked = !!v.favorite;
   f.password.value = f.password.dataset.orig = e?.password || '';
   if (e?.prev_passwords?.length) $('#prevPw').textContent = 'Previous passwords: ' + e.prev_passwords.join('   ·   ');
+  // the basics first; "More options" opens by itself when this connection uses any of them
+  const more = !!(f.tunnels.value || f.commands.value || f.key_file.value || f.tags.value || f.extra.value || f.notes.value || f.key_auth.checked || f.tunnels_auto.checked);
+  entryMore(more);
   $('#entryDlg').returnValue = ''; // Esc must not repeat the last Save
   f.password.type = 'password'; $('#entryPwEye').classList.remove('on');
   // Open the saved connection in the real PuTTY / FileZilla / SQL Developer / DBeaver.
@@ -1267,6 +1274,11 @@ async function openEntryDialog(e) {
   $('#entryDlg').showModal();
 }
 $('#newEntry').onclick = () => openEntryDialog(null);
+function entryMore(on) {
+  $('#entryForm').classList.toggle('more', on);
+  const b = $('#entryMoreBtn'); b.setAttribute('aria-expanded', on); b.firstChild.textContent = on ? '▾ Fewer options ' : '▸ More options ';
+}
+$('#entryMoreBtn').onclick = () => entryMore(!$('#entryForm').classList.contains('more'));
 const DB_KEYS = ['service', 'service_name', 'database', 'db_name', 'dbname', 'sid'];
 function dbFieldsVisible() {
   const f = $('#entryForm'), p = f.protocol.value.trim().toLowerCase(), port = +f.port.value;
@@ -1334,7 +1346,8 @@ $('#testConn').onclick = async () => {
 
 function askCreds(e) {
   return new Promise(resolve => {
-    $('#credTitle').textContent = `Log in to ${e.host}`;
+    // "Log in" and the server on its own line: a long host name is never broken in the middle
+    $('#credTitle').innerHTML = `Log in<span class="cred-host" title="${esc(e.host)}">${e.name && e.name !== e.host ? `<b>${esc(e.name)}</b> · ` : ''}<span class="mono">${esc(e.host)}${e.port && e.port !== 22 ? ':' + e.port : ''}</span></span>`;
     $('#credUser').value = e.username || '';
     $('#credPass').value = '';
     const dlg = $('#credDlg');
@@ -1353,7 +1366,7 @@ function renderClips() {
   el.innerHTML = S.clips.map(c => {
     const chips = (c.entry_ids || []).map(byId).filter(Boolean).map(e =>
       `<span class="chip" data-find="${esc(e.host || e.url || e.username)}">${linkLabel(e.url) ? esc(linkLabel(e.url)) + ' · ' : ''}${esc(e.username ? e.username + ' @ ' : '')}${esc(e.host || e.url || '')}${e.port ? ':' + e.port : ''}</span>`).join('');
-    return `<div class="clip" data-clip="${c.id}"><div class="clip-head"><span>${new Date(c.created).toLocaleString()}</span><span class="proto">${esc(c.source)}</span>${c.from ? `<span class="muted tiny" title="Copied from">from ${esc(c.from)}</span>` : ''}<span>${esc(c.project)}</span>
+    return `<div class="clip" data-clip="${c.id}"><div class="clip-head"><span title="${esc(whenTitle(c.created))}">${fmtTime(c.created)}</span><span class="proto">${esc(c.source)}</span>${c.from ? `<span class="muted tiny" title="Copied from">from ${esc(c.from)}</span>` : ''}<span>${esc(c.project)}</span>
       <span class="spacer"></span><button class="icon more" data-clipmore="${c.id}" title="Copy or delete this capture">⋯</button></div>
       <pre>${maskedText(c.text)}</pre><div class="chips">${chips || '<span class="muted tiny">no hosts or credentials recognised</span>'}</div></div>`;
   }).join('');

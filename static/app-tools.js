@@ -103,7 +103,7 @@ const Git = {
     const q = $('#gitBranchFilter').value.trim().toLowerCase();
     const list = (this.info?.branches || []).filter(b => !q || b.name.toLowerCase().includes(q));
     const row = b => `<div class="br ${b.current ? 'current' : ''} ${(this.ref || this.info.current) === b.name ? 'active' : ''}" data-ref="${esc(b.name)}" title="${esc(b.subject)}">
-      <div class="bn">${esc(b.name)}</div><small>${fmtTime(b.date)} · ${esc(b.author || '')} · ${esc(b.subject || '')}</small></div>`;
+      <div class="bn">${esc(b.name)}</div><small title="${esc(whenTitle(b.date))}">${fmtTime(b.date)} · ${esc(b.author || '')} · ${esc(b.subject || '')}</small></div>`;
     const local = list.filter(b => !b.remote), remote = list.filter(b => b.remote);
     $('#gitBranches').innerHTML = (local.length ? '<div class="br-sep">Local</div>' + local.map(row).join('') : '') +
       (remote.length ? '<div class="br-sep">Remote</div>' + remote.map(row).join('') : '') || '<div class="empty">No branches</div>';
@@ -118,7 +118,7 @@ const Git = {
     } catch (err) { $('#gitLog').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
     const refBadge = r => `<span class="ref ${r.includes('/') && !this.info.branches.some(b => !b.remote && b.name === r) ? 'remote' : ''} ${this.info.branches.some(b => b.name === r) ? '' : 'tag'}">${esc(r)}</span>`;
     $('#gitLog').innerHTML = this.commits.map(c => `<div class="cm ${c.hash === this.selected ? 'active' : ''}" data-c="${c.hash}">
-      <span class="d" title="${esc(new Date(c.date).toLocaleString())}">${fmtDateTime(c.date)}</span><span class="h">${c.short}</span>
+      <span class="d" title="${esc(whenTitle(c.date))}">${fmtTime(c.date)}</span><span class="h">${c.short}</span>
       <span class="s">${(c.refs || []).map(refBadge).join('')}${esc(c.subject)}</span><span class="a" title="${esc(c.email)}">${esc(c.author)}</span></div>`).join('')
       || '<div class="empty">No commits.</div>';
   },
@@ -131,7 +131,7 @@ const Git = {
       const r = await api('GET', `/api/git/commit?path=${encodeURIComponent(this.repo)}&hash=${hash}`);
       const c = r.commit;
       $('#gitDetail').innerHTML = `<div class="cd-head"><h4>${esc(c.subject)}</h4>
-        <span class="muted tiny"><span class="h copy" data-copy="${c.hash}" title="Copy full hash">${c.short}</span> · ${esc(c.author)} &lt;${esc(c.email)}&gt; · ${new Date(c.date).toLocaleString()}${c.parents.length > 1 ? ' · merge' : ''}</span>
+        <span class="muted tiny"><span class="h copy" data-copy="${c.hash}" title="Copy full hash">${c.short}</span> · ${esc(c.author)} &lt;${esc(c.email)}&gt; · <span title="${esc(whenTitle(c.date))}">${fmtTime(c.date)}</span>${c.parents.length > 1 ? ' · merge' : ''}</span>
         ${c.body ? `<pre>${esc(c.body)}</pre>` : ''}</div>
         <div class="cd-files">${r.files.map((f, i) => `<div data-f="${i}"><span class="fs ${f.status}">${f.status}</span>${esc(f.path)} <span class="n">+${f.adds} −${f.dels}</span></div>`).join('')}</div>
         <pre class="diff">${diffHTML(r.patch)}</pre>`;
@@ -149,11 +149,28 @@ const Git = {
   },
 };
 
+// The changes in plain words: one heading per file ("pom.xml — new file"), then the
+// coloured lines. git's own header lines (diff --git, index, ---/+++, modes) are left out.
 function diffHTML(text) {
-  return text.split('\n').map(l => {
-    const cls = l.startsWith('diff --git') ? 'file' : l.startsWith('@@') ? 'hunk' : l.startsWith('+') && !l.startsWith('+++') ? 'add' : l.startsWith('-') && !l.startsWith('---') ? 'del' : '';
-    return `<span class="${cls}">${esc(l) || ' '}</span>`;
-  }).join('');
+  const out = []; let file = null;
+  const head = () => { if (file) out.push(`<span class="file">📄 ${esc(file.name)}${file.what ? ` <span class="fwhat">— ${esc(file.what)}</span>` : ''}</span>`); file = null; };
+  for (const l of text.split('\n')) {
+    const m = l.match(/^diff --git a\/(.*?) b\/(.*)$/);
+    if (m) { head(); file = { name: m[2], what: m[1] !== m[2] ? 'renamed from ' + m[1] : '' }; continue; }
+    if (file) { // still in the header: note what kind of change it is
+      if (/^new file/.test(l)) { file.what = 'new file'; continue; }
+      if (/^deleted file/.test(l)) { file.what = 'deleted'; continue; }
+      if (/^Binary files/.test(l)) { file.what = 'binary file changed'; continue; }
+      if (/^(index |old mode|new mode|similarity|rename |copy |--- |\+\+\+ )/.test(l)) continue;
+      head();
+    }
+    const hunk = l.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+    if (hunk) { out.push(`<span class="hunk">Line ${hunk[2]}${hunk[3].trim() ? ' · ' + esc(hunk[3].trim()) : ''}</span>`); continue; }
+    const cls = l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : '';
+    out.push(`<span class="${cls}">${esc(l) || ' '}</span>`);
+  }
+  head();
+  return out.join('');
 }
 
 $('#gitRepoList').addEventListener('click', e => {
@@ -228,7 +245,7 @@ const Notes = {
           const n = this.notes.find(x => 'note:' + x.id === key) || (await api('GET', '/api/notes')).find(x => 'note:' + x.id === key);
           if (!n) return;
           let lang = 'text'; try { lang = localStorage.getItem('notelang.' + n.id) || 'text'; } catch { /* ignore */ }
-          d = { key, id: n.id, title: n.title || 'Untitled', content: n.body, lang };
+          d = { key, id: n.id, title: n.title || 'Untitled', content: n.body, lang, sketches: n.sketches || [] };
         } else {
           const f = await api('GET', '/api/file?path=' + encodeURIComponent(key.slice(5)));
           // Same file typed differently (quotes, ~, other slashes): reuse its tab.
@@ -252,6 +269,8 @@ const Notes = {
     this.cm.setOption('readOnly', d ? false : 'nocursor');
     $('#langPick').value = d ? d.lang : 'text';
     $('#langPick').disabled = !d;
+    if ($('#noteEmptyHint')) $('#noteEmptyHint').hidden = !!d; // nothing open: say what to do instead of a blank editor
+    if (typeof Scribble !== 'undefined') Scribble.strip(); // ✏️ this note's drawings
     this.renderTabs(); this.status(d ? (d.path || 'Note — saved automatically') : ''); updateCursor();
     if (d) setTimeout(() => { this.cm.refresh(); this.cm.focus(); });
     $$('#noteList .li').forEach(li => li.classList.toggle('active', li.dataset.open === d?.key));

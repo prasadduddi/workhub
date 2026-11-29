@@ -22,24 +22,27 @@ const Recorder = {
   ask(kind) {
     const last = (() => { try { return JSON.parse(localStorage.getItem('recLast2') || '{}'); } catch { return {}; } })();
     return new Promise(done => {
-      const box = Object.assign(document.createElement('dialog'), { className: 'askyes recask' });
-      box.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div>
-        <div class="ask-msg"><b>⏺ Record</b>
-          <div class="recopts">
-            <label><input type="radio" name="reck" value="monitor"> 🖥 Entire screen</label>
-            <label title="One program's window, e.g. PuTTY, FileZilla or Outlook"><input type="radio" name="reck" value="window"> 🪟 One window</label>
-            <label title="No picture: a Google Meet or Teams meeting"><input type="radio" name="reck" value="audio"> 🎙 Sound only (a meeting)</label>
-          </div>
-          <div class="recopts">
-            <label><input type="checkbox" data-snd="mic"> 🎙 My microphone</label>
-            <label title="What you hear: the other people in a call, a video"><input type="checkbox" data-snd="sys"> 🔊 The others in the meeting (the computer’s sound)</label>
-          </div>
-          <div class="recopts">
-            <label title="Written on this PC (nothing is sent anywhere); the recording is then named after the meeting’s topic"><input type="checkbox" data-snd="txt"> 📝 Write a transcript (who said what) and name it after the topic</label>
-          </div>
-          <div class="muted tiny rechint"></div>
-          <span class="muted">On ⏹ Stop it is added to <b>${esc(this.target())}</b>, named with what and when.</span></div>
-        <div class="row end"><button type="button" data-rec="no">Cancel</button><button type="button" class="primary" data-rec="ok">⏺ Start</button></div>`;
+      const box = Object.assign(document.createElement('dialog'), { className: 'recask' });
+      const kindCard = (v, icon, t, sub) => `<label class="rec-kind"><input type="radio" name="reck" value="${v}"><span class="rk-icon">${icon}</span><b>${t}</b><span class="rk-sub">${sub}</span></label>`;
+      const swRow = (key, icon, t, sub) => `<label class="rec-sw"><span class="rs-icon">${icon}</span><span class="rs-text"><b>${t}</b><span>${sub}</span></span><span class="switch"><input type="checkbox" data-snd="${key}"><span></span></span></label>`;
+      box.innerHTML = `<div class="rec-head"><span class="rec-dot"></span><div><h3>Record</h3><div class="rec-dest">Saved to <b>${esc(this.target())}</b> when you stop, named with what and when</div></div></div>
+        <div class="rec-sec">What to record</div>
+        <div class="rec-kinds">
+          ${kindCard('monitor', '🖥', 'Entire screen', 'Everything you see')}
+          ${kindCard('window', '🪟', 'One window', 'One program, e.g. PuTTY or Outlook')}
+          ${kindCard('audio', '🎙', 'Sound only', 'A Teams or Meet call, no picture')}
+        </div>
+        <div class="rec-sec">Sound</div>
+        <div class="rec-list">
+          ${swRow('mic', '🎙', 'My microphone', 'Your voice')}
+          ${swRow('sys', '🔊', 'Computer sound', 'The others in a call, a video')}
+        </div>
+        <div class="rec-sec">After recording</div>
+        <div class="rec-list">
+          ${swRow('txt', '📝', 'Write a transcript', 'Who said what, written on this PC (nothing is sent); the file is named after the topic')}
+        </div>
+        <div class="rechint"></div>
+        <div class="row end rec-foot"><button type="button" data-rec="no">Cancel</button><button type="button" class="rec-start" data-rec="ok"><span class="rec-dot"></span>Start recording</button></div>`;
       document.body.append(box);
       const $b = s => box.querySelector(s), mic = $b('[data-snd=mic]'), sys = $b('[data-snd=sys]'), txt = $b('[data-snd=txt]');
       const k = kind || last.kind || 'monitor';
@@ -49,12 +52,12 @@ const Recorder = {
       const hint = () => {
         const k = $b('[name=reck]:checked').value;
         txt.disabled = !mic.checked && !sys.checked; // nothing to write down without sound
-        txt.closest('label').classList.toggle('muted', txt.disabled);
+        txt.closest('label').classList.toggle('off', txt.disabled);
         $b('.rechint').innerHTML = (k === 'audio'
           ? (sys.checked ? this.othersHelp() : 'Only your microphone is recorded.')
           : 'Next, pick the ' + (k === 'window' ? 'window' : 'screen') + ' in the list that opens, then press Share. ' +
             (sys.checked ? (k === 'window' ? 'The others’ voices don’t come with one window — pick the meeting’s tab or Entire screen. ' : this.othersHelp()) : '')) +
-          (mic.checked || sys.checked ? ' <b>Recording a call? Tell the others first.</b>' : '');
+          (mic.checked || sys.checked ? '<div class="rec-warn">Recording a call? Tell the others first.</div>' : '');
       };
       defaults(k); hint();
       box.addEventListener('change', e => { if (e.target.name === 'reck') defaults(e.target.value); hint(); });

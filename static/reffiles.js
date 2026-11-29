@@ -6,6 +6,7 @@
 // reference-deleted. Nothing is ever erased.
 
 const Ref = {
+  multi: new Set(), anchor: '', clip: null, // the selection (Ctrl / Shift+click) and Cut / Copy
   items: [], root: '', sel: (() => { try { return localStorage.getItem('refSel') || ''; } catch { return ''; } })(),
   open: new Set((() => { try { return JSON.parse(localStorage.getItem('refOpen') || '[]'); } catch { return []; } })()),
   hits: null, cm: null, loaded: '', dirty: false,
@@ -42,7 +43,7 @@ const Ref = {
     if (this.hits) { show = new Set(); for (const h of this.hits) for (let p = h; p; p = this.parent(p)) show.add(p); }
     const walk = (p, d) => this.kids(p).filter(i => !show || show.has(i.path)).map(i => {
       const open = i.dir && (show ? true : this.open.has(i.path)), n = i.dir ? this.items.filter(x => !x.dir && x.path.startsWith(i.path + '/')).length : 0;
-      return `<div class="tnode rnode ${i.dir ? 'folder' : 'item'} ${i.path === this.sel ? 'sel' : ''} ${this.hits?.includes(i.path) ? 'hit' : ''}" draggable="true" data-rp="${esc(i.path)}" style="padding-left:${8 + d * 14}px" title="${esc(i.missing ? 'Not found: ' + i.link : i.link ? 'Linked to ' + i.link : i.path)}">
+      return `<div class="tnode rnode ${i.dir ? 'folder' : 'item'} ${i.path === this.sel || this.multi.has(i.path) ? 'sel' : ''} ${this.clip?.mode === 'cut' && this.clip.paths.includes(i.path) ? 'cut' : ''} ${this.hits?.includes(i.path) ? 'hit' : ''}" draggable="true" data-rp="${esc(i.path)}" style="padding-left:${8 + d * 14}px" title="${esc(i.missing ? 'Not found: ' + i.link : i.link ? 'Linked to ' + i.link : i.path)}">
         <span class="tw">${i.dir ? (open ? '▾' : '▸') : ''}</span>${this.icon(i)} <span class="nm ${i.linked ? 'linked' : ''} ${i.missing ? 'missing' : ''}">${esc(this.base(i.path))}</span>${i.dir ? `<span class="n">${n || ''}</span>` : ''}${i.dir && !i.link && !i.linked ? '<button class="radd" data-radd title="Add a sub-folder, file or link to a path here">+</button>' : ''}</div>` + (open ? walk(i.path, d + 1) : '');
     }).join('');
     $('#refTree').innerHTML = walk('', 0) || `<div class="empty">${this.hits ? 'Nothing matches.' : 'No folders yet. Press <b>+</b>.'}</div>`;
@@ -53,6 +54,7 @@ const Ref = {
   renderDetail() {
     if (this.sel && !this.item(this.sel)) this.sel = ''; // removed outside QuietSignal
     const el = $('#refDetail'), p = this.sel;
+    if (this.multi.size > 1) return this.renderMulti(el);
     if (this.isDir(p)) {
       if (this.cm) { this.cm = null; this.loaded = ''; }
       const kids = this.kids(p), it = this.item(p) || {}, inside = it.linked;
@@ -61,10 +63,10 @@ const Ref = {
           <label class="btnlike">Upload files…<input type="file" multiple hidden data-rup></label>
           <button data-ra="link" title="Show a folder or file from anywhere on this PC here, without copying it">🔗 Link to a path…</button>`}
           <button data-ra="reveal" title="Open this folder in Explorer">Open in Explorer</button>
-          ${!p || inside ? '' : it.link ? '<button data-ra="rename">Rename link</button><button data-ra="delete" class="danger" title="Removes only the link — your files stay where they are">Remove link</button>' : '<button data-ra="rename">Rename</button><button data-ra="delete" class="danger">Delete</button>'}</div>
+          ${!p || inside ? '' : it.link ? '<button data-ra="rename">Rename link</button><button data-ra="delete" class="danger" title="Removes only the link — your files stay where they are">Remove link</button>' : '<button data-ra="rename">Rename</button><button data-ra="delete" class="danger">🗑 Delete</button>'}</div>
         ${this.linkNote(it)}
         <div class="gsec rdrop">${kids.map(i => `<div class="grow rrow" data-rp="${esc(i.path)}">${this.icon(i)} <span class="link">${esc(this.base(i.path))}</span><span class="spacer"></span>
-            <span class="muted tiny">${i.dir ? '' : fmtSize(i.size) + ' · '}${esc(fmtDateTime(i.mod))}</span></div>`).join('')
+            <span class="muted tiny">${i.dir ? '' : fmtSize(i.size) + ' · '}<span title="${esc(whenTitle(i.mod))}">${esc(fmtTime(i.mod))}</span></span></div>`).join('')
           || '<div class="muted tiny">Empty folder.</div>'}
           ${inside || it.link ? '' : '<div class="muted tiny" style="margin-top:10px">Drop files or whole folders here (or onto a folder on the left) to keep a copy. Files with the same name are kept side by side, never overwritten. To use files where they already are, use <b>🔗 Link to a path…</b> instead.</div>'}</div>`;
       return;
@@ -74,8 +76,8 @@ const Ref = {
     const json = /\.(json|jsonc|avsc)$/i.test(p);
     el.innerHTML = `<div class="ghead"><h3>${this.icon(it)} ${esc(this.base(p))}</h3><span class="muted tiny">${esc(p)} · ${fmtSize(it.size)} · ${esc(fmtDateTime(it.mod))}</span><span class="spacer"></span>
         ${this.isText(p) ? '<button class="primary" data-ra="save" title="Ctrl+S">Save</button>' : ''}
-        <button data-ra="openfile" title="Open it in its default program (Word, Excel, Notepad…)">↗ Open</button><a class="btnlike" href="${this.url(p, 1)}">Download</a><button data-ra="history">Older copies</button>
-        <button data-ra="reveal">Open in Explorer</button>${it.linked ? '' : it.link ? '<button data-ra="rename">Rename link</button><button data-ra="delete" class="danger" title="Removes only the link — the file stays where it is">Remove link</button>' : '<button data-ra="rename">Rename</button><button data-ra="delete" class="danger">Delete</button>'}</div>
+        <button data-ra="openfile" title="Open it in its default program (Word, Excel, Notepad…)">↗ Open</button><a class="btnlike" href="${this.url(p, 1)}">Download</a><button class="icon" data-ramore title="More: older copies, Open in Explorer, rename, delete" aria-label="More">⋯</button>
+        <span class="ra-more" hidden><button data-ra="history">🕘 Older copies</button><button data-ra="reveal">📂 Open in Explorer</button>${it.linked ? '' : it.link ? '<button data-ra="rename">✎ Rename link</button><button data-ra="delete" title="Removes only the link — the file stays where it is">🗑 Remove link</button>' : '<button data-ra="rename">✎ Rename</button><button data-ra="delete">🗑 Delete</button>'}</span></div>
       ${this.linkNote(it)}
       ${json ? `<div class="row" style="margin-bottom:6px"><button data-rjson="format">Format</button><button data-rjson="check">Check JSON</button>
         <select id="refSchema" title="Schema to validate against">${this.schemas(p).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('') || '<option value="">(no schema found)</option>'}</select>
@@ -134,7 +136,8 @@ const Ref = {
   async okToLeave() { return !this.dirty || await askYes(`${this.base(this.loaded)} has unsaved changes. Discard them?`); },
 
   async select(p) {
-    if (p === this.sel) return;
+    this.multi = new Set(p ? [p] : []); this.anchor = p;
+    if (p === this.sel) return this.render();
     if (!await this.okToLeave()) return;
     this.dirty = false; this.sel = p; this.persist(); this.render();
   },
@@ -300,41 +303,23 @@ $('#refTree').addEventListener('click', async e => {
       ['📁 New sub-folder…', () => Ref.newFolder()], ['📄 New file…', () => Ref.newFile()],
       ['🔗 Link to a folder or file path…', () => Ref.linkPath()]]));
   }
-  if (Ref.isDir(p) && (e.target.closest('.tw') || p === Ref.sel)) { Ref.open.has(p) ? Ref.open.delete(p) : Ref.open.add(p); Ref.persist(); return Ref.render(); }
+  if (Ref.isDir(p) && (e.target.closest('.tw') || p === Ref.sel)) { if (p === Ref.sel) { Ref.multi = new Set([p]); Ref.anchor = p; } Ref.open.has(p) ? Ref.open.delete(p) : Ref.open.add(p); Ref.persist(); return Ref.render(); }
   if (Ref.isDir(p)) Ref.open.add(p);
   Ref.select(p);
 });
-// Ctrl+click a second file or folder: compare it with the selected one.
+// Windows-style selection: Ctrl+click adds / removes, Shift+click selects a range (no compare by itself any more)
 $('#refTree').addEventListener('click', e => {
-  if (!(e.ctrlKey || e.metaKey)) return;
+  if (!(e.ctrlKey || e.metaKey || e.shiftKey) || e.target.closest('[data-radd]')) return;
   const n = e.target.closest('[data-rp]'); if (!n) return;
-  const first = Compare.pick || Ref.sel, second = n.dataset.rp;
-  if (!first || first === second) return;
   e.stopImmediatePropagation(); e.preventDefault();
-  Compare.pick = null;
-  Compare.open(Compare.ref(first), Compare.ref(second));
+  Ref.pickMore(n.dataset.rp, e.shiftKey);
 }, true);
 $('#refCompare').onclick = () => Compare.chooser(Compare.pick || Ref.sel || '');
 $('#refTree').addEventListener('contextmenu', e => {
   const n = e.target.closest('[data-rp]'); e.preventDefault();
-  if (n) Ref.select(n.dataset.rp);
-  const it = n && Ref.item(n.dataset.rp);
-  const openIt = it && !it.dir && !it.missing ? [['↗ Open (in its default program)', () => api('POST', '/api/ref/open', { path: it.path }).then(r => toast('Opening ' + r.path.split(/[\\/]/).pop())).catch(err => toast(err.message, true))], '-'] : [];
-  const items = it?.linked ? [...openIt, ['Open in Explorer', () => api('POST', '/api/ref/reveal', { path: Ref.sel })]]
-    : [...openIt, ['+ New folder here', () => Ref.newFolder()], ['+ New file here', () => Ref.newFile()], ['🔗 Link to a path here…', () => Ref.linkPath()], ['Open in Explorer', () => api('POST', '/api/ref/reveal', { path: Ref.sel })]];
-  if (it && !it.missing) {
-    const pk = Compare.pick, label = p => p.split('/').pop();
-    items.push('-');
-    if (pk && pk !== it.path) items.push([`⇆ Compare with “${label(pk)}”`, () => { Compare.pick = null; Compare.open(Compare.ref(pk), Compare.ref(it.path)); }]);
-    items.push(['⇆ Select for compare', () => { Compare.pick = it.path; toast(`“${label(it.path)}” selected — right-click another ${it.dir ? 'folder' : 'file'} → Compare with…, or Ctrl+click it`); }],
-      [`⇆ Compare with a ${it.dir ? 'folder' : 'file'} on this PC…`, async () => {
-        const r = await api('POST', it.dir ? '/api/local/pick' : '/api/local/pickfile', { key: it.dir ? 'ref-compare-folder' : 'ref-compare-file' }).catch(err => (toast(err.message, true), {}));
-        if (r.ok) Compare.open(Compare.ref(it.path), Compare.local(r.path));
-      }]);
-  }
-  if (it?.link) items.push('-', ['Rename link', () => Ref.rename()], ['Remove link (files stay)', () => Ref.remove()]);
-  else if (n && !it?.linked) items.push('-', ['Rename', () => Ref.rename()], ['Delete', () => Ref.remove()]);
-  Tree.showMenu(e, items);
+  if (n && !Ref.multi.has(n.dataset.rp)) Ref.select(n.dataset.rp); // right-click outside the selection: just that one
+  if (!n) Ref.select('');
+  setTimeout(() => Tree.showMenu(e, Ref.menuItems()));
 });
 $('#refDetail').addEventListener('click', e => {
   const row = e.target.closest('.rrow'); if (row) { const p = row.dataset.rp; Ref.open.add(Ref.parent(p)); if (Ref.isDir(p)) Ref.open.add(p); return Ref.select(p); }
@@ -371,3 +356,131 @@ for (const zone of [$('#refTree'), $('#refDetail')]) {
 }
 $('#refTree').addEventListener('dragstart', e => { const n = e.target.closest('[data-rp]'); if (n) e.dataTransfer.setData('text/x-ref', n.dataset.rp); });
 window.addEventListener('beforeunload', e => { if (Ref.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// ⋯ beside Save / Open / Download: the rarer file actions in a menu (they took a second row of buttons)
+$('#refDetail')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-ramore]'); if (!b) return;
+  const r = b.getBoundingClientRect(), list = [...b.parentElement.querySelectorAll('.ra-more [data-ra]')];
+  setTimeout(() => Tree.showMenu({ clientX: r.right - 220, clientY: r.bottom + 4 }, list.flatMap((x, i) => [...(x.dataset.ra === 'delete' && i ? ['-'] : []), [x.textContent, () => x.click()]])));
+});
+
+// ---- Windows-style selection, Cut / Copy / Paste, Move to, Delete, Compare ----
+Object.assign(Ref, {
+  shown() { return [...$('#refTree').querySelectorAll('[data-rp]')].map(x => x.dataset.rp); }, // the rows as they are on screen
+  picked() { return this.multi.size ? [...this.multi] : this.sel ? [this.sel] : []; },
+  pickMore(p, range) {
+    if (!this.multi.size && this.sel) this.multi.add(this.sel);
+    if (range && this.anchor) {
+      const rows = this.shown(), a = rows.indexOf(this.anchor), b = rows.indexOf(p);
+      if (a >= 0 && b >= 0) this.multi = new Set(rows.slice(Math.min(a, b), Math.max(a, b) + 1));
+    } else {
+      this.multi.has(p) ? this.multi.delete(p) : this.multi.add(p);
+      this.anchor = p;
+    }
+    if (this.multi.size === 1) { const only = [...this.multi][0]; this.sel = only; this.persist(); }
+    else if (this.multi.size === 0) this.sel = '';
+    this.render();
+  },
+  // where a paste goes: the folder right-clicked / selected, or the folder a selected file is in
+  pasteDir() { const p = this.sel; return !p ? '' : this.isDir(p) && !this.item(p)?.link ? p : this.parent(p); },
+  canCompare(list) { return list.length === 2 && list.every(p => this.item(p) && !this.item(p).missing) && this.isDir(list[0]) === this.isDir(list[1]); },
+  cut(list = this.picked()) { if (!list.length) return; if (list.some(p => this.item(p)?.linked)) return toast('Files inside a linked folder can only be copied, not cut — move them in Explorer', true); this.clip = { mode: 'cut', paths: list }; this.render(); toast(`✂ ${this.count(list)} cut — right-click a folder → Paste (Ctrl+V)`); },
+  copy(list = this.picked()) { if (!list.length) return; this.clip = { mode: 'copy', paths: list }; this.render(); toast(`📋 ${this.count(list)} copied — right-click a folder → Paste (Ctrl+V)`); },
+  // a name in dir that isn't taken: "name.ext", else "name (2).ext" … (as a copy gets; nothing is replaced)
+  freeName(dir, base) {
+    const dot = base.lastIndexOf('.'), stem = dot > 0 ? base.slice(0, dot) : base, ext = dot > 0 ? base.slice(dot) : '';
+    for (let i = 1; ; i++) { const p = this.join(dir, i === 1 ? base : `${stem} (${i})${ext}`); if (!this.item(p)) return p; }
+  },
+  count(list) { return list.length === 1 ? `“${this.base(list[0])}”` : `${list.length} items`; },
+  async paste(dir = this.pasteDir()) {
+    const c = this.clip; if (!c) return;
+    if (this.item(dir)?.linked || this.item(dir)?.link) return toast('Paste into one of your own folders — linked folders are only shown here', true);
+    let done = 0; const errs = [];
+    for (const p of c.paths) {
+      try {
+        if (c.mode === 'copy') await api('POST', '/api/ref/copy', { from: p, to_dir: dir });
+        else { if (this.parent(p) === dir) continue; await api('POST', '/api/ref/move', { from: p, to: this.freeName(dir, this.base(p)) }); }
+        done++;
+      } catch (err) { errs.push(`${this.base(p)}: ${err.message}`); }
+    }
+    if (c.mode === 'cut') this.clip = null; // moved: nothing left to paste
+    if (dir) this.open.add(dir);
+    this.multi = new Set(); this.loaded = ''; this.persist(); await this.load();
+    errs.length ? toast(`${done ? `${c.mode === 'copy' ? 'Copied' : 'Moved'} ${done}. ` : ''}${errs.join(' · ')}`, true) : toast(`${c.mode === 'copy' ? '📋 Copied' : '✂ Moved'} ${done} into ${dir || 'All folders'}`);
+  },
+  async moveMany(list = this.picked()) {
+    if (list.some(p => this.item(p)?.linked)) return toast('Files inside a linked folder can only be copied — move them in Explorer', true);
+    const dir = await this.pickFolder(`Move ${this.count(list)} to…`, list); if (dir === null) return;
+    this.clip = { mode: 'cut', paths: list }; await this.paste(dir);
+  },
+  async removeMany(list = this.picked()) {
+    if (list.length === 1) { this.sel = list[0]; return this.remove(); }
+    if (list.some(p => this.item(p)?.linked)) return toast('Files inside a linked folder are not deleted from here — use Explorer', true);
+    if (!await askYes(`Delete these ${list.length} items (folders with everything in them)?\n\n${list.slice(0, 8).map(p => '• ' + p).join('\n')}${list.length > 8 ? '\n…' : ''}\n\nThey are moved to "reference-deleted" in your data folder, so they can still be recovered.`)) return;
+    const errs = [];
+    for (const p of list.filter(p => !list.some(q => q !== p && p.startsWith(q + '/')))) { // a folder takes what is inside it
+      try { await api('DELETE', '/api/ref/file?path=' + encodeURIComponent(p)); } catch (err) { errs.push(`${this.base(p)}: ${err.message}`); }
+    }
+    this.multi = new Set(); this.sel = ''; this.loaded = ''; this.dirty = false; this.persist(); await this.load();
+    errs.length ? toast(errs.join(' · '), true) : toast(`🗑 Deleted ${list.length} items (kept in reference-deleted)`);
+  },
+  compareMany(list = this.picked()) { if (this.canCompare(list)) Compare.open(Compare.ref(list[0]), Compare.ref(list[1])); },
+  // a list of your folders to choose from (QuietSignal's own box)
+  pickFolder(title, moving = []) {
+    const dirs = ['', ...this.items.filter(i => i.dir && !i.linked && !i.link && !moving.some(m => i.path === m || i.path.startsWith(m + '/'))).map(i => i.path)].sort((a, b) => a.localeCompare(b));
+    return new Promise(done => {
+      const d = Object.assign(document.createElement('dialog'), { className: 'askyes refpick' });
+      d.innerHTML = `<div class="ask-head"><span class="ask-logo">Q</span>QuietSignal</div><h3>${esc(title)}</h3>
+        <input type="search" class="rp-find" placeholder="Find a folder"><div class="rp-list">${dirs.map(p => `<button type="button" data-to="${esc(p)}" style="padding-left:${10 + (p ? p.split('/').length - 1 : 0) * 14}px">📁 ${esc(p ? this.base(p) : 'All folders (top)')}</button>`).join('')}</div>
+        <div class="row end"><button type="button" data-to-cancel>Cancel</button></div>`;
+      document.body.append(d);
+      const finish = v => { d.close(); d.remove(); done(v); };
+      d.addEventListener('click', e => { if (e.target.closest('[data-to-cancel]')) return finish(null); const b = e.target.closest('[data-to]'); if (b) finish(b.dataset.to); });
+      d.addEventListener('cancel', e => { e.preventDefault(); finish(null); });
+      d.querySelector('.rp-find').addEventListener('input', e => { const q = e.target.value.toLowerCase(); d.querySelectorAll('[data-to]').forEach(b => { b.hidden = q && !b.dataset.to.toLowerCase().includes(q); }); });
+      d.showModal(); d.querySelector('.rp-find').focus();
+    });
+  },
+  menuItems() {
+    const list = this.picked(), it = list.length === 1 ? this.item(list[0]) : null, n = list.length;
+    const anyLinked = list.some(p => this.item(p)?.linked), clip = this.clip;
+    const pasteTo = this.pasteDir(), pasteHere = clip && !this.item(pasteTo)?.linked && !this.item(pasteTo)?.link
+      ? [[`📋 Paste ${clip.paths.length > 1 ? clip.paths.length + ' items' : '“' + this.base(clip.paths[0]) + '”'} into ${pasteTo ? this.base(pasteTo) : 'All folders'}\tCtrl+V`, () => this.paste()]] : [];
+    if (!n) return [...pasteHere, ...(pasteHere.length ? ['-'] : []), ['📁 New folder…', () => this.newFolder()], ['📄 New file…', () => this.newFile()], ['🔗 Link to a path…', () => this.linkPath()]];
+    const items = [];
+    if (it && !it.dir && !it.missing) items.push(['↗ Open (in its default program)', () => api('POST', '/api/ref/open', { path: it.path }).then(r => toast('Opening ' + r.path.split(/[\\/]/).pop())).catch(err => toast(err.message, true))]);
+    if (this.canCompare(list)) items.push([`⇆ Compare these two ${this.isDir(list[0]) ? 'folders' : 'files'}`, () => this.compareMany(list)]);
+    if (items.length) items.push('-');
+    if (!anyLinked) items.push([`✂ Cut${n > 1 ? ` (${n})` : ''}\tCtrl+X`, () => this.cut(list)]);
+    items.push([`📋 Copy${n > 1 ? ` (${n})` : ''}\tCtrl+C`, () => this.copy(list)], ...pasteHere);
+    if (!anyLinked) items.push([`📂 Move to…`, () => this.moveMany(list)]);
+    items.push('-');
+    if (it && !it.dir) items.push([`⇆ Compare with a file on this PC…`, async () => { const r = await api('POST', '/api/local/pickfile', { key: 'ref-compare-file' }).catch(err => (toast(err.message, true), {})); if (r.ok) Compare.open(Compare.ref(it.path), Compare.local(r.path)); }]);
+    if (it?.dir) items.push(['📁 New folder here…', () => this.newFolder()], ['📄 New file here…', () => this.newFile()], ['🔗 Link to a path here…', () => this.linkPath()]);
+    if (n === 1) items.push(['📂 Open in Explorer', () => api('POST', '/api/ref/reveal', { path: list[0] })]);
+    if (it?.link) items.push('-', ['✎ Rename link…\tF2', () => this.rename()], ['🗑 Remove link (files stay)', () => this.remove()]);
+    else if (!anyLinked) items.push('-', ...(n === 1 ? [['✎ Rename…\tF2', () => this.rename()]] : []), [`🗑 Delete${n > 1 ? ` (${n})` : ''}\tDel`, () => this.removeMany(list)]);
+    return items;
+  },
+  renderMulti(el) {
+    const list = this.picked(), files = list.filter(p => !this.isDir(p)).length, size = list.reduce((t, p) => t + (this.item(p)?.size || 0), 0);
+    el.innerHTML = `<div class="ghead"><h3>${list.length} items selected</h3><span class="muted tiny">${files} file${files === 1 ? '' : 's'}, ${list.length - files} folder${list.length - files === 1 ? '' : 's'}${files ? ' · ' + fmtSize(size) : ''}</span></div>
+      <div class="row ref-multi">${this.canCompare(list) ? `<button class="primary" data-rm="compare">⇆ Compare these two</button>` : ''}<button data-rm="cut">✂ Cut</button><button data-rm="copy">📋 Copy</button><button data-rm="move">📂 Move to…</button><button data-rm="delete" class="danger">🗑 Delete</button></div>
+      <div class="gsec">${list.map(p => `<div class="grow">${this.icon(this.item(p) || { dir: this.isDir(p) })} ${esc(p)}</div>`).join('')}</div>
+      <p class="muted tiny">Ctrl+click adds or removes one · Shift+click selects a range · right-click for more · Ctrl+C / Ctrl+X / Ctrl+V · Del</p>`;
+  },
+});
+$('#refDetail').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  ({ compare: () => Ref.compareMany(), cut: () => Ref.cut(), copy: () => Ref.copy(), move: () => Ref.moveMany(), delete: () => Ref.removeMany() })[b.dataset.rm]?.();
+});
+// the keys Explorer uses, while the Folders page is open and you aren't typing
+document.addEventListener('keydown', e => {
+  if (!$('#view-ref')?.classList.contains('active') || e.target.closest?.('input, textarea, select, [contenteditable="true"], .CodeMirror, dialog[open]')) return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  const act = mod && k === 'c' ? () => Ref.copy() : mod && k === 'x' ? () => Ref.cut() : mod && k === 'v' ? () => Ref.paste()
+    : mod && k === 'a' ? () => { Ref.multi = new Set(Ref.shown()); Ref.render(); } : !mod && k === 'delete' ? () => Ref.removeMany()
+    : !mod && k === 'f2' ? () => Ref.rename() : k === 'escape' && (Ref.clip || Ref.multi.size > 1) ? () => { Ref.clip = null; Ref.select(Ref.sel); } : null;
+  if (act) { e.preventDefault(); act(); }
+});
+

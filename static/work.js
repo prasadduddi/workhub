@@ -157,9 +157,11 @@ const Work = {
     const q = ($('#workSearch')?.value || '').trim().toLowerCase();
     const archived = this.list.filter(w => w.archived).length;
     const items = [...this.list].sort((a, b) => (b.general && !b.archived) - (a.general && !a.archived) || new Date(b.updated) - new Date(a.updated)).filter(w => (this.showArchived || !w.archived || w.id === this.current?.id) && (!q || q.split(/\s+/).every(t => w.title.toLowerCase().includes(t)) || (this.found?.q === q && !!this.found.ids[w.id])));
+    // no badge (status, archived, default, unread, fold)? then the row would hold only ☆ — float it in the corner instead of leaving a blank line
+    const bare = (w, kids) => !kids && !threadStatusHTML(w) && !w.archived && !w.general && !w.unread;
     const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread ? 'unread' : ''} ${lvl ? 'sub' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
-      <div class="tli-top">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${threadStatusHTML(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
-      <b>${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira && !w.title.toUpperCase().includes(w.jira) ? `◆ ${esc(w.jira)} · ` : ''}${fmtTime(w.updated)}${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
+      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${threadStatusHTML(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
+      <b>${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira && !w.title.toUpperCase().includes(w.jira) ? `◆ ${esc(w.jira)} · ` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
     // sub-threads under their thread (a thread whose parent isn't in this section starts its own branch)
     const tree = list => {
       const ids = new Set(list.map(w => w.id)), kids = {};
@@ -304,15 +306,15 @@ const Work = {
     $('#taskMain').innerHTML = `
       <div class="thead">
         <button class="icon tstar ${w.starred ? 'on' : ''}" data-tact="star" title="${w.starred ? 'Unstar' : 'Star'} — starred threads are listed first">${w.starred ? '★' : '☆'}</button>
-        <input id="workTitle" class="wtitle" value="${esc(w.title)}" placeholder="Thread name">
+        <input id="workTitle" class="wtitle" value="${esc(w.title)}" title="${esc(w.title)}" placeholder="Thread name">
         <select id="workStatus">${STATUSES.map(([v, l]) => `<option value="${v}" ${w.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
  ${this.jiraChip(w)}
-        <button data-tact="capture" class="${capturing ? 'rec' : ''}" title="${capturing ? 'Recording: everything Watch clipboard captures is posted here — click to stop' : 'While on, everything Watch clipboard captures is also posted here'}">${capturing ? '<span class="recdot"></span>Capturing here' : '📥 Capture here'}</button>
+        <button data-tact="capture" class="${capturing ? 'rec' : ''}" title="${capturing ? 'Recording: everything Watch clipboard captures is posted here — click to stop' : 'While on, everything Watch clipboard captures is also posted here'}">${capturing ? '<span class="recdot"></span><span class="nlbl">Capturing here</span>' : '📥<span class="nlbl"> Capture here</span>'}</button>
         <span class="spacer"></span>
         ${typeof Popout !== 'undefined' && !Popout.me ? `<button data-tact="popone" class="icon winbtn" aria-label="Open this thread in a new window" title="Open only this thread in a new window — no thread list (Dock back puts it back)">${ICON_NEWWIN}</button>` : ''}
-        <button data-tact="word" title="Open the Word copy (kept in the work-items folder)">Open in Word</button>
-        <button type="button" id="torder" class="torder" title="Order of the messages in this thread — click to switch (other threads stay oldest first)">${this.newestFirst() ? '↓ Newest first' : '↑ Oldest first'}</button>
-        <div class="tfind"><input id="tfindIn" type="search" placeholder="🔍 Search this thread (Ctrl+F)" value="${esc(this.find.q)}" autocomplete="off"><span id="tfindN" class="muted tiny"></span><button type="button" class="icon" data-tfind="prev" title="Previous (Shift+Enter)">▲</button><button type="button" class="icon" data-tfind="next" title="Next (Enter)">▼</button><label class="tiny tfind-only" title="Hide the messages that don't match"><input type="checkbox" id="tfindOnly" ${this.find.only ? 'checked' : ''}> only matches</label></div>
+        <button data-tact="word" title="Open the Word copy (kept in the work-items folder)">📄<span class="nlbl"> Open in Word</span></button>
+        <button type="button" id="torder" class="torder" title="Order of the messages in this thread — click to switch (other threads stay oldest first)">${this.newestFirst() ? '↓<span class="nlbl"> Newest first</span>' : '↑<span class="nlbl"> Oldest first</span>'}</button>
+        <div class="tfind"><input id="tfindIn" type="search" placeholder="🔍 Find in thread" title="Find in this thread (Ctrl+F)" value="${esc(this.find.q)}" autocomplete="off"><span id="tfindN" class="muted tiny"></span><button type="button" class="icon" data-tfind="prev" title="Previous (Shift+Enter)">▲</button><button type="button" class="icon" data-tfind="next" title="Next (Enter)">▼</button><label class="tiny tfind-only" title="Hide the messages that don't match"><input type="checkbox" id="tfindOnly" ${this.find.only ? 'checked' : ''}> only matches</label></div>
         <button data-tact="more" class="icon more" title="More">⋯</button>
       </div>
       ${w.archived ? `<div class="tarch-bar">🗄 This thread is archived (hidden from the list). <button class="icon" data-tact="unarchive">Unarchive</button></div>` : ''}
@@ -324,7 +326,7 @@ const Work = {
           <div class="tcompose">
             <button id="tplus" type="button" class="tplus" title="Attach — copied text or a script as a file, or files from this PC">+</button>
             <div class="tcol">${FMT_BAR}
-              <div id="tbox" class="tbox" contenteditable="true" spellcheck="true" data-placeholder="Message ${esc(w.title)}" title="Enter posts · Shift+Enter new line · ↑ edits your last post · *bold* _italic_ \`code\` :emoji: · * or - then a space starts a list · paste screenshots, drop files, Outlook emails or Word documents"></div>
+              <div id="tbox" class="tbox" contenteditable="true" spellcheck="true" data-placeholder="Message ${esc(w.title)}" title="Enter posts · Shift+Enter new line · ↑ edits your last post · *bold* _italic_ \`code\` :emoji: · * or - then a space starts a list · paste screenshots, drop files, Outlook emails, Word documents or .md files"></div>
             </div>
             <button id="tsend" class="primary" title="Post (Enter)">Post</button>
           </div>
@@ -681,25 +683,26 @@ const linkHTML = u => { const label = linkLabel(u); return `${label ? `<b>${esc(
 setTimeout(() => Work.loadList().then(() => { if ($('#search').value.trim()) renderBoard(); }), 0); // small now: at once
 setInterval(() => Work.loadList(), 5 * 60 * 1000);
 
-// Word documents → threads (one each); the first one opens.
+// Word documents and Markdown files → threads (one each); the first one opens.
+const DOC_FILE = /\.(docx?|md|markdown)$/i, DOC_ACCEPT = '.docx,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown';
 Work.importWord = async files => {
-  files = [...files].filter(f => /\.docx?$/i.test(f.name));
-  if (!files.length) return toast('Pick Word documents (.docx)', true);
+  files = [...files].filter(f => DOC_FILE.test(f.name));
+  if (!files.length) return toast('Pick Word documents (.docx) or Markdown files (.md)', true);
   const fd = new FormData(); files.forEach(f => fd.append('file', f, f.name));
-  toast(`Importing ${files.length} document(s)…`);
+  toast(`Importing ${files.length} file(s)…`);
   const r = await fetch('/api/work/import', { method: 'POST', body: fd }).then(x => x.json()).catch(err => ({ problems: [err.message] }));
   const made = r.threads || [];
   await Work.loadList();
   if (made.length) await Work.open(made[0].id);
   if (r.problems?.length) toast(`${made.length ? `Imported ${made.length}. ` : ''}${r.problems.join(' · ')}`, true);
-  else toast(`Imported ${made.length} document(s) as task threads`);
+  else toast(`Imported ${made.length} file(s) as task threads`);
 };
 
-// Word documents → messages in the open thread (one each), formatting kept.
+// Word documents and Markdown files → messages in the open thread (one each), formatting kept.
 Work.importInto = async files => {
   const w = Work.current; if (!w) return;
-  files = [...files].filter(f => /\.docx?$/i.test(f.name));
-  if (!files.length) return toast('Pick Word documents (.docx)', true);
+  files = [...files].filter(f => DOC_FILE.test(f.name));
+  if (!files.length) return toast('Pick Word documents (.docx) or Markdown files (.md)', true);
   const fd = new FormData(); files.forEach(f => fd.append('file', f, f.name));
   toast(`Adding ${files.length} document(s) to the thread…`);
   const r = await fetch(`/api/work/${w.id}/import`, { method: 'POST', body: fd }).then(x => x.json()).catch(err => ({ problems: [err.message] }));
@@ -707,10 +710,10 @@ Work.importInto = async files => {
   if (n && Work.current?.id === w.id) { Work.current = await api('GET', '/api/work/' + w.id); Work.render(true); }
   if (n) Work.loadList();
   if (r.problems?.length) toast(`${n ? `Added ${n}. ` : ''}${r.problems.join(' · ')}`, true);
-  else toast(`📄 Added ${n} document${n > 1 ? 's' : ''} to the thread`);
+  else toast(`📄 Added ${n} file${n > 1 ? 's' : ''} to the thread`);
 };
 Work.pickInto = () => {
-  const inp = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const inp = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: DOC_ACCEPT });
   inp.onchange = () => Work.importInto(inp.files);
   inp.click();
 };
@@ -849,7 +852,7 @@ page.addEventListener('click', async e => {
   if (act === 'more') {
     const r = e.target.closest('[data-tact]').getBoundingClientRect();
     return setTimeout(() => Tree.showMenu({ clientX: r.left - 160, clientY: r.bottom }, [
-      ['📄 Add a Word document to this thread…', () => Work.pickInto()],
+      ['📄 Add a Word or Markdown (.md) file to this thread…', () => Work.pickInto()],
       '-',
       ['📥 Add from Teams…', () => Teams.addFrom()],
       '-',
@@ -861,11 +864,11 @@ page.addEventListener('click', async e => {
         try { const r = await api('POST', `/api/work/${w.id}/markdown?what=copy`); await copyText(r.markdown, 'Thread copied as Markdown — paste it into Jira, Confluence or Teams'); }
         catch (err) { toast(err.message, true); }
       }],
+      ['📂 Open the work-items folder', () => api('POST', `/api/work/${w.id}/word?what=folder`).catch(err => toast(err.message, true))],
       '-',
       [w.archived ? '↩ Unarchive thread' : '🗄 Archive thread (hide from the list)', () => Work.archive(w, !w.archived)],
       '-',
-      ['Open the work-items folder', () => api('POST', `/api/work/${w.id}/word?what=folder`).catch(err => toast(err.message, true))],
-      ['Delete this thread…', async () => {
+      ['🗑 Delete this thread…', async () => {
         if (!await askYes(`Delete the thread "${w.title}" and everything in it?\n\nIt goes to the 🗑 Recycle bin (File menu) for 30 days.`)) return;
         if (w.id === S.settings.active_thread) await saveSettings({ active_thread: '' });
         await api('DELETE', '/api/work/' + w.id); Work.current = null; await Work.loadList(); Work.show();
@@ -1032,8 +1035,8 @@ page.addEventListener('dragleave', e => { if (e.target === page) page.classList.
 page.addEventListener('drop', async e => {
   if (!e.dataTransfer.files.length || !Work.current) return;
   e.preventDefault(); page.classList.remove('dragover');
-  const all = [...e.dataTransfer.files], mails = all.filter(f => /\.(msg|eml)$/i.test(f.name)), docs = all.filter(f => /\.docx$/i.test(f.name)), rest = all.filter(f => !mails.includes(f) && !docs.includes(f));
-  if (docs.length) await Work.importInto(docs); // Word documents: their contents, formatting kept
+  const all = [...e.dataTransfer.files], mails = all.filter(f => /\.(msg|eml)$/i.test(f.name)), docs = all.filter(f => DOC_FILE.test(f.name)), rest = all.filter(f => !mails.includes(f) && !docs.includes(f));
+  if (docs.length) await Work.importInto(docs); // Word documents and .md files: their contents, formatting kept
   if (mails.length) { // emails dragged from Outlook: one message each (subject, sender, text, attachments)
     const fd = new FormData(); mails.forEach(f => fd.append('file', f, f.name));
     toast(`Adding ${mails.length} email(s)…`);
@@ -1259,7 +1262,8 @@ const Attach = {
       ['📋 Attach copied text as a file…', () => this.snippet(true)],
       ['✎ New snippet file…', () => this.snippet(false)],
       ['📎 Attach files from this PC…', () => this.pickFiles()],
-      ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['⏺ Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
+      ['✏️ Draw a sketch…', () => Scribble.toThread()],
+      ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['🔴 Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
     ]));
   },
   pickFiles() {

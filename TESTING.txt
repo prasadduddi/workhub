@@ -66,6 +66,13 @@ Work items (Notepad++)
   [ ] Status / tags; search finds text inside the page; delete a block; move blocks up/down
 
 Work items as documents + Word copies
+  [ ] Folders: click a file, Ctrl+click another -> both selected (no compare); right-click -> Compare these two / Cut / Copy / Move to / Delete;
+      Ctrl+C, right-click a folder -> Paste; Shift+click a range -> Del (kept in reference-deleted)
+  [ ] Thread: + -> Draw a sketch: draw with the mouse (and a pen / touch screen if the laptop has one), arrow, box; Post -> a picture in the thread
+  [ ] Notes: open a note -> Sketch (bottom bar) -> Save: shown under the note; click -> edit -> Save replaces it; restart QuietSignal: still there
+  [ ] Tasks -> Import a .md file (e.g. a README): a thread, one post per heading; export a thread as Markdown and import it: same posts, times, replies
+  [ ] Drop a .md on an open thread: one message, formatting kept, the .md attached
+  [ ] On the laptop screen (smaller, 125% zoom): the top bar fits on one line, ⚙ visible; the thread header buttons fit
   [ ] Type freely; "# " heading, "- " bullets, "[] " checkbox; Ctrl+B/I/U; Ctrl+click opens a link in Chrome
   [ ] Win+Shift+S then Ctrl+V -> screenshot appears where the cursor is
   [ ] Paste from Outlook/Confluence -> formatting kept

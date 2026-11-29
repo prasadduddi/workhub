@@ -106,7 +106,7 @@ const HELP_TOPICS = [
     'Drag the email from Outlook onto the thread (or drop a saved .msg / .eml file).',
     'It becomes one message with the subject, sender, recipients, date and text; its attachments are added too.'] },
   { t: 'Record the screen, a window or a meeting', k: 'record recording screen video window capture sound audio microphone mic teams google meet meeting call others voice webm mp4 screencast transcript transcribe text minutes whisper speech', v: 'tasks', s: [
-    'Tools → ⏺ Record the screen or a window (or + next to a thread’s message box). Pick 🖥 Entire screen, 🪟 One window or 🎙 Sound only (a Teams meeting).',
+    'Tools → 🔴 Record the screen or a window (or + next to a thread’s message box). Pick 🖥 Entire screen, 🪟 One window or 🎙 Sound only (a Teams meeting).',
     'Tick 🎙 My microphone and/or 🔊 Sound from the computer (what you hear: the others in a call). Press ⏺ Start, then pick the screen or window in the list that opens and press Share.',
     'To record the others in a meeting: if it runs in Chrome or Edge (Google Meet, Teams on the web), pick the meeting’s tab under Chrome Tab and keep “Also share tab audio” on. The Teams app on Windows: pick Entire screen and switch on “Also share system audio”. On a Mac, the Teams app’s sound can’t be shared — join in the browser instead.',
     'If the others’ sound wasn’t shared, QuietSignal says so at once: Try again, or record only your voice. The red bar shows what is recorded: 🎙 you + 🔊 others.',
@@ -115,6 +115,7 @@ const HELP_TOPICS = [
     'It plays in the thread; ⬇ downloads it. Up to 300 MB (about half an hour of screen, many hours of sound). Recording a call? Tell the others first.'] },
   { t: 'Compare two files or folders', k: 'compare diff difference files folders side by side merge copy undo redo beyond', v: 'ref', s: [
     'Folders page → ⇆ Compare (or Tools → Compare files or folders…): pick two files or folders — from Folders, anywhere on this PC, or a file on a server (only read).',
+    'Or in the Folders list: click one, Ctrl+click the other, then right-click → ⇆ Compare these two (or the button on the right).',
     'Files: the two sides next to each other. Red lines differ (the changed letters darker), grey is where one side has no line, blue lines differ only in spaces or case (when Spaces / Case is on). The strip on the left shows the whole file — click to go there.',
     'Click a line to see it in the box below, left above right. ▲ Prev / ▼ Next (Alt+↑ / Alt+↓) go through the differences; All / Diffs shows every line or only the differences.',
     '➜ in the middle copies a section across; ↶ Undo (Ctrl+Z) and ↷ Redo (Ctrl+Y) take it back or do it again; 💾 Save writes the side you changed.',
@@ -254,8 +255,8 @@ const HELP_TOPICS = [
     'your messages and emails are edited in place; a clipboard capture shows its real text (passwords too) and stays a capture, masked when shown; a server card opens the connection.',
     'Change the text, then Save (Enter) or Cancel (Esc). Edited messages show (edited).',
     'Quick way for your last message: press ↑ in the empty message box.'] },
-  { t: 'Add a Word document to a thread', k: 'word docx document import contents paste into thread add format formatting keep', v: 'tasks', s: [
-    'Open the thread and drop the .docx on it, or ⋯ (top right) → 📄 Add a Word document to this thread….',
+  { t: 'Add a Word document to a thread', k: 'word docx document import contents paste into thread add format formatting keep markdown md', v: 'tasks', s: [
+    'Open the thread and drop the .docx (or a Markdown .md file) on it, or ⋯ (top right) → 📄 Add a Word or Markdown (.md) file to this thread….',
     'Its contents become one message with the formatting kept: headings, bold / italic / underline, highlights, numbered and bullet lists (nested), links, tables (merged cells too), code and pictures. Long documents show their start — “Show the whole document” opens them out.',
     'Colours and fonts are not copied (messages use QuietSignal’s own look); equations and embedded files show as [equation] / [embedded …] — the attached .docx has them.',
     'The document itself is attached to the message too. Older .doc files: save them as .docx in Word first.',
@@ -341,6 +342,14 @@ const HELP_TOPICS = [
     'Open Tasks and press ⤓ Import Word… (or drop .docx files on the thread list).',
     'Each document becomes a thread, one post per heading, keeping lists, links, tables and pictures.',
     'Old .doc files: open in Word and Save As .docx first.'] },
+  { t: 'Draw a sketch (threads and notes)', k: 'sketch draw drawing scribble pen handwriting diagram whiteboard picture arrow box marker', v: 'tasks', s: [
+    'In a thread: + beside the message box → ✏️ Draw a sketch…. Draw, then Post to the thread — it is posted as a picture.',
+    'In Notes: open a note and press ✏️ Sketch (bottom bar). The drawing is kept with the note, in a strip under it; click it to change it, ✕ to remove it.',
+    'Tools: ✏️ pen (P), 🖍 marker (M, see-through), ➝ arrow (A), ▭ box (B), 🧽 eraser (E); five colours, three sizes; ↶ Ctrl+Z / ↷ Ctrl+Y. The paper is white in dark mode too.'] },
+  { t: 'Import Markdown (.md) files as threads', k: 'import markdown md file files thread tasks convert readme notes export back', v: 'tasks', s: [
+    'Tasks → Import (or drop .md files on the thread list): each file becomes a thread; the first “# ” line is its name.',
+    'One post per heading, keeping bold / italic, lists, links, code, quotes and tables. A thread exported as Markdown comes back as it was: posts with their times, 📌 pins and replies, status and Jira key.',
+    'Pictures aren’t inside a .md file (only their names), so the name is shown — add the pictures to the thread by pasting them.'] },
   { t: 'Export a thread (Word / Markdown)', k: 'export word markdown md docx handover share copy confluence', v: 'tasks', s: [
     'Open in Word (at the top of a thread) opens the Word copy, always kept up to date.',
     '⋯ → Export as Markdown saves a .md file with screenshots beside it; ⋯ → Copy as Markdown is ready to paste into Jira, Confluence or Teams.'] },
@@ -380,6 +389,11 @@ const HELP_TOPICS = [
     'Bookmarks → Naming rules… (or 🏷 in a server tree).',
     'One rule per line: -BAT- = Batch. Any host containing -BAT- is labelled Batch.',
     'Labels can be searched (app:batch) and drive the Grid rows.'] },
+  { t: 'Select, cut, copy, paste and move in Folders', k: 'select several multiple ctrl shift click cut copy paste move delete rename right-click explorer windows', v: 'ref', s: [
+    'As in Windows Explorer: click selects one, Ctrl+click adds or removes one, Shift+click selects everything in between, Ctrl+A all.',
+    'Right-click the selection: ✂ Cut, 📋 Copy, 📋 Paste (into the folder you right-click), 📂 Move to…, ✎ Rename (F2), 🗑 Delete (Del), and ⇆ Compare these two when two files or two folders are selected.',
+    'Keys: Ctrl+C, Ctrl+X, Ctrl+V, Del, F2, Esc. Pasting never replaces a file: a name that is taken becomes “name (2)”. Deleted items are kept in reference-deleted.',
+    'Linked folders (🔗) are only shown here: you can copy from them, but move or delete their files in Explorer.'] },
   { t: 'Folders of reference files', k: 'folders files reference json yaml properties link path open default program', v: 'ref', s: [
     'Open Folders: + on a folder adds a sub-folder, a new file or a link to a folder/file anywhere.',
     'Drop files or whole folders in to keep a copy (older copies are kept).',

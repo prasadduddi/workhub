@@ -88,10 +88,11 @@ type Clip struct {
 }
 
 type Note struct {
-	ID      string    `json:"id"`
-	Title   string    `json:"title"`
-	Body    string    `json:"body"`
-	Updated time.Time `json:"updated"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	Body     string    `json:"body"`
+	Updated  time.Time `json:"updated"`
+	Sketches []string  `json:"sketches,omitempty"` // ✏️ drawings (file-store ids), shown under the note
 }
 
 type RecentFile struct {
@@ -1109,6 +1110,7 @@ func (s *Store) SaveNote(n Note) Note {
 	if n.ID != "" {
 		for _, x := range s.st.Notes {
 			if x.ID == n.ID {
+				n.Sketches = x.Sketches // changed only by the sketch calls: saving the text never drops a drawing
 				*x = n
 				s.changed()
 				return n

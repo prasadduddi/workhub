@@ -13,6 +13,8 @@ const Cal = {
   ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
   at(day, hm) { const [y, m, d] = day.split('-').map(Number); const [h, mi] = (hm || '00:00').split(':').map(Number); return new Date(y, m - 1, d, h, mi); },
   hm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); },
+  // in a month cell the time is short ("8 PM", "8:30 PM", "20:00") so the title has room
+  shortHm(d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/:00(?=\s?[AP]M)/i, '').replace(/^0(?=\d:)/, ''); },
 
   async load() {
     this.events = await api('GET', '/api/events').catch(() => []) || [];
@@ -82,7 +84,7 @@ const Cal = {
       const day = this.ymd(d), list = byDay[day] || [];
       html += `<div class="cal-day ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${day === today ? 'today' : ''} ${day === this.sel ? 'sel' : ''}" data-day="${day}">
         <div class="cal-num">${d.getDate()}</div>
-        ${list.slice(0, 3).map(o => `<div class="cal-ev k-${o.kind}" title="${esc(o.title)}">${o.allDay ? '' : `<b>${this.hm(o.start)}</b> `}${esc(o.title)}</div>`).join('')}
+        ${list.slice(0, 3).map(o => `<div class="cal-ev k-${o.kind}" title="${esc(o.title)}">${o.allDay ? '' : `<b>${this.shortHm(o.start)}</b> `}${esc(o.title)}</div>`).join('')}
         ${list.length > 3 ? `<div class="cal-more">+${list.length - 3} more</div>` : ''}</div>`;
     }
     $('#calGrid').innerHTML = html;

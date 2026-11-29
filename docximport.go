@@ -921,7 +921,11 @@ func (a *App) handleWorkImport(w http.ResponseWriter, r *http.Request) {
 			problems = append(problems, part.FileName()+": "+err.Error())
 			continue
 		}
-		wi, err := a.store.ImportDocx(part.FileName(), data)
+		importer := a.store.ImportDocx
+		if isMarkdownName(part.FileName()) {
+			importer = a.store.ImportMarkdown
+		}
+		wi, err := importer(part.FileName(), data)
 		if err != nil {
 			problems = append(problems, err.Error())
 			continue
@@ -932,7 +936,7 @@ func (a *App) handleWorkImport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"threads": made, "problems": problems})
 }
 
-// handleWorkDocxInto: multipart .docx files → one message each in the thread.
+// handleWorkDocxInto: multipart .docx / .md files → one message each in the thread.
 func (a *App) handleWorkDocxInto(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
@@ -956,7 +960,11 @@ func (a *App) handleWorkDocxInto(w http.ResponseWriter, r *http.Request) {
 			problems = append(problems, fh.Filename+": too large (50 MB at most)")
 			continue
 		}
-		p, err := a.store.ImportDocxInto(id, fh.Filename, data, link)
+		importer := a.store.ImportDocxInto
+		if isMarkdownName(fh.Filename) {
+			importer = a.store.ImportMarkdownInto
+		}
+		p, err := importer(id, fh.Filename, data, link)
 		if err != nil {
 			problems = append(problems, err.Error())
 			continue

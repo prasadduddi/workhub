@@ -669,3 +669,89 @@ func (a *App) handleRefHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, out)
 }
+
+// handleRefCopy copies a file or a whole folder into a folder of the reference
+// area (Copy / Paste in Folders). The copy never replaces anything: a name
+// that is taken becomes "name (2).ext". It may come from a linked folder (read
+// only) but goes only into QuietSignal's own folders.
+func (a *App) handleRefCopy(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		From  string `json:"from"`
+		ToDir string `json:"to_dir"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	src, err := a.refLoc(in.From)
+	if err != nil || src.rel == "" {
+		writeErr(w, 400, errors.New("bad path"))
+		return
+	}
+	if _, err := os.Stat(src.abs); err != nil {
+		writeErr(w, 404, fmt.Errorf("%s was not found", src.rel))
+		return
+	}
+	dr, da, err := a.refAbs(in.ToDir)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if st, err := os.Stat(da); err != nil || !st.IsDir() {
+		writeErr(w, 400, errors.New("paste into a folder"))
+		return
+	}
+	if strings.HasPrefix(dr+"/", src.rel+"/") && !src.linked {
+		writeErr(w, 400, errors.New("can't copy a folder into itself"))
+		return
+	}
+	dst := uniqueName(filepath.Join(da, filepath.Base(src.abs)))
+	if err := copyRefTree(src.abs, dst); err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	rel, _ := filepath.Rel(a.refRoot(), dst)
+	writeJSON(w, map[string]string{"path": filepath.ToSlash(rel)})
+}
+
+// copyRefTree copies a file, or a folder and everything in it.
+func copyRefTree(src, dst string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !st.IsDir() {
+		return copyFileMode(src, dst)
+	}
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		to := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(to, 0o700)
+		}
+		return copyFileMode(p, to)
+	})
+}
+
+func copyFileMode(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}

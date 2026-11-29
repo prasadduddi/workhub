@@ -31,18 +31,18 @@ const Jira = {
     const storyOrCM = j => /^story$/i.test(j.type || '') || j.key.toUpperCase().startsWith(prefix.toUpperCase());
     const issueHTML = j => {
       const k = j.key, open = this.open.has(k) || !!q;
-      let h = node('issue', 'i:' + k, 1, `<span class="tw" data-jtog="${esc(k)}">${open ? '▾' : '▸'}</span><a class="jkey" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open ${esc(k)} in Jira">${esc(k)}</a> <span class="nm">${esc(j.summary || '')}</span>${j.status ? `<span class="jstat${j.done ? ' done' : ''}">${esc(j.status)}</span>` : ''}${j.error ? '<span class="dot fail" title="' + esc(j.error) + '"></span>' : ''}`, j.error || j.summary);
+      let h = node('issue', 'i:' + k, 1, `<span class="tw" data-jtog="${esc(k)}">${open ? '▾' : '▸'}</span><span class="jkey">${esc(k)}</span><a class="jext" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open ${esc(k)} in Jira" aria-label="Open in Jira">↗</a> <span class="nm">${esc(j.summary || '')}</span>${j.status ? `<span class="jstat${j.done ? ' done' : ''}">${esc(j.status)}</span>` : ''}${j.error ? '<span class="dot fail" title="' + esc(j.error) + '"></span>' : ''}`, j.error || j.summary);
       if (open) {
         const pOpen = this.open.has('p:' + k), cOpen = this.open.has('c:' + k);
         h += node('folder', 'p:' + k, 2, `<span class="tw" data-jtog="p:${esc(k)}">${j.prs.length ? (pOpen ? '▾' : '▸') : ''}</span>⇄ Pull requests <span class="n">${j.prs.length}</span>`);
         if (pOpen) h += j.prs.map((p, i) => node('pr', `pr:${k}:${i}`, 3, `${this.prBadge(p.status)} <span class="nm">${esc(p.name)}</span><small>${esc(p.repo || '')}</small>`, p.url)).join('');
         h += node('folder', 'c:' + k, 2, `<span class="tw" data-jtog="c:${esc(k)}">${j.children.length ? (cOpen ? '▾' : '▸') : ''}</span>☑ ${esc(prefix)} items <span class="n">${j.children.length}</span>`);
-        if (cOpen) h += j.children.map((c, i) => node('child', `ch:${k}:${i}`, 3, `<a class="jkey" href="${esc(c.url)}" data-jlink="${esc(c.url)}" title="Open ${esc(c.key)} in Jira">${esc(c.key)}</a> <span class="nm">${esc(c.summary)}</span><span class="jstat">${esc(c.status)}</span>`, `${c.relation}: ${c.summary}`)).join('');
+        if (cOpen) h += j.children.map((c, i) => node('child', `ch:${k}:${i}`, 3, `<span class="jkey">${esc(c.key)}</span><a class="jext" href="${esc(c.url)}" data-jlink="${esc(c.url)}" title="Open ${esc(c.key)} in Jira" aria-label="Open in Jira">↗</a> <span class="nm">${esc(c.summary)}</span><span class="jstat">${esc(c.status)}</span>`, `${c.relation}: ${c.summary}`)).join('');
         // Child work items (all sub-tasks and children, any key): open unless closed by the user.
         const kids = j.done ? [] : j.kids || [], kOpen = !this.open.has('-k:' + k);
         if (kids.length) {
           h += node('folder', 'k:' + k, 2, `<span class="tw" data-jtog="-k:${esc(k)}">${kOpen ? '▾' : '▸'}</span>🧩 Child work items <span class="n">${kids.length}</span>`);
-          if (kOpen) h += kids.map((c, i) => node('child', `kid:${k}:${i}`, 3, `<a class="jkey" href="${esc(c.url)}" data-jlink="${esc(c.url)}" title="Open ${esc(c.key)} in Jira">${esc(c.key)}</a> <span class="nm">${esc(c.summary)}</span>${c.type ? `<small>${esc(c.type)}</small>` : ''}<span class="jstat">${esc(c.status)}</span>`, `${c.relation}: ${c.summary}`)).join('');
+          if (kOpen) h += kids.map((c, i) => node('child', `kid:${k}:${i}`, 3, `<span class="jkey">${esc(c.key)}</span><a class="jext" href="${esc(c.url)}" data-jlink="${esc(c.url)}" title="Open ${esc(c.key)} in Jira" aria-label="Open in Jira">↗</a> <span class="nm">${esc(c.summary)}</span>${c.type ? `<small>${esc(c.type)}</small>` : ''}<span class="jstat">${esc(c.status)}</span>`, `${c.relation}: ${c.summary}`)).join('');
         }
       }
       return h;
@@ -177,7 +177,7 @@ $('#jiraDlg').addEventListener('close', async () => {
   setTimeout(() => Jira.load(), 2500);
   Jira.load();
 });
-// Jira keys are links: open the ticket in the browser (not inside QuietSignal).
+// ↗ (and keys in the details) open the ticket in the browser; in the list a click on the key just shows its details.
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-jlink]'); if (!a) return;
   e.preventDefault(); e.stopPropagation(); openExternal(a.dataset.jlink);
