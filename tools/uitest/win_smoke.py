@@ -30,7 +30,9 @@ with sync_playwright() as p:
     bad = []
     for v in views:
         pg.evaluate(f"show('{v}')"); pg.wait_for_timeout(300)
-        if not pg.evaluate(f"document.querySelector('#view-{v}')?.classList.contains('active')"):
+        # Tickets opens the Jira or the Azure DevOps page (whichever was used last)
+        ids = ["jira", "ado"] if v == "tickets" else [v]
+        if not pg.evaluate(f"{ids}.some(i => document.querySelector('#view-' + i)?.classList.contains('active'))"):
             bad.append(v)
     check(f"every page opens ({len(views)})", not bad and not errors, bad or errors[:3])
     r = pg.evaluate("api('GET', '/api/clipboard/text').then(r => typeof r.text, e => 'error: ' + e.message)")
