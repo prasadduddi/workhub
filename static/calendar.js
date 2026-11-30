@@ -67,6 +67,9 @@ const Cal = {
     if (!$('#view-cal')) return;
     const m = this.month, today = this.ymd(new Date());
     this.sel ||= today;
+    $$('#calViewSeg [data-calview]').forEach(b => b.classList.toggle('active', b.dataset.calview === this.pref('view', 'month')));
+    if (this.pref('view', 'month') === 'week') return this.renderWeek();
+    $('#calGrid').classList.remove('cal-week');
     $('#calTitle').textContent = m.toLocaleDateString([], { month: 'long', year: 'numeric' });
     $('#calOutlook').checked = this.pref('outlook', true); $('#calCM').checked = this.pref('cm', true);
     $('#calCMRemind').value = String(this.pref('cmRemind', 30));
@@ -92,11 +95,38 @@ const Cal = {
     $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? 'Outlook: ' + this.outlookErr : '';
   },
 
+  // Week: Monday–Sunday by the hour (06:00–22:00), events placed at their time — change windows at a glance
+  renderWeek() {
+    const sel = this.at(this.sel), mon = new Date(sel.getFullYear(), sel.getMonth(), sel.getDate() - ((sel.getDay() + 6) % 7));
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6); sun.setHours(23, 59);
+    const today = this.ymd(new Date()), H0 = 6, H1 = 22, PX = 34;
+    $('#calTitle').textContent = `${mon.toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${sun.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    $('#calOutlook').checked = this.pref('outlook', true); $('#calCM').checked = this.pref('cm', true);
+    const occ = this.occurrences(mon, sun), days = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+    const hours = [...Array(H1 - H0)].map((_, i) => H0 + i);
+    let html = '<div class="cw-corner"></div>' + days.map(d => `<div class="cal-dow cw-head ${this.ymd(d) === today ? 'today' : ''} ${this.ymd(d) === this.sel ? 'sel' : ''}" data-day="${this.ymd(d)}">${d.toLocaleDateString([], { weekday: 'short' })} <b>${d.getDate()}</b></div>`).join('');
+    html += `<div class="cw-hours">${hours.map(h => `<div style="height:${PX}px">${String(h).padStart(2, '0')}:00</div>`).join('')}</div>`;
+    for (const d of days) {
+      const day = this.ymd(d), list = occ.filter(o => this.ymd(o.start) === day || (o.allDay && o.start <= d && (o.end || o.start) > d));
+      const allDay = list.filter(o => o.allDay), timed = list.filter(o => !o.allDay);
+      const nowLine = day === today ? (() => { const n = new Date(), y = ((n.getHours() + n.getMinutes() / 60) - H0) * PX; return y > 0 && y < (H1 - H0) * PX ? `<div class="cw-now" style="top:${y}px"></div>` : ''; })() : '';
+      html += `<div class="cw-col ${day === today ? 'today' : ''}" data-day="${day}" style="height:${(H1 - H0) * PX}px">${allDay.map(o => `<div class="cal-ev cw-all k-${o.kind}" title="${esc(o.title)}">${esc(o.title)}</div>`).join('')}
+        ${timed.map(o => { const s = o.start.getHours() + o.start.getMinutes() / 60, e = o.end ? o.end.getHours() + o.end.getMinutes() / 60 + (this.ymd(o.end) !== day ? 24 : 0) : s + 1;
+          const top = Math.max(0, (s - H0) * PX), h = Math.max(20, (Math.min(e, H1) - Math.max(s, H0)) * PX - 2);
+          return `<div class="cal-ev cw-ev k-${o.kind}" style="top:${top}px;height:${h}px" title="${esc(o.title)}${o.sub ? '\n' + esc(o.sub) : ''}"><b>${this.shortHm(o.start)}</b> ${esc(o.title)}</div>`; }).join('')}${nowLine}</div>`;
+    }
+    $('#calGrid').classList.add('cal-week');
+    $('#calGrid').innerHTML = html;
+    const byDay = occ.filter(o => this.ymd(o.start) === this.sel);
+    this.renderDay(byDay);
+    $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? 'Outlook: ' + this.outlookErr : '';
+  },
+
   renderDay(list) {
     const d = this.at(this.sel);
     const label = { mine: 'Mine', outlook: 'Outlook', cm: 'CM window' };
     $('#calAgenda').innerHTML = `<div class="ghead"><h3>${esc(d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="spacer"></span><button class="primary" data-cal="new">+ Event</button></div>
-      ${list.map((o, i) => `<div class="cal-item k-${o.kind}" data-ci="${i}">
+      ${list.map((o, i) => `${this.sel === this.ymd(new Date()) && !o.allDay && o.start > new Date() && !(i && list[i - 1].start > new Date() && !list[i - 1].allDay) ? `<div class="cal-nowline">Now · ${this.hm(new Date())}</div>` : ''}<div class="cal-item k-${o.kind} ${o.end && o.end < new Date() ? 'past' : ''}" data-ci="${i}">
         <div class="cal-time">${o.allDay ? 'All day' : this.hm(o.start) + (o.end ? '–' + this.hm(o.end) : '')}</div>
         <div class="cal-body"><b>${esc(o.title)}</b> <span class="cal-tag k-${o.kind}">${label[o.kind]}</span>${o.ev?.repeat ? ' <span class="muted tiny">↻ ' + esc(o.ev.repeat) + '</span>' : ''}
           ${o.sub ? `<div class="muted tiny">${esc(o.sub)}</div>` : ''}
@@ -171,8 +201,9 @@ const Cal = {
   },
 };
 
-$('#calPrev').onclick = async () => { Cal.month.setMonth(Cal.month.getMonth() - 1); await Cal.loadOutlook(); Cal.render(); };
-$('#calNext').onclick = async () => { Cal.month.setMonth(Cal.month.getMonth() + 1); await Cal.loadOutlook(); Cal.render(); };
+$('#calPrev').onclick = async () => { if (Cal.pref('view', 'month') === 'week') { const d = Cal.at(Cal.sel); d.setDate(d.getDate() - 7); Cal.sel = Cal.ymd(d); Cal.month = new Date(d.getFullYear(), d.getMonth(), 1); } else Cal.month.setMonth(Cal.month.getMonth() - 1); await Cal.loadOutlook(); Cal.render(); };
+$('#calNext').onclick = async () => { if (Cal.pref('view', 'month') === 'week') { const d = Cal.at(Cal.sel); d.setDate(d.getDate() + 7); Cal.sel = Cal.ymd(d); Cal.month = new Date(d.getFullYear(), d.getMonth(), 1); } else Cal.month.setMonth(Cal.month.getMonth() + 1); await Cal.loadOutlook(); Cal.render(); };
+$('#calViewSeg').addEventListener('click', e => { const b = e.target.closest('[data-calview]'); if (b) { Cal.setPref('view', b.dataset.calview); Cal.render(); } });
 $('#calToday').onclick = async () => { const d = new Date(); Cal.month = new Date(d.getFullYear(), d.getMonth(), 1); Cal.sel = Cal.ymd(d); await Cal.loadOutlook(); Cal.render(); };
 $('#calOutlook').onchange = async e => { Cal.setPref('outlook', e.target.checked); await Cal.loadOutlook(true); Cal.render(); };
 $('#calCM').onchange = e => { Cal.setPref('cm', e.target.checked); Cal.render(); };

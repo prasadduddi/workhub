@@ -4,6 +4,23 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.24.0', title: 'Azure DevOps work items; everything grouped by what you are doing', items: [
+    ['🧭', 'A clearer left menu', 'Four groups by what you are doing: 📅 Today (dashboard, tasks, calendar) · 🎫 Tickets & knowledge (Tickets, Ask, notes) · 🔌 Servers (SSH, FTP, SQL, Monitor) · 🧰 Tools & files (API, Git, folders, bookmarks, captured). Tickets stays hidden until Jira or Azure DevOps is set up.', ''],
+    ['📋', 'Dashboard: Needs you · Working on · Recent', 'At the top, only what asks for you, as counts you click: reminders due, monitors down, connections needing attention, captures to sort, tickets changed today. Then your threads, one ticket list (JIRA / ADO) and today’s calendar; recent connections and links last.', 'dashboard'],
+    ['🎫', 'Tickets: Jira and Azure DevOps in one place', 'One Tickets page with ◆ Jira and 🔷 Azure DevOps tabs. A thread can link to either (🎫 Link ticket…), and shows its state. States have the same colours everywhere: grey new, blue in progress, amber waiting or blocked, green done.', ''],
+    ['🧵', 'A calmer thread header', 'Row one says what the thread is (★ title, status, ticket, Capture here); row two is for working in it (find, order, ⋯). Open in Word and the new-window button moved into ⋯.', 'tasks'],
+    ['⚙', 'Settings in three groups', 'You (General, Appearance, Notifications) · Connections & accounts (Jira, Azure DevOps, Teams, Ask…) · Data & safety. Notifications have their own section.', ''],
+    ['🖥', 'Server trees: the name first', 'SSH, FTP and SQL trees show the server’s name (App/Picasso, Batch…) first and user@host:port under it in grey. They are grouped by environment unless you choose otherwise — DEV first, PROD last with a red edge.', 'terminal'],
+    ['🧵', 'Threads by state', 'The thread list is in sections: ⭐ Starred · In progress · Blocked / waiting · To do · Done (folded). Threads linked to a ticket show JIRA or ADO.', 'tasks'],
+    ['🔍', 'Search results in tabs', 'Searching shows tabs with counts — All · Servers · Threads · Tickets · Notes · Files · Captures — and Azure DevOps work items are found too.', 'dashboard'],
+    ['📡', 'Monitor by application', 'Above the cards: each application in a row, each environment in a column (✅ up, ❌ down, ⏳ waiting, 🔒 not checked). Click a row to see only that application.', 'monitor'],
+    ['📅', 'Week view and “now”', 'Calendar → Week shows the week by the hour (change windows at a glance) with a red line for now; the day panel marks “Now” between what is done and what is next.', 'cal'],
+    ['✨', 'Smaller tidy-ups', 'Bookmarks: Check links, Internal only, Show hidden, Sync and Blocked sites under ⋯. Notes: 📝 Notes and 📄 Files tabs with a find box. 🔔 Messages by day, with a filter by kind. Help: the topics of the page you are on first. Tools menu in sections. SSH: Quick connect behind ＋ when tabs are open. Compare’s picker is a small box. What’s new: two lines per item, click for more.', ''],
+    ['🗂', 'Details and Captured, easier to read', 'A connection’s details come in parts: Connect (with the copy-ready ssh / JDBC lines), Health (last connected, monitor checks), Notes & links (with bookmarks for the same server). Captured shows a list on the left and the capture on the right (▤ Full shows them all).', ''],
+    ['🔷', 'Azure DevOps, like Jira', 'Left menu → Tickets → 🔷 Azure DevOps: your open work items (👤 Add my work items, or a number / link) as a tree with their parent, children and pull requests, refreshed every 15 minutes with a 🔔 notice when one changes state. Click one for its description and comments.', 'ado'],
+    ['✍', 'Manage work items', 'Change the state, 🙋 assign to me (or unassign), post a comment, + Child, or + New — each happens in Azure DevOps when you press the button, never by itself. 🧵 starts a task thread for the work item.', 'ado'],
+    ['🔑', 'Sign in with your company account', 'Tickets → 🔷 Azure DevOps → ⚙ Settings… → Company account (the default): you get a code and sign in on Microsoft’s page as usual (SSO / MFA); QuietSignal never sees your password. IT registers QuietSignal once in Entra ID. Or use the Azure CLI’s sign-in (az login), or a personal access token.', 'ado'],
+  ] },
   { v: '1.23.0', title: 'Sketches in threads and notes; import Markdown; a tidier look', items: [
     ['✏️', 'Draw a sketch', 'In a thread: + (beside the message box) → ✏️ Draw a sketch… — draw with the mouse, a pen or a finger: pen, marker, arrow, box, eraser, five colours, three sizes, undo. It is posted as a picture. In Notes: ✏️ Sketch (bottom bar) keeps drawings with the note, in a strip under it — click one to change it.', 'tasks'],
     ['📝', 'Markdown files in threads, like Word', 'Tasks → Import (or drop on the thread list) now takes .md files too: each becomes a thread, one post per heading — and a thread you exported as Markdown comes back with its posts, times, 📌 and replies. Drop a .md on an open thread (or ⋯ → 📄 Add a Word or Markdown file) to add it as one message, formatting kept and the file attached. Pictures aren’t inside a .md file, so their names are shown.', 'tasks'],
@@ -382,7 +399,7 @@ const WhatsNew = {
 
   html() {
     const rel = (r, open) => `<details class="wn-rel" ${open ? 'open' : ''}><summary><b>Version ${esc(r.v)}</b> — ${esc(r.title)}</summary>
-      ${r.items.map(([icon, t, d, view]) => `<div class="wn-item"><span class="wn-ic">${icon}</span><div><b>${esc(t)}</b><div class="muted">${esc(d)}</div></div>
+      ${r.items.map(([icon, t, d, view]) => `<div class="wn-item"><span class="wn-ic">${icon}</span><div><b>${esc(t)}</b><div class="muted wn-d" title="Click for all of it">${esc(d)}</div></div>
         ${view ? `<button class="icon" data-wngo="${view}">Show me</button>` : ''}</div>`).join('')}</details>`;
     return `<div class="wn-tabs"><button data-wntab="new" class="active">✨ What's new</button><button data-wntab="tips">💡 Tips</button></div>
       <div data-wnpane="new">${RELEASES.slice(0, 5).map((r, i) => rel(r, i === 0)).join('')}</div>
@@ -421,3 +438,6 @@ $('#whatsNewBody').addEventListener('click', e => {
   const go = e.target.closest('[data-wngo]'); if (go) { WhatsNew.close(); show(go.dataset.wngo); }
 });
 setTimeout(() => WhatsNew.startup(), 900);
+// each description shows two lines; a click shows all of it
+document.addEventListener('click', e => { const d = e.target.closest('.wn-d'); if (d) d.classList.toggle('full'); });
+

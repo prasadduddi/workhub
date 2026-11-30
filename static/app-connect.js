@@ -483,6 +483,8 @@ const readOnlySQL = sql => /^(select|with|explain|desc|describe|show|values|tabl
   && !/\b(insert|update|delete|merge|drop|alter|truncate|create|grant|revoke)\b/i.test(sql.replace(/'[^']*'/g, ''));
 // Tree expanders: Windows-style [+] / [−] boxes.
 const pm = open => `<i class="pm">${open ? '−' : '+'}</i>`;
+// environments in a tree: the everyday ones first, PROD last (and edged in red) so it isn't clicked by habit
+const TREE_ENV_ORDER = { DEV: 0, TEST: 1, STAGE: 2, UAT: 3, 'No environment': 4, DR: 7, PROD: 8 };
 const TREE_GROUPS = { folder: 'Folders', env: 'Env', app: 'App', domain: 'Domain / subnet', type: 'Type', group: 'My groups', user: 'User' };
 const ENV_WORD = /^(dev|devl?|uat|sit|qa|test|tst|stg|stage|staging|preprod|pre|pprd|prod|prd|live|dr|nonprod|np|int|perf|train|trn)\d*[a-z]?$/;
 const ROLE_WORD = /^(app|apps|web|db|dbs|srv|svr|server|node|host|vm|ap|ws|lx|lnx|linux|unix|ora|pg|sql|ftp|sftp|jump|bastion)\d*$/;
@@ -512,7 +514,7 @@ const LAST_GROUPS = new Set(['Other', 'No environment', 'Not in a group', 'No us
 const Tree = {
   collapsed: new Set(JSON.parse(localStorage.getItem('treeCollapsed') || '[]')),
   selected: null,
-  groupMode(mode) { try { return localStorage.getItem('treeGroup_' + mode) || 'folder'; } catch { return 'folder'; } },
+  groupMode(mode) { try { return localStorage.getItem('treeGroup_' + mode) || 'env'; } catch { return 'env'; } }, // by environment unless you chose otherwise
   setGroupMode(mode, g) { try { localStorage.setItem('treeGroup_' + mode, g); } catch { /* ignore */ } this.render(); },
 
   keysOf(e, g) {
@@ -562,7 +564,7 @@ const Tree = {
       if (open) out += this.html({ kids: {}, items: node.top, flat: true }, 1, q);
     }
     const kids = Object.entries(node.kids).sort(([a, x], [b, y]) => (a[0] === '#') - (b[0] === '#') || LAST_GROUPS.has(a) - LAST_GROUPS.has(b)
-      || (x.gmode === 'env' ? (ENV_ORDER[a] ?? 9) - (ENV_ORDER[b] ?? 9) : 0) || a.localeCompare(b));
+      || (x.gmode === 'env' ? (TREE_ENV_ORDER[a] ?? 6) - (TREE_ENV_ORDER[b] ?? 6) : 0) || a.localeCompare(b));
     const icon = { app: '▦', domain: '🌐', type: '⚙', group: '◆', user: '👤' };
     for (const [, k] of kids) {
       const key = k.key || k.project + (k.env ? '#' + k.env : '');
@@ -603,8 +605,10 @@ const Tree = {
     // Database connections expand like SQL Developer: ▸ connects, ▾ shows the objects.
     const isDb = canDB(e) && !node.flat, dbt = isDb && SQL.tabs.find(t => t.entry.id === e.id);
     const dbOpen = isDb && SQL.expanded.has(e.id);
+    // a name people gave it (or its app from the naming rules) first; user@host:port under it, in grey
+    const friendly = label || canDB(e) ? '' : (cardName(e) || '').replace(/<[^>]*>/g, '').trim();
     out += `<div class="tnode item ${this.selected === e.id ? 'sel' : ''} ${e.extra?.color ? 'tinted' : ''}" draggable="true" style="padding-left:${8 + depth * 14}px${/^#[0-9a-f]{6}$/i.test(e.extra?.color || '') ? `;--rowbg:${e.extra.color}` : ''}" data-id="${e.id}" title="${esc((e.name && e.name !== e.host ? e.name + '\n' : '') + target)}">
-      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || withCopyTag(esc(treeName(e)), e)}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${lastSeen(e)}${Tunnels.chip(e)}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<small class="dbaddr">${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : e.host)}</small>` : cardName(e) ? `<small>${esc(cardName(e).replace(/<[^>]*>/g, ''))}${port !== def ? ' :' + port : ''}</small>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
+      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || (friendly ? withCopyTag(esc(friendly), e) : withCopyTag(esc(treeName(e)), e))}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${lastSeen(e)}${Tunnels.chip(e)}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<small class="dbaddr">${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : e.host)}</small>` : friendly ? `<small class="tgt" title="Copy with right-click → Copy host">${esc(target)}</small>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
     if (dbOpen) {
       const pad = `style="padding-left:${8 + (depth + 1) * 14}px"`;
       if (dbt) out += SQL.treeHTML(dbt, depth + 1);
@@ -743,7 +747,7 @@ const Tree = {
   // [label, null] is shown greyed out (e.g. Disconnect with nothing open).
   showMenu(ev, items) {
     const m = $('#ctxMenu');
-    const row = (it, i) => it === '-' ? '<hr>' : it[2]
+    const row = (it, i) => it === '-' ? '<hr>' : typeof it === 'string' && it.startsWith('#') ? `<div class="ctxhead">${esc(it.slice(1))}</div>` : it[2]
       ? `<div class="ctxsub"><button class="ctxsub-btn" ${it[1] ? `data-i="${i}"` : `data-sub="${i}"`}>${esc(it[0])}<span class="ctxarrow">▸</span></button><div class="ctxsub-menu">${it[2].map((x, j) => row(x, `${i}.${j}`)).join('')}</div></div>`
       : it[1] ? `<button data-i="${i}"${/^🗑/.test(it[0]) ? ' class="ctxdanger"' : ''}>${esc(it[0])}</button>` : `<button disabled title="Nothing connected right now">${esc(it[0])}</button>`;
     m.innerHTML = items.map((it, i) => row(it, i)).join('');
@@ -929,3 +933,7 @@ const Tree = {
 const sshPort = e => (['', 'ssh', 'sftp', 'scp'].includes(e.protocol || '') && e.port) || 22;
 document.addEventListener('click', e => { if (!e.target.closest('#ctxMenu')) $('#ctxMenu').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#ctxMenu').hidden = true; });
+// ＋ beside the tabs opens Quick connect in place (with tabs open the row had no room for it)
+$('#qcPlus')?.addEventListener('click', () => { const tb = $('#qcPlus').closest('.toolbar'); tb.classList.toggle('qc-open'); if (tb.classList.contains('qc-open')) $('#qcHost').focus(); });
+$('#qcHost')?.addEventListener('keydown', e => { if (e.key === 'Escape') $('#qcPlus')?.closest('.toolbar')?.classList.remove('qc-open'); });
+

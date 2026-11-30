@@ -33,9 +33,11 @@ const MsgLog = {
       d = Object.assign(document.createElement('dialog'), { id: 'msgLogDlg', className: 'msglog-pop' });
       d.innerHTML = `<div class="msglog-head"><b>🔔 Messages</b><span class="spacer"></span>
         <button type="button" class="ghost" data-ml="clear" title="Remove them all from this list">Clear</button><button type="button" class="ghost icon" data-ml="close" title="Close">✕</button></div>
+        <div class="msglog-filter seg"></div>
         <div class="msglog-list"></div>`;
       document.body.append(d);
       d.addEventListener('click', e => {
+        const f = e.target.closest('[data-mlf]'); if (f) { this.kind = f.dataset.mlf; return this.draw(); }
         const b = e.target.closest('[data-ml]'); if (!b) return;
         if (b.dataset.ml === 'close') return d.close();
         if (b.dataset.ml === 'clear') { this.items = []; this.save(); return this.draw(); }
@@ -49,15 +51,27 @@ const MsgLog = {
     this.draw();
     if (!d.open) d.show();
   },
+  // by day (Today · Yesterday · Mon 28 Nov…), with a filter by kind: All · Monitor · Tickets · Reminders · Errors
+  kindOf(it) { const k = it.notice?.kind; return k === 'monitor' ? 'monitor' : k === 'jira' || k === 'ado' ? 'tickets' : k === 'reminder' ? 'reminders' : it.err ? 'errors' : 'other'; },
   draw() {
-    const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : t.toLocaleDateString(); };
-    $('#msgLogDlg .msglog-list').innerHTML = this.items.length ? this.items.map((it, i) => {
-      const can = it.notice || it.act;
-      return `<div class="msglog-row ${it.err ? 'err' : ''} ${it.notice ? 'notice' : ''} ${can ? 'can' : ''}" ${can ? `data-ml="${i}" title="${esc(it.notice ? 'Open it' : it.label || 'Open')}"` : ''}>
-        <span class="msglog-ico">${it.notice ? '🔔' : it.err ? '⚠' : '•'}</span>
+    const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+    const kinds = [['all', 'All'], ['monitor', 'Monitor'], ['tickets', 'Tickets'], ['reminders', 'Reminders'], ['errors', 'Errors']], n = { all: this.items.length };
+    for (const it of this.items) n[this.kindOf(it)] = (n[this.kindOf(it)] || 0) + 1;
+    if (this.kind && this.kind !== 'all' && !n[this.kind]) this.kind = 'all';
+    const cur = this.kind || 'all';
+    const used = kinds.filter(([k]) => k !== 'all' && n[k]).length; // one kind only: no filter needed
+    $('#msgLogDlg .msglog-filter').innerHTML = used > 1 ? kinds.filter(([k]) => k === 'all' || n[k]).map(([k, l]) => `<button type="button" data-mlf="${k}" class="${k === cur ? 'active' : ''}">${l} <span class="n">${n[k] || 0}</span></button>`).join('') : '';
+    const day = t => { const d = new Date(t), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1); return d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }); };
+    let lastDay = '';
+    const rows = this.items.map((it, i) => [it, i]).filter(([it]) => cur === 'all' || this.kindOf(it) === cur);
+    $('#msgLogDlg .msglog-list').innerHTML = rows.length ? rows.map(([it, i]) => {
+      const can = it.notice || it.act, dl = day(it.at), head = dl !== lastDay ? `<div class="msglog-day">${esc(dl)}</div>` : '';
+      lastDay = dl;
+      return head + `<div class="msglog-row ${it.err ? 'err' : ''} ${it.notice ? 'notice' : ''} ${can ? 'can' : ''}" ${can ? `data-ml="${i}" title="${esc(it.notice ? 'Open it' : it.label || 'Open')}"` : ''}>
+        <span class="msglog-ico">${{ monitor: '📡', tickets: '🎫', reminders: '⏰', errors: '⚠' }[this.kindOf(it)] || (it.notice ? '🔔' : '•')}</span>
         <span class="msglog-t"><span>${esc(it.notice ? it.notice.title : it.msg)}</span>${it.notice?.body ? `<span class="muted tiny">${esc(it.notice.body)}</span>` : ''}
           <span class="muted tiny">${esc(ago(it.at))}${can ? ` · <u>${esc(it.notice ? 'Open' : it.label || 'Open')}</u>` : ''}</span></span></div>`;
-    }).join('') : '<div class="muted msglog-empty">No messages yet.<br><span class="tiny">Monitor alerts, Jira status changes, reminders and finished transcripts show here.</span></div>';
+    }).join('') : '<div class="muted msglog-empty">No messages yet.<br><span class="tiny">Monitor alerts, ticket status changes, reminders and finished transcripts show here.</span></div>';
   },
 };
 MsgLog.load();

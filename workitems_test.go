@@ -150,3 +150,19 @@ func TestArchiveThread(t *testing.T) {
 		t.Fatal("still archived")
 	}
 }
+
+// A thread's Azure DevOps link: set, kept by saves that don't mention it, removed with -1.
+func TestWorkItemAdoLink(t *testing.T) {
+	s, _ := OpenStore(t.TempDir())
+	w := s.SaveWorkItem(WorkItem{Title: "Refund limits", Ado: 4101})
+	if w.Ado != 4101 {
+		t.Fatalf("not linked: %d", w.Ado)
+	}
+	w = s.SaveWorkItem(WorkItem{ID: w.ID, Title: "Refund limits (renamed)", Status: "doing"})
+	if w.Ado != 4101 {
+		t.Fatalf("a save without it dropped the link: %d", w.Ado)
+	}
+	if w = s.SaveWorkItem(WorkItem{ID: w.ID, Title: w.Title, Ado: -1}); w.Ado != 0 {
+		t.Fatalf("not unlinked: %d", w.Ado)
+	}
+}

@@ -52,6 +52,7 @@ const Compare = {
 
   // ---- entry points ----
   async open(a, b) {
+    $('#cmpDlg')?.classList.remove('picking');
     try {
       const [sa, sb] = await Promise.all([this.stat(a), this.stat(b)]);
       if (sa.dir !== sb.dir) return toast('Compare a file with a file, or a folder with a folder', true);
@@ -64,6 +65,7 @@ const Compare = {
   // PC, or 🖥 a file on a server.
   chooser(left = '', modes) {
     const d = this.dlg();
+    d.classList.add('picking'); // just the form: a box its size; full size once a comparison opens
     this.modes = modes || [{ kind: 'path', value: left }, { kind: 'path', value: '' }];
     const opts = (typeof Ref !== 'undefined' ? Ref.items : []).map(i => `<option value="${esc(i.path)}">`).join('');
     const servers = S.entries.filter(e => e.host && canSSH(e)).sort((x, y) => (x.name || x.host).localeCompare(y.name || y.host));
@@ -129,6 +131,7 @@ const Compare = {
   // ---- file compare ----
   async openFiles(a, b, back) {
     const d = this.dlg();
+    d.classList.remove('picking');
     $('.cmp-body', d).innerHTML = '<div class="empty">Reading…</div>';
     const [ra, rb] = await Promise.all([this.read(a), this.read(b)]);
     if (ra.binary || rb.binary) {

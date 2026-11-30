@@ -437,14 +437,38 @@ const Today = {
     const card = (icon, title, n, rows, empty, go) => `<div class="tcardx"><div class="tc-head">${icon} <b>${title}</b>${n ? `<span class="n">${n}</span>` : ''}<span class="spacer"></span>${go ? `<a href="#" data-tgo="${go}" class="tiny">All →</a>` : ''}</div><div class="tc-rows">${rows.join('') || `<div class="muted tiny tc-empty">${empty}</div>`}</div></div>`;
     const kind = e => canDB(e) ? '<span class="dbic-s">SQL</span>' : canSSH(e) ? '<span class="dbic-s">SSH</span>' : canFiles(e) ? '<span class="dbic-s">FTP</span>' : '';
     const host = u => { try { return new URL(u).host; } catch { return ''; } };
-    const hints = [!threads.length && '<span>🧵 No open threads — <a href="#" data-tgo="tasks">start one</a></span>', !recent.length && '<span>🔌 Servers and databases you connect to show here</span>', !links.length && '<span>🔗 Links you open show here</span>'].filter(Boolean);
-    el.innerHTML = `<div class="today-head">📅 <b>Today</b> <span class="muted tiny">${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="spacer"></span><span id="todayStats" class="today-stats"></span></div>${hints.length ? `<div class="today-hints">${hints.join('')}</div>` : ''}<div class="today-grid">
+    // ① Needs you: only what asks for something, as counts you click  ② Working on  ③ Recent
+    const fix = S.entries.filter(e => problems(e).length).length, unsorted = S.entries.filter(e => e.unsorted).length;
+    const down = typeof Monitor !== 'undefined' && Monitor.data?.on ? (Monitor.data.checks || []).filter(c => c.up === false).length : 0;
+    const day = Date.now() - 864e5, ado = typeof Ado === 'undefined' ? [] : Ado.items.filter(it => !it.done && !it.error);
+    const changed = typeof MsgLog === 'undefined' ? 0 : MsgLog.items.filter(x => x.notice && ['jira', 'ado'].includes(x.notice.kind) && x.at > day).length;
+    const tile = (icon, n, label, attr, cls = '') => `<button class="need ${cls}" ${attr}><span class="need-ic">${icon}</span><b>${n}</b><span>${label}</span></button>`;
+    const needs = [
+      due.length && tile('⏰', due.length, `reminder${due.length > 1 ? 's' : ''} due today`, 'data-tneed="rem"', due.some(r => new Date(r.post.remind_at) < new Date()) ? 'late' : ''),
+      down && tile('📡', down, `monitor${down > 1 ? 's' : ''} down`, 'data-tgo="monitor"', 'bad'),
+      fix && tile('⚠', fix, `connection${fix > 1 ? 's' : ''} need${fix > 1 ? '' : 's'} attention`, 'data-find="needs:attention"', 'warn'),
+      unsorted && tile('📥', unsorted, 'new captures to sort', 'data-find="is:unsorted"'),
+      changed && tile('🎫', changed, `ticket${changed > 1 ? 's' : ''} changed today`, 'data-tneed="tickets"'),
+    ].filter(Boolean);
+    // tickets: Jira and Azure DevOps in one list, marked where they come from
+    const tickets = [...jira.map(j => ({ src: 'jira', key: j.key, title: j.summary || '', state: j.status || '' })),
+      ...ado.map(it => ({ src: 'ado', key: '#' + it.id, id: it.id, title: it.title || '', state: it.state || '' }))].slice(0, 30);
+    const todayItems = typeof Cal === 'undefined' ? [] : Cal.occurrences(new Date(new Date().setHours(0, 0, 0, 0)), end).filter(o => o.allDay || !o.end || o.end >= new Date(Date.now() - 36e5));
+    const hm = d => typeof Cal === 'undefined' ? '' : Cal.shortHm(d);
+    const cal = [...todayItems.map(o => `<div class="tc-row" data-tgo="cal" title="${esc(o.sub || '')}"><span class="muted tiny tc-when">${o.allDay ? 'all day' : esc(hm(o.start))}</span><span class="tc-t">${esc(o.title)}</span>${o.kind === 'cm' ? '<span class="badge cmw">CM</span>' : ''}</div>`),
+      ...due.map(r => `<div class="tc-row" data-trem="${r.thread}" data-tpost="${r.post.id}"><span class="muted tiny tc-when ${new Date(r.post.remind_at) < new Date() ? 'late' : ''}">⏰ ${esc(hm(new Date(r.post.remind_at)))}</span><span class="tc-t">${esc(snip(r.post) || '(a message)')}</span></div>`)];
+    const hints = [!threads.length && '<span>🧵 No open threads — <a href="#" data-tgo="tasks">start one</a></span>'].filter(Boolean);
+    el.innerHTML = `<div class="today-head">📅 <b>Today</b> <span class="muted tiny">${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="spacer"></span><span id="todayStats" class="today-stats" hidden></span></div>
+      <div class="home-sec"><div class="home-h">Needs you</div>${needs.length ? `<div class="needs">${needs.join('')}</div>` : '<div class="needs-none">✅ Nothing needs you right now.</div>'}</div>
+      <div class="home-sec"><div class="home-h">Working on</div>${hints.length ? `<div class="today-hints">${hints.join('')}</div>` : ''}<div class="today-grid">
       ${!threads.length ? '' : card('🧵', 'Open threads', threads.filter(w => w.unread).length ? threads.filter(w => w.unread).length + ' new' : '', threads.map(w => `<div class="tc-row ${w.unread ? 'unread' : ''}" data-tthread="${w.id}"><span class="tc-t">${w.starred ? '★ ' : ''}${esc(w.title)}</span>${w.unread ? `<span class="tunread">${w.unread}</span>` : ''}<span class="muted tiny">${fmtTime(w.updated)}</span></div>`), 'No open threads.', 'tasks')}
-      ${due.length ? card('⏰', 'Reminders due', due.length, due.map(r => { const late = new Date(r.post.remind_at) < new Date(); return `<div class="tc-row" data-trem="${r.thread}" data-tpost="${r.post.id}"><span class="tc-t">${esc(snip(r.post) || '(a message)')}</span><span class="muted tiny ${late ? 'late' : ''}">${late ? 'due ' : ''}${new Date(r.post.remind_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>`; }), '', '') : ''}
-      ${jira.length ? card('◆', 'My Jira issues', jira.length, jira.map(j => `<div class="tc-row" data-tjira="${esc(j.key)}" title="${esc(j.summary || '')}"><b class="jkey">${esc(j.key)}</b><span class="tc-t">${esc(j.summary || '')}</span><span class="jstat">${esc(j.status || '')}</span></div>`), '', 'jira') : ''}
+      ${tickets.length ? card('🎫', 'My tickets', tickets.length, tickets.map(t => `<div class="tc-row" ${t.src === 'jira' ? `data-tjira="${esc(t.key)}"` : `data-tado="${t.id}"`} title="${esc(t.title)}"><span class="tsrc ${t.src}" title="${t.src === 'jira' ? 'Jira' : 'Azure DevOps'}">${t.src === 'jira' ? 'JIRA' : 'ADO'}</span><b class="jkey">${esc(t.key)}</b><span class="tc-t">${esc(t.title)}</span><span class="jstat ${stCls(t.state)}">${esc(t.state)}</span></div>`), '', '') : ''}
+      ${cal.length ? card('📅', 'Today’s calendar', cal.length, cal, '', 'cal') : ''}
+    </div></div>
+    ${recent.length || links.length ? `<div class="home-sec"><div class="home-h">Recent</div><div class="today-grid recent-grid">
       ${!recent.length ? '' : card('🔌', 'Recent connections', '', recent.map(e => `<div class="tc-row" data-tconn="${e.id}" title="Connect · ${esc(e.host || e.url || '')}">${STATE_DOT[connState(e)]}${kind(e)}<span class="tc-t">${canDB(e) ? dbLabel(e) : esc(e.name || e.host)}</span>${e.env ? `<span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}<span class="muted tiny">${ago(e.last_used)}</span></div>`), 'Servers and databases you connect to show here.', 'terminal')}
       ${!links.length ? '' : card('🔗', 'Recent links', '', links.map(e => `<div class="tc-row" data-tlink="${e.id}" title="Open · ${esc(e.url)}">${dot(e)}<span class="tc-t">${esc(e.name || linkLabel(e.url) || host(e.url) || e.url)}</span><span class="muted tiny tc-host">${esc(host(e.url))}</span><span class="muted tiny">${ago(e.last_used)}</span></div>`), 'Links you open show here.', 'bookmarks')}
-    </div>${pins.length ? `<div class="home-pins"><span class="muted tiny">★ Pinned</span>${pins.map(e => `<button class="pinchip" ${e.url && !isConn(e) ? `data-tlink="${e.id}"` : `data-tconn="${e.id}"`} title="${esc(e.url && !isConn(e) ? 'Open ' + e.url : 'Connect · ' + (e.host || ''))}">${dot(e)} ${esc(e.name || e.host || linkLabel(e.url) || e.url)}</button>`).join('')}</div>` : ''}`;
+    </div></div>` : ''}${pins.length ? `<div class="home-pins"><span class="muted tiny">★ Pinned</span>${pins.map(e => `<button class="pinchip" ${e.url && !isConn(e) ? `data-tlink="${e.id}"` : `data-tconn="${e.id}"`} title="${esc(e.url && !isConn(e) ? 'Open ' + e.url : 'Connect · ' + (e.host || ''))}">${dot(e)} ${esc(e.name || e.host || linkLabel(e.url) || e.url)}</button>`).join('')}</div>` : ''}`;
     this.reminders().then(r => { if (r !== this.lastRem) { this.lastRem = r; this.render(Home.on()); } });
   },
 };
@@ -464,6 +488,11 @@ $('#today').addEventListener('click', e => {
   const r = e.target.closest('[data-trem]'); if (r) return Work.open(r.dataset.trem, r.dataset.tpost);
   const j = e.target.closest('[data-tjira]');
   if (j) { show('jira'); Jira.sel = 'i:' + j.dataset.tjira; Jira.open.add('f:open'); Jira.open.delete('-f:open'); return Jira.render(); }
+  const ad = e.target.closest('[data-tado]'); if (ad) { show('ado'); Ado.sel = 'i:' + ad.dataset.tado; return Ado.render(); }
+  const f = e.target.closest('[data-find]'); if (f) { e.preventDefault(); $('#search').value = f.dataset.find; S.kbSel = 0; return renderBoard(); }
+  const n = e.target.closest('[data-tneed]');
+  if (n?.dataset.tneed === 'rem') { show('tasks'); return setTimeout(() => $('#workSaved')?.click(), 100); } // the reminders list
+  if (n?.dataset.tneed === 'tickets') { if (typeof MsgLog !== 'undefined') MsgLog.open(); return; } // what changed, newest first
 });
 
 function renderBoard() {
@@ -485,11 +514,11 @@ function renderBoard() {
     S.kbList = []; Bulk.bar(); Saved.render(); return;
   }
   const back = Home.all && !Home.filtering() ? `<div class="home-all top"><button data-homeall="0">▴ Back to the overview</button><span class="muted tiny">All ${list.length} connections and links</span></div>` : '';
-  const jira = jiraMatches($('#search').value), threads = threadMatches($('#search').value), more = Everything.count($('#search').value);
+  const jira = jiraMatches($('#search').value), ado = adoMatches($('#search').value), threads = threadMatches($('#search').value), more = Everything.count($('#search').value);
   const guarded = Object.entries(S.guarded || {});
   // the buttons first: the search tips under the box can cover the right-hand side
   const guardNote = guarded.length ? `<div class="fuzzy-note guard-note">🔒 ${guarded.map(([g, n]) => `<button data-guardenv="${g}">Show ${n} ${g}</button>`).join(' ')} <span>also match — UAT and PROD servers show in search only when picked at the top</span></div>` : '';
-  if (!list.length && !jira.length && !threads.length && !more) { board.innerHTML = guardNote || '<div class="empty">No matches.</div>'; S.kbList = []; Bulk.bar(); Saved.render(); return; }
+  if (!list.length && !jira.length && !ado.length && !threads.length && !more) { board.innerHTML = guardNote || '<div class="empty">No matches.</div>'; S.kbList = []; Bulk.bar(); Saved.render(); return; }
   const keyOf = {
     env: e => e.env || 'No environment', protocol: e => e.protocol || 'other', status: e => ({ ok: 'Working', fail: 'Failed' }[e.status] || 'Not tried'),
     host: e => e.host || e.url || e.name, none: () => 'All', project: e => e.project || 'General',
@@ -501,20 +530,41 @@ function renderBoard() {
   const fixNote = guardNote + (S.fixes ? `<div class="fuzzy-note">No exact match — showing ${Object.entries(S.fixes).map(([a, b]) => `<b>${esc(b)}</b> for “${esc(a)}”`).join(', ')}. <a href="#" data-usefix>Use this spelling</a></div>` : '');
   const inbox = list.filter(e => e.unsorted), sortable = inbox.filter(suggestPlace).length;
   const inboxNote = /\bis:(unsorted|new)\b/.test($('#search').value) && inbox.length ? `<div class="fuzzy-note">📥 ${inbox.length} new capture(s) to sort. ${sortable ? `<button class="primary" data-acceptall>✓ Move all ${sortable} to their suggested folders</button>` : ''} <button data-keepall>Keep all where they are</button></div>` : '';
-  const rest = threadResultsHTML(threads) + Everything.html($('#search').value) + jiraResultsHTML(jira), recent = RecentCaps.html();
+  const rest = threadResultsHTML(threads) + Everything.html($('#search').value) + jiraResultsHTML(jira) + adoResultsHTML(ado), recent = RecentCaps.html();
   if (S.layout === 'grid') { board.innerHTML = back + recent + fixNote + inboxNote + gridHTML(list) + rest; markKbSel(); Bulk.bar(); markSearchWords(board); return; }
   // Searching: the group holding the best match comes first (Object keys keep list order).
   board.innerHTML = back + recent + fixNote + inboxNote + (S.ranked ? Object.keys(groups) : Object.keys(groups).sort()).map(g => {
     const items = groups[g];
     const links = S.layout === 'table' ? [] : items.filter(isLinkOnly), conns = items.filter(e => !links.includes(e));
     const body = S.layout === 'table' ? tableHTML(items) : (conns.length ? cardsHTML(conns) : '') + (links.length ? linkRowsHTML(links) : '');
-    return `<div class="group"><div class="group-head"><h3>${esc(g)}</h3><span class="n">${items.length}</span>
+    return `<div class="group" data-rk="servers"><div class="group-head"><h3>${esc(g)}</h3><span class="n">${items.length}</span>
       ${S.groupBy === 'project' ? `<button class="icon ghost" data-act="rename-project" data-project="${esc(g)}" title="Rename project">✎</button>` : ''}</div>${body}</div>`;
   }).join('') + rest;
   markKbSel();
   Bulk.bar();
   markSearchWords(board);
+  searchTabs(board);
 }
+// Search results as tabs with counts: All · Servers · Threads · Tickets · Notes · Files · Captures
+const SearchTab = { cur: 'all' };
+function searchTabs(board) {
+  const kindOf = g => g.dataset.rk || (h => /Tasks/.test(h) ? 'threads' : /Jira|Azure DevOps/.test(h) ? 'tickets' : /Notes/.test(h) ? 'notes' : /Files|Folders/.test(h) ? 'files' : /Captured/.test(h) ? 'captures' : 'servers')(g.querySelector('h3')?.textContent || '');
+  const groups = [...board.querySelectorAll(':scope > .group')];
+  if (!groups.length) return;
+  const n = {};
+  for (const g of groups) { g.dataset.rk = kindOf(g); n[g.dataset.rk] = (n[g.dataset.rk] || 0) + (+g.querySelector('.group-head .n')?.textContent.replace(/\D/g, '') || 0); }
+  const kinds = [['servers', 'Servers'], ['threads', 'Threads'], ['tickets', 'Tickets'], ['notes', 'Notes'], ['files', 'Files'], ['captures', 'Captures']].filter(([k]) => n[k]);
+  if (kinds.length < 2) { SearchTab.cur = 'all'; return; } // one kind only: no tabs needed
+  if (SearchTab.cur !== 'all' && !n[SearchTab.cur]) SearchTab.cur = 'all';
+  const all = Object.values(n).reduce((a, b) => a + b, 0);
+  board.insertAdjacentHTML('afterbegin', `<div class="stabs seg">${[['all', 'All', all], ...kinds.map(([k, l]) => [k, l, n[k]])].map(([k, l, c]) => `<button data-stab="${k}" class="${k === SearchTab.cur ? 'active' : ''}">${l} <span class="n">${c}</span></button>`).join('')}</div>`);
+  for (const g of groups) g.hidden = SearchTab.cur !== 'all' && g.dataset.rk !== SearchTab.cur;
+  board.querySelector(':scope > details.recentcap')?.toggleAttribute('hidden', SearchTab.cur !== 'all' && SearchTab.cur !== 'captures');
+}
+$('#board').addEventListener('click', e => {
+  const t = e.target.closest('[data-stab]'); if (t) { SearchTab.cur = t.dataset.stab; return renderBoard(); }
+  const a = e.target.closest('[data-adores]'); if (a && !e.target.closest('a')) { show('ado'); Ado.sel = 'i:' + a.dataset.adores; Ado.render(); }
+});
 // Searching: every matching word in the results in yellow (cards, notes, files,
 // captures; thread cards mark their own). Not inside buttons, links' addresses or passwords.
 function markSearchWords(board) {
@@ -644,9 +694,21 @@ const RecentCaps = {
   },
 };
 
+function adoMatches(q) {
+  if (typeof Ado === 'undefined' || !Ado.items.length) return [];
+  const words = parseQuery((q || '').trim().toLowerCase()).words.filter(w => !w.neg && w.v.length > 1 && !w.v.includes(':')).map(w => w.v);
+  if (!words.length) return [];
+  return Ado.items.filter(it => { const t = [it.id, '#' + it.id, it.title, it.state, it.type, it.assigned_to, it.tags, it.iteration].join(' ').toLowerCase(); return words.every(w => t.includes(w)); }).slice(0, 30);
+}
+function adoResultsHTML(list) {
+  if (!list.length) return '';
+  return `<div class="group"><div class="group-head"><h3>🔷 Azure DevOps</h3><span class="n">${list.length}</span></div><div class="cards">${list.map(it => `<div class="card jcard" data-adores="${it.id}" title="Show on the Tickets page">
+    <div class="card-head"><b class="host">🔷 <a class="jkey" href="#" data-adolink="${esc(it.url)}" title="Open in Azure DevOps">#${it.id}</a></b> <span class="jstat ${stCls(it.state)}">${esc(it.state || '')}</span><span class="muted tiny">${esc(it.type || '')}</span></div>
+    <div class="jsum">${esc(it.title || '')}</div>${it.assigned_to ? `<div class="muted tiny">👤 ${esc(it.assigned_to)}</div>` : ''}</div>`).join('')}</div></div>`;
+}
 function jiraResultsHTML(list) {
   if (!list.length) return '';
-  const state = j => `<span class="jstat${j.done ? ' done' : ''}">${esc(j.status || '')}</span> <span class="muted tiny">${j.done ? '✅ Completed' : '📂 In progress'}</span>`;
+  const state = j => `<span class="jstat ${stCls(j.status || '')}">${esc(j.status || '')}</span> <span class="muted tiny">${j.done ? '✅ Completed' : '📂 In progress'}</span>`;
   const body = S.layout === 'table'
     ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Pull requests</th><th>${esc(Jira.cfg?.child_prefix || 'CM-')} items</th></tr></thead><tbody>${list.map(j => `<tr data-jira="${esc(j.key)}" title="Show in Jira page">
         <td><a class="jkey" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open in Jira">${esc(j.key)}</a></td><td>${esc(j.summary || '')}</td><td>${state(j)}</td>
@@ -960,15 +1022,25 @@ function readyStrings(e) {
 }
 const detailsText = e => detailRows(e).map(([k, v]) => `${k}: ${v}`).join('\n');
 
+// The details pop-up in three parts, by what you want: Connect (how to reach it),
+// Health (does it work), Notes & links (what else you know about it).
+const DETAIL_HEALTH = new Set(['Status', 'Last used', 'Last connected']), DETAIL_NOTES = new Set(['Tags', 'Notes', 'Captured', 'Also captured']);
 function showDetails(e) {
   if (!e) return;
-  const rows = detailRows(e);
+  const all = detailRows(e), ok = lastOKAt(e);
+  if (ok) all.push(['Last connected', new Date(ok).toLocaleString()]);
+  const mon = typeof Monitor !== 'undefined' ? (Monitor.data?.checks || []).filter(c => c.entry_id === e.id) : [];
+  for (const c of mon) all.push([`Monitor: ${c.name}`, c.up === true ? `up${c.ms ? ' · ' + c.ms + ' ms' : ''}${c.cert_until ? ' · certificate until ' + new Date(c.cert_until).toLocaleDateString() : ''}` : c.up === false ? `DOWN${c.detail ? ' · ' + c.detail : ''}` : 'not checked yet']);
+  const host = (e.host || '').toLowerCase(), same = host ? S.entries.filter(x => x.id !== e.id && x.url && (() => { try { return new URL(x.url).hostname.toLowerCase() === host; } catch { return false; } })()).slice(0, 6) : [];
+  for (const b of same) all.push(['Bookmark', `${b.name || ''} ${b.url}`.trim()]);
+  const part = ([k]) => DETAIL_HEALTH.has(k) || k.startsWith('Monitor: ') ? 'health' : DETAIL_NOTES.has(k) || k === 'Bookmark' ? 'notes' : 'connect';
+  const rows = [['connect', '🔌 Connect'], ['health', '💓 Health'], ['notes', '🗒 Notes & links']].flatMap(([p, h]) => { const r = all.filter(x => part(x) === p); return r.length ? [[null, h], ...r] : []; });
   showDetails.text = detailsText(e);
   $('#detailTitle').innerHTML = `${ruleName(e)} ${e.env ? `<span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}`;
   const secret = k => /password/i.test(k);
-  $('#detailBody').innerHTML = rows.map(([k, v]) => `<span class="k">${esc(k)}</span>${secret(k) ? `<span class="v pwbox"><span class="pwv" data-pw="${esc(v)}">${S.showPw ? esc(v) : PW_MASK}</span><button class="icon eye" data-eye title="Show / hide">👁</button></span>` : `<span class="v">${esc(v)}</span>`}<button class="icon copyic" data-copy="${esc(v)}" title="Copy ${esc(k)}" aria-label="Copy ${esc(k)}">${COPY_ICON}</button>`).join('');
+  $('#detailBody').innerHTML = rows.map(([k, v]) => k === null ? `<div class="dsec">${esc(v)}</div>` : `<span class="k">${esc(k)}</span>${secret(k) ? `<span class="v pwbox"><span class="pwv" data-pw="${esc(v)}">${S.showPw ? esc(v) : PW_MASK}</span><button class="icon eye" data-eye title="Show / hide">👁</button></span>` : `<span class="v">${esc(v)}</span>`}<button class="icon copyic" data-copy="${esc(v)}" title="Copy ${esc(k)}" aria-label="Copy ${esc(k)}">${COPY_ICON}</button>`).join('');
   const ready = readyStrings(e);
-  if (ready.length) $('#detailBody').insertAdjacentHTML('afterbegin', `<div class="ready"><div class="ready-h">Copy-ready</div>${ready.map(([k, v, c]) =>
+  if (ready.length) $('#detailBody .dsec')?.insertAdjacentHTML('afterend', `<div class="ready"><div class="ready-h">Copy-ready</div>${ready.map(([k, v, c]) =>
     `<span class="k">${esc(k)}</span><code class="v mono">${esc(S.showPw ? c : v)}</code><button class="icon copyic" data-copy="${esc(c)}" title="Copy ${esc(k)}" aria-label="Copy ${esc(k)}">${COPY_ICON}</button>`).join('')}</div>`);
   const clips = S.clips.filter(c => c.entry_ids?.includes(e.id)).slice(0, 3);
   if (clips.length) $('#detailBody').insertAdjacentHTML('beforeend', `<details class="clipsrc"><summary>Captured from — the text it was read from (${clips.length})</summary>${clips.map(c =>
@@ -1360,18 +1432,31 @@ function askCreds(e) {
 const needsCreds = e => !e.username || (!e.has_password && !e.key_file);
 
 // ---------- captured ----------
+const ClipView = { mode: (() => { try { return localStorage.getItem('clipsMode') || 'split'; } catch { return 'split'; } })(), sel: '' };
 function renderClips() {
   const el = $('#clips');
-  if (!S.clips.length) { el.innerHTML = '<div class="empty">Nothing captured yet.</div>'; return; }
-  el.innerHTML = S.clips.map(c => {
+  $$('#clipsMode [data-cmode]').forEach(b => b.classList.toggle('active', b.dataset.cmode === ClipView.mode));
+  if (!S.clips.length) { el.className = ''; el.innerHTML = '<div class="empty">Nothing captured yet — copy text with hosts, links or logins while <b>Watch clipboard</b> is on, or paste it above.<div class="empty-act"><button data-cact="watch" class="primary">Turn on Watch clipboard</button></div></div>'; return; }
+  const card = c => {
     const chips = (c.entry_ids || []).map(byId).filter(Boolean).map(e =>
       `<span class="chip" data-find="${esc(e.host || e.url || e.username)}">${linkLabel(e.url) ? esc(linkLabel(e.url)) + ' · ' : ''}${esc(e.username ? e.username + ' @ ' : '')}${esc(e.host || e.url || '')}${e.port ? ':' + e.port : ''}</span>`).join('');
     return `<div class="clip" data-clip="${c.id}"><div class="clip-head"><span title="${esc(whenTitle(c.created))}">${fmtTime(c.created)}</span><span class="proto">${esc(c.source)}</span>${c.from ? `<span class="muted tiny" title="Copied from">from ${esc(c.from)}</span>` : ''}<span>${esc(c.project)}</span>
       <span class="spacer"></span><button class="icon more" data-clipmore="${c.id}" title="Copy or delete this capture">⋯</button></div>
       <pre>${maskedText(c.text)}</pre><div class="chips">${chips || '<span class="muted tiny">no hosts or credentials recognised</span>'}</div></div>`;
-  }).join('');
+  };
+  if (ClipView.mode === 'full') { el.className = ''; el.innerHTML = S.clips.map(card).join(''); return; }
+  const sel = S.clips.find(c => c.id === ClipView.sel) || S.clips[0];
+  el.className = 'clips-split';
+  el.innerHTML = `<div class="clist">${S.clips.map(c => `<div class="crow ${c === sel ? 'sel' : ''}" data-csel="${c.id}"><span class="muted tiny tc-when" title="${esc(whenTitle(c.created))}">${fmtTime(c.created)}</span><span class="ct">${maskedText((c.text || '').split('\n').find(l => l.trim()) || '')}</span>${(c.entry_ids || []).length ? `<span class="n" title="items recognised">${c.entry_ids.length}</span>` : ''}</div>`).join('')}</div><div class="cdetail">${card(sel)}</div>`;
 }
+$('#clipsMode').addEventListener('click', e => {
+  const b = e.target.closest('[data-cmode]'); if (!b) return;
+  ClipView.mode = b.dataset.cmode; try { localStorage.setItem('clipsMode', ClipView.mode); } catch { /* ignore */ }
+  renderClips();
+});
 $('#clips').addEventListener('click', async e => {
+  const row = e.target.closest('[data-csel]'); if (row) { ClipView.sel = row.dataset.csel; return renderClips(); }
+  if (e.target.closest('[data-cact=watch]')) { $('#watchToggle').click(); return; }
   const chip = e.target.closest('[data-find]');
   if (chip) { $('#search').value = chip.dataset.find; $('#fProject').value = ''; $('#fEnv').value = ''; show('dashboard'); return renderBoard(); }
   const more = e.target.closest('[data-clipmore]');

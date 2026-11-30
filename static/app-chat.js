@@ -593,3 +593,19 @@ $('#bmHidden').onchange = e => { Bookmarks.showHidden = e.target.checked; Bookma
 $('#bmInternal').checked = Bookmarks.internalOnly;
 $('#bmInternal').onchange = e => { Bookmarks.internalOnly = e.target.checked; try { localStorage.setItem('bmInternalOnly', e.target.checked ? '1' : '0'); } catch { /* ignore */ } Bookmarks.render(); };
 $('#bmSync').onchange = e => saveSettings({ no_browser_sync: !e.target.checked }).then(() => e.target.checked && Bookmarks.sync(true));
+
+// Bookmarks: the less used controls under ⋯ (they crowded the toolbar); a menu shows which switches are on
+$('#bmMoreBtn')?.addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect(), on = id => $(id)?.checked;
+  const flip = id => () => $(id)?.click();
+  setTimeout(() => Tree.showMenu({ clientX: r.right - 260, clientY: r.bottom + 4 }, [
+    [`${on('#bmSync') ? '☑' : '☐'} Sync Edge / Chrome bookmarks`, flip('#bmSync')],
+    ['↻ Re-read browser bookmarks now', () => $('#bmSyncNow').click()],
+    '-',
+    ['📡 Check links (which answer)', () => $('#bmCheck').click()],
+    [`${on('#bmInternal') ? '☑' : '☐'} Internal only (hide public websites)`, flip('#bmInternal')],
+    [`${on('#bmHidden') ? '☑' : '☐'} Show hidden (removed) bookmarks`, flip('#bmHidden')],
+    '-',
+    ['🚫 Blocked sites…', () => $('#bmBlocked').click()],
+  ]));
+});

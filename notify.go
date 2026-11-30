@@ -38,7 +38,7 @@ func (a *App) notifyOn(kind string) bool {
 	switch kind {
 	case "monitor":
 		return !st.NoNotifyMonitor
-	case "jira":
+	case "jira", "ado": // one switch: tracked Jira issues and Azure DevOps work items
 		return !st.NoNotifyJira
 	case "reminder":
 		return !st.NoNotifyReminder

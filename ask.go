@@ -222,7 +222,7 @@ func (a *App) askSearch(q string, inConf, inJira, inMine bool) askReply {
 		case inConf && !inJira:
 			rep.Errors = append(rep.Errors, "Confluence: not set up yet")
 		case inJira && !inConf:
-			rep.Errors = append(rep.Errors, "Jira isn't set up yet — Jira page → ⚙ Jira settings")
+			rep.Errors = append(rep.Errors, "Jira isn't set up yet — Tickets → ◆ Jira → ⚙ Settings…")
 		default:
 			rep.Errors = append(rep.Errors, "Set up Confluence and/or Jira first — ⚙ Settings → Ask (and Jira settings)")
 		}

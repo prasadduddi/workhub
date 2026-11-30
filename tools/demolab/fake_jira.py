@@ -96,12 +96,92 @@ def hits(text, words, any_word):
     t = text.lower()
     return any(w in t for w in words) if any_word else all(w in t for w in words)
 
+# ---- a pretend Azure DevOps under /ado (organization "http://127.0.0.1:47990/ado", project Payments) ----
+# Sign-in: personal access token "demo-pat". Made-up work items; changes stay in memory.
+import base64, re as _re
+ADO_AUTH = "Basic " + base64.b64encode(b":demo-pat").decode()
+ME = {"displayName": "Demo User", "uniqueName": "demo.user@acme.example.com"}
+ADO = {
+    4101: {"System.Title": "Refund limits per merchant tier", "System.State": "Active", "System.WorkItemType": "User Story", "System.AssignedTo": ME, "Microsoft.VSTS.Common.Priority": 1,
+           "System.Description": "<div>Tier <b>A</b> 5000 EUR, tier B 2500, tier C 1000 per day.</div>", "System.Tags": "payments; refunds", "System.IterationPath": "Payments\\Sprint 42"},
+    4102: {"System.Title": "Write limit tests", "System.State": "New", "System.WorkItemType": "Task", "System.AssignedTo": ME},
+    4103: {"System.Title": "Limit check skipped on retries", "System.State": "Active", "System.WorkItemType": "Bug", "System.AssignedTo": ME, "Microsoft.VSTS.Common.Priority": 2,
+           "System.Description": "<p>Retries after a timeout bypass the daily limit.</p>"},
+    4100: {"System.Title": "Refunds 2.0", "System.State": "Active", "System.WorkItemType": "Feature"},
+    4090: {"System.Title": "Old refund report", "System.State": "Closed", "System.WorkItemType": "Bug", "System.AssignedTo": ME},
+}
+ADO_RELS = {4101: [{"rel": "System.LinkTypes.Hierarchy-Reverse", "url": "http://127.0.0.1:47990/ado/_apis/wit/workItems/4100"},
+                   {"rel": "System.LinkTypes.Hierarchy-Forward", "url": "http://127.0.0.1:47990/ado/_apis/wit/workItems/4102"},
+                   {"rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/Payments%2Fpay-api%2F57", "attributes": {"name": "Pull Request"}}]}
+ADO_COMMENTS = {4101: [{"text": "<p>Risk team confirmed the tiers.</p>", "createdDate": "2026-11-27T09:12:00Z", "createdBy": {"displayName": "Ann Dev"}}]}
+
+def ado_wi(i):
+    return {"id": i, "fields": {**ADO[i], "System.TeamProject": "Payments", "System.AreaPath": "Payments", "System.ChangedDate": "2026-11-28T10:00:00Z"}, "relations": ADO_RELS.get(i, [])}
+
+def ado(h, method):
+    u = urlparse(h.path); path = u.path[len("/ado"):] or "/"
+    from urllib.parse import parse_qs, unquote
+    q = {k: v[0] for k, v in parse_qs(u.query).items()}
+    if not path.startswith("/_apis") and "/_apis/" not in path:  # a work item page in the browser
+        m = _re.search(r"/_workitems/edit/(\d+)", path); i = int(m.group(1)) if m else 0
+        body = f"<h1>#{i} {ADO[i]['System.Title']}</h1><p>{ADO[i]['System.State']}</p>" if i in ADO else "<h1>Azure DevOps (demo)</h1>"
+        h.send_response(200); h.send_header("Content-Type", "text/html; charset=utf-8"); h.end_headers(); h.wfile.write(("<!doctype html><meta charset=utf-8>" + body).encode()); return
+    if h.headers.get("Authorization") != ADO_AUTH:
+        h.send_response(203); h.send_header("Content-Type", "text/html"); h.end_headers(); h.wfile.write(b"<html>Sign in</html>"); return
+    n = int(h.headers.get("Content-Length") or 0); data = json.loads(h.rfile.read(n) or b"null") if n else None
+    if path == "/_apis/connectionData":
+        return h.send({"authenticatedUser": {"providerDisplayName": "Demo User", "properties": {"Account": {"$value": ME["uniqueName"]}}}})
+    if path == "/_apis/wit/workitems" and method == "GET":
+        return h.send({"value": [ado_wi(int(i)) for i in q.get("ids", "").split(",") if i.isdigit() and int(i) in ADO]})
+    if path.endswith("/_apis/wit/wiql"):
+        return h.send({"workItems": [{"id": i} for i, f in ADO.items() if f.get("System.AssignedTo") and f["System.State"] not in ("Closed", "Done", "Removed")]})
+    m = _re.match(r"^/_apis/wit/workitems/(\d+)$", path)
+    if m and method == "PATCH":
+        i = int(m.group(1))
+        for op in data or []:
+            k = op["path"].replace("/fields/", "")
+            if k == "System.AssignedTo":
+                if op["value"]: ADO[i][k] = {**ME, "uniqueName": op["value"]}
+                else: ADO[i].pop(k, None)
+            else: ADO[i][k] = op["value"]
+        return h.send(ado_wi(i))
+    m = _re.match(r"^/[^/]+/_apis/wit/workItems/(\d+)/comments$", path)
+    if m:
+        i = int(m.group(1))
+        if method == "POST":
+            ADO_COMMENTS.setdefault(i, []).append({"text": data["text"], "createdDate": "2026-11-29T12:00:00Z", "createdBy": {"displayName": "Demo User"}})
+        return h.send({"comments": ADO_COMMENTS.get(i, [])})
+    if path.endswith("/states"):
+        return h.send({"value": [{"name": s} for s in ("New", "Active", "Resolved", "Closed")]})
+    if path.endswith("/_apis/wit/workitemtypes"):
+        return h.send({"value": [{"name": t} for t in ("Bug", "Task", "User Story", "Feature", "Test Case")]})
+    m = _re.match(r"^/[^/]+/_apis/wit/workitems/\$(.+)$", path)
+    if m and method == "POST":
+        i = max(ADO) + 1; it = {"System.WorkItemType": unquote(m.group(1)), "System.State": "New"}
+        for op in data or []:
+            if op["path"].startswith("/fields/"):
+                it[op["path"][8:]] = {**ME, "uniqueName": op["value"]} if op["path"].endswith("AssignedTo") else op["value"]
+            elif op["path"] == "/relations/-":
+                ADO_RELS.setdefault(i, []).append({"rel": op["value"]["rel"], "url": op["value"]["url"]})
+                pm = _re.search(r"/(\d+)$", op["value"]["url"])
+                if pm: ADO_RELS.setdefault(int(pm.group(1)), []).append({"rel": "System.LinkTypes.Hierarchy-Forward", "url": f"http://127.0.0.1:47990/ado/_apis/wit/workItems/{i}"})
+        ADO[i] = it
+        return h.send({"id": i})
+    h.send({"message": "not in the demo: " + path}, 404)
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, obj, code=200):
         b = json.dumps(obj).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        if self.path.startswith("/ado"): return ado(self, "POST")
+        self.send({}, 404)
+    def do_PATCH(self):
+        if self.path.startswith("/ado"): return ado(self, "PATCH")
+        self.send({}, 404)
     def do_GET(self):
+        if self.path.startswith("/ado"): return ado(self, "GET")
         u = urlparse(self.path); q = dict(p.split("=", 1) for p in u.query.split("&") if "=" in p)
         if self.headers.get("Authorization") != "Bearer demo-token":
             return self.send({}, 401)

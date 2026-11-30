@@ -230,8 +230,11 @@ const Notes = {
 
   async renderLists() {
     [this.notes, this.recent] = (await Promise.all([api('GET', '/api/notes'), api('GET', '/api/recent')])).map(x => x || []);
-    $('#noteList').innerHTML = this.notes.map(n => `<div class="li ${this.active?.key === 'note:' + n.id ? 'active' : ''}" data-open="note:${n.id}">${esc(n.title || 'Untitled')}<small>${fmtTime(n.updated)}</small></div>`).join('') || '<div class="muted tiny">No notes yet</div>';
-    $('#recentList').innerHTML = this.recent.map(r => {
+    const q = ($('#noteFind')?.value || '').trim().toLowerCase(), tab = this.tab || 'notes';
+    const notes = [...this.notes].sort((a, b) => new Date(b.updated) - new Date(a.updated)).filter(n => tab !== 'notes' || !q || `${n.title} ${n.body}`.toLowerCase().includes(q));
+    const peek = n => (n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(1, 2).join(' ').slice(0, 80); // the line after the title
+    $('#noteList').innerHTML = (notes.length ? '' : `<div class="muted tiny">${q ? 'No note matches.' : 'No notes yet — press + New note.'}</div>`) + notes.map(n => `<div class="li ${this.active?.key === 'note:' + n.id ? 'active' : ''}" data-open="note:${n.id}">${esc(n.title || 'Untitled')}${peek(n) ? `<span class="npeek">${esc(peek(n))}</span>` : ''}<small>${fmtTime(n.updated)}</small></div>`).join('') || '<div class="muted tiny">No notes yet</div>';
+    $('#recentList').innerHTML = this.recent.filter(r => tab !== 'files' || !q || r.path.toLowerCase().includes(q)).map(r => {
       const parts = r.path.split(/[\\/]/);
       return `<div class="li" data-open="file:${esc(r.path)}" title="${esc(r.path)}">${esc(parts.pop())}<small>${esc(parts.join('/'))}</small></div>`;
     }).join('') || '<div class="muted tiny">No recent files</div>';
@@ -662,3 +665,14 @@ $$('.with-tree').forEach(wt => {
   });
   mid.addEventListener('dblclick', e => { if (!e.target.closest('button')) { panes.style.removeProperty('--lp'); store.set('filesLeft', null); } });
 }
+// Notes page: 📝 Notes / 📄 Files tabs, one find box for the tab you are on
+$('.notes-tabs')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-ntab]'); if (!b) return;
+  Notes.tab = b.dataset.ntab;
+  $$('.notes-tabs [data-ntab]').forEach(x => x.classList.toggle('active', x === b));
+  $$('[data-npane]').forEach(p => { p.hidden = p.dataset.npane !== Notes.tab; });
+  $('#noteFind').placeholder = Notes.tab === 'notes' ? 'Find a note' : 'Find a recent file';
+  $('#noteFind').value = ''; Notes.renderLists();
+});
+$('#noteFind')?.addEventListener('input', () => { clearTimeout(Notes.findT); Notes.findT = setTimeout(() => Notes.renderLists(), 150); });
+

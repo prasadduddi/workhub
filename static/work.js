@@ -161,7 +161,7 @@ const Work = {
     const bare = (w, kids) => !kids && !threadStatusHTML(w) && !w.archived && !w.general && !w.unread;
     const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread ? 'unread' : ''} ${lvl ? 'sub' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
       <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${threadStatusHTML(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
-      <b>${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira && !w.title.toUpperCase().includes(w.jira) ? `◆ ${esc(w.jira)} · ` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
+      <b>${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira ? `<span class="tsrc jira" title="Linked Jira issue ${esc(w.jira)}">JIRA</span> ${w.title.toUpperCase().includes(w.jira) ? '' : esc(w.jira) + ' · '}` : w.ado ? `<span class="tsrc ado" title="Linked Azure DevOps work item #${w.ado}">ADO</span> ${w.title.includes('#' + w.ado) ? '' : '#' + w.ado + ' · '}` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
     // sub-threads under their thread (a thread whose parent isn't in this section starts its own branch)
     const tree = list => {
       const ids = new Set(list.map(w => w.id)), kids = {};
@@ -170,12 +170,15 @@ const Work = {
       for (const w of list) if (!w.parent || !ids.has(w.parent)) walk(w, 0);
       return out.join('');
     };
-    // Slack-like sections: ⭐ Starred, Threads, Done
-    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${title}</span><span class="muted tiny">${list.length}</span></div>${this.collapsed?.has(key) ? '' : tree(list)}` : '';
+    // Sections by state: ⭐ Starred · In progress · Blocked · To do · Done (folded until opened); ▸ / ▾ fold each
+    this.collapsed ||= new Set((() => { try { return JSON.parse(localStorage.getItem('threadSecs') || '["done"]'); } catch { return ['done']; } })());
+    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${this.collapsed.has(key) ? '▸' : '▾'} ${title}</span><span class="muted tiny">${list.length}</span></div>${this.collapsed.has(key) ? '' : tree(list)}` : '';
     const shown = new Map(items.map(w => [w.id, w]));
     const rootOf = w => { const seen = new Set(); while (w.parent && shown.has(w.parent) && !seen.has(w.id)) { seen.add(w.id); w = shown.get(w.parent); } return w; }; // a sub-thread goes where its top thread is
     const starred = items.filter(w => rootOf(w).starred), rest = items.filter(w => !rootOf(w).starred);
-    $('#workList').innerHTML = (sec('⭐ Starred', starred, 'star') + sec('Threads', rest.filter(w => rootOf(w).status !== 'done'), 'open') + sec('✓ Done', rest.filter(w => rootOf(w).status === 'done'), 'done')
+    const st = w => rootOf(w).general ? 'doing' : rootOf(w).status || 'todo'; // General is where captures go: always in use
+    $('#workList').innerHTML = (sec('⭐ Starred', starred, 'star') + sec('In progress', rest.filter(w => st(w) === 'doing'), 'open') + sec('Blocked / waiting', rest.filter(w => st(w) === 'blocked'), 'blocked')
+      + sec('To do', rest.filter(w => !['doing', 'blocked', 'done'].includes(st(w))), 'todo') + sec('✓ Done', rest.filter(w => st(w) === 'done'), 'done')
       || `<div class="muted tiny" style="padding:8px">${q ? 'No matches' : 'No task threads yet — press + New thread.'}</div>`)
       + (archived ? `<a href="#" class="tmore tarch-toggle" data-toggle-archived>${this.showArchived ? 'Hide archived' : `Show archived (${archived})`}</a>` : '');
   },
@@ -262,20 +265,27 @@ const Work = {
   },
 
   // The linked Jira issue: key, status and summary when it's tracked on the Jira page.
+  // the thread's ticket: a Jira issue (◆) or an Azure DevOps work item (🔷), with its status
   jiraChip(w) {
-    if (!w.jira) return '<button data-tact="jiralink" title="Link this thread to a Jira issue (its status shows here; the CM reminder and the Jira page open this thread)">◆ Link Jira…</button>';
+    if (w.ado) {
+      const it = (typeof Ado !== 'undefined' ? Ado.items : []).find(x => x.id === w.ado);
+      return `<span class="tjira" title="${esc(it ? it.title || '' : 'Linked Azure DevOps work item')}"><button class="linklike" data-tact="adoopen">🔷 <b>#${w.ado}</b></button>${it?.state ? `<span class="jstat ${stCls(it.state)}">${esc(it.state)}</span>` : ''}<button class="icon" data-tact="jiralink" title="Change or remove the link">✎</button></span>`;
+    }
+    if (!w.jira) return '<button data-tact="jiralink" title="Link this thread to a Jira issue or an Azure DevOps work item (its status shows here, and the ticket opens this thread)">🎫 Link ticket…</button>';
     const j = (typeof Jira !== 'undefined' ? Jira.issues : []).find(x => x.key === w.jira);
-    return `<span class="tjira" title="${esc(j ? j.summary || '' : 'Linked Jira issue')}"><button class="linklike" data-tact="jiraopen">◆ <b>${esc(w.jira)}</b></button>${j?.status ? `<span class="jstat${j.done ? ' done' : ''}">${esc(j.status)}</span>` : ''}<button class="icon" data-tact="jiralink" title="Change or remove the link">✎</button></span>`;
+    return `<span class="tjira" title="${esc(j ? j.summary || '' : 'Linked Jira issue')}"><button class="linklike" data-tact="jiraopen">◆ <b>${esc(w.jira)}</b></button>${j?.status ? `<span class="jstat ${stCls(j.status)}">${esc(j.status)}</span>` : ''}<button class="icon" data-tact="jiralink" title="Change or remove the link">✎</button></span>`;
   },
   async linkJira() {
     const w = this.current;
-    const guess = w.jira || (w.title.toUpperCase().match(/\b[A-Z][A-Z0-9_]+-\d+\b/) || [''])[0];
-    const v = await askText('Jira issue key or link for this thread (empty to remove the link):', guess);
+    const guess = w.ado ? '#' + w.ado : w.jira || (w.title.toUpperCase().match(/\b[A-Z][A-Z0-9_]+-\d+\b/) || (w.title.match(/\bAB#\d+/i) || ['']))[0];
+    const v = await askText('Ticket for this thread — a Jira key (PAY-123), an Azure DevOps number (#1234) or a link. Empty removes the link:', guess);
     if (v === null) return;
     const key = (v.toUpperCase().match(/\b[A-Z][A-Z0-9_]+-\d+\b/) || [''])[0];
-    if (v.trim() && !key) return toast('That doesn\'t look like a Jira key (e.g. PAY-123)', true);
-    const r = await api('POST', '/api/work', { id: w.id, title: w.title, status: w.status, tags: w.tags || [], jira: key });
-    w.jira = r.jira || ''; this.render(); this.loadList();
+    const ado = key ? 0 : +((v.match(/_workitems\/edit\/(\d+)|(?:AB)?#\s*(\d+)|^\s*(\d+)\s*$/i) || []).slice(1).find(Boolean) || 0);
+    if (v.trim() && !key && !ado) return toast('That isn\'t a Jira key (PAY-123) or an Azure DevOps number (#1234)', true);
+    const r = await api('POST', '/api/work', { id: w.id, title: w.title, status: w.status, tags: w.tags || [], jira: key, ado: ado || -1 });
+    w.jira = r.jira || ''; w.ado = r.ado || 0; this.render(); this.loadList();
+    if (ado && typeof Ado !== 'undefined' && Ado.ready() && !Ado.items.some(x => x.id === ado)) Ado.add(String(ado)); // tracked on the Tickets page too
     if (key && typeof Jira !== 'undefined' && Jira.cfg?.base_url && !Jira.issues.some(x => x.key === key)) {
       api('POST', '/api/jira', { ref: key }).then(() => Jira.load()).then(() => this.render()).catch(() => {}); // track it: status + CM items
     }
@@ -285,7 +295,7 @@ const Work = {
     const w = this.current, j = Jira.issues.find(x => x.key === w.jira);
     if (j) { show('jira'); Jira.sel = 'i:' + j.key; Jira.open.add(j.done ? 'f:done' : 'f:open'); return Jira.render(); }
     if (Jira.cfg?.base_url) return openExternal(Jira.cfg.base_url.replace(/\/$/, '') + '/browse/' + w.jira);
-    toast('Set up Jira (Jira → Jira settings…) to open it', true);
+    toast('Set up Jira (Tickets → ◆ Jira → ⚙ Settings…) to open it', true);
   },
   // The thread for a Jira key (or a CM item's parent): open it, or start one.
   byJira(...keys) { return this.list.find(w => w.jira && keys.includes(w.jira)); },
@@ -305,17 +315,18 @@ const Work = {
     const keep = $('#tposts')?.scrollTop, draft = $('#tbox') ? $('#tbox').innerHTML : null;
     $('#taskMain').innerHTML = `
       <div class="thead">
+        <div class="thead-r1">
         <button class="icon tstar ${w.starred ? 'on' : ''}" data-tact="star" title="${w.starred ? 'Unstar' : 'Star'} — starred threads are listed first">${w.starred ? '★' : '☆'}</button>
         <input id="workTitle" class="wtitle" value="${esc(w.title)}" title="${esc(w.title)}" placeholder="Thread name">
         <select id="workStatus">${STATUSES.map(([v, l]) => `<option value="${v}" ${w.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
- ${this.jiraChip(w)}
+        ${this.jiraChip(w)}
         <button data-tact="capture" class="${capturing ? 'rec' : ''}" title="${capturing ? 'Recording: everything Watch clipboard captures is posted here — click to stop' : 'While on, everything Watch clipboard captures is also posted here'}">${capturing ? '<span class="recdot"></span><span class="nlbl">Capturing here</span>' : '📥<span class="nlbl"> Capture here</span>'}</button>
-        <span class="spacer"></span>
-        ${typeof Popout !== 'undefined' && !Popout.me ? `<button data-tact="popone" class="icon winbtn" aria-label="Open this thread in a new window" title="Open only this thread in a new window — no thread list (Dock back puts it back)">${ICON_NEWWIN}</button>` : ''}
-        <button data-tact="word" title="Open the Word copy (kept in the work-items folder)">📄<span class="nlbl"> Open in Word</span></button>
-        <button type="button" id="torder" class="torder" title="Order of the messages in this thread — click to switch (other threads stay oldest first)">${this.newestFirst() ? '↓<span class="nlbl"> Newest first</span>' : '↑<span class="nlbl"> Oldest first</span>'}</button>
+        </div>
+        <div class="thead-r2">
         <div class="tfind"><input id="tfindIn" type="search" placeholder="🔍 Find in thread" title="Find in this thread (Ctrl+F)" value="${esc(this.find.q)}" autocomplete="off"><span id="tfindN" class="muted tiny"></span><button type="button" class="icon" data-tfind="prev" title="Previous (Shift+Enter)">▲</button><button type="button" class="icon" data-tfind="next" title="Next (Enter)">▼</button><label class="tiny tfind-only" title="Hide the messages that don't match"><input type="checkbox" id="tfindOnly" ${this.find.only ? 'checked' : ''}> only matches</label></div>
-        <button data-tact="more" class="icon more" title="More">⋯</button>
+        <button type="button" id="torder" class="torder" title="Order of the messages in this thread — click to switch (other threads stay oldest first)">${this.newestFirst() ? '↓<span class="nlbl"> Newest first</span>' : '↑<span class="nlbl"> Oldest first</span>'}</button>
+        <button data-tact="more" class="icon more" title="More: open in a new window, Open in Word, export, archive…">⋯</button>
+        </div>
       </div>
       ${w.archived ? `<div class="tarch-bar">🗄 This thread is archived (hidden from the list). <button class="icon" data-tact="unarchive">Unarchive</button></div>` : ''}
       ${this.pinsHTML(w)}
@@ -514,7 +525,7 @@ const Work = {
     for (const k of keys) {
       const j = (typeof Jira !== 'undefined' ? Jira.issues : []).find(x => x.key === k);
       if (!j && !Jira?.cfg?.base_url) continue;
-      cards.push(`<a href="#" class="tcard" data-jkey="${esc(k)}"><span class="tcard-k">◆ ${esc(k)}</span>${j ? `<span class="tcard-t">${esc(j.summary || '')}</span><span class="jstat">${esc(j.status || '')}</span>` : '<span class="muted tiny">open in Jira</span>'}</a>`);
+      cards.push(`<a href="#" class="tcard" data-jkey="${esc(k)}"><span class="tcard-k">◆ ${esc(k)}</span>${j ? `<span class="tcard-t">${esc(j.summary || '')}</span><span class="jstat ${stCls(j.status || '')}">${esc(j.status || '')}</span>` : '<span class="muted tiny">open in Jira</span>'}</a>`);
     }
     for (const u of urls) {
       const e = S.entries.find(x => x.url && normURL(x.url) === normURL(u));
@@ -743,7 +754,7 @@ $('#workList').addEventListener('click', e => {
   if (e.target.closest('[data-toggle-archived]')) { e.preventDefault(); Work.showArchived = !Work.showArchived; return Work.renderList(); }
   const st = e.target.closest('[data-star]'); if (st) { const x = Work.list.find(w => w.id === st.dataset.star); return x && Work.star(x, !x.starred); }
   const sec = e.target.closest('[data-sec]');
-  if (sec) { (Work.collapsed ||= new Set()); Work.collapsed.has(sec.dataset.sec) ? Work.collapsed.delete(sec.dataset.sec) : Work.collapsed.add(sec.dataset.sec); return Work.renderList(); }
+  if (sec) { (Work.collapsed ||= new Set()); Work.collapsed.has(sec.dataset.sec) ? Work.collapsed.delete(sec.dataset.sec) : Work.collapsed.add(sec.dataset.sec); try { localStorage.setItem('threadSecs', JSON.stringify([...Work.collapsed])); } catch { /* ignore */ } return Work.renderList(); }
   const fo = e.target.closest('[data-fold]');
   if (fo) { e.stopPropagation(); Work.folded.has(fo.dataset.fold) ? Work.folded.delete(fo.dataset.fold) : Work.folded.add(fo.dataset.fold); try { localStorage.setItem('threadFolded', JSON.stringify([...Work.folded])); } catch { /* ignore */ } return Work.renderList(); }
   const li = e.target.closest('[data-work]'); if (li) Work.open(li.dataset.work);
@@ -844,6 +855,7 @@ page.addEventListener('click', async e => {
   if (act === 'unarchive') return Work.archive(w, false);
   if (act === 'jiralink') return Work.linkJira();
   if (act === 'jiraopen') return Work.openJira();
+  if (act === 'adoopen') { show('ado'); Ado.sel = 'i:' + Work.current.ado; if (!Ado.items.some(x => x.id === Work.current.ado)) Ado.add(String(Work.current.ado)); return Ado.render(); }
   if (act === 'word' || act === 'folder') {
     try { const r = await api('POST', `/api/work/${w.id}/word${act === 'folder' ? '?what=folder' : ''}`); toast(r.warning ? r.warning : act === 'word' ? 'Opening in Word: ' + r.path.split(/[\\/]/).pop() : 'Opened the work-items folder'); }
     catch (err) { toast(err.message, true); }
@@ -852,6 +864,9 @@ page.addEventListener('click', async e => {
   if (act === 'more') {
     const r = e.target.closest('[data-tact]').getBoundingClientRect();
     return setTimeout(() => Tree.showMenu({ clientX: r.left - 160, clientY: r.bottom }, [
+      ...(typeof Popout !== 'undefined' && !Popout.me ? [['⧉ Open this thread in a new window', () => Popout.popThreadOnly(w)]] : []),
+      ['📄 Open in Word (its Word copy)', () => api('POST', `/api/work/${w.id}/word`).then(r => toast(r.warning || 'Opening the Word copy…', !!r.warning)).catch(err => toast(err.message, true))],
+      '-',
       ['📄 Add a Word or Markdown (.md) file to this thread…', () => Work.pickInto()],
       '-',
       ['📥 Add from Teams…', () => Teams.addFrom()],

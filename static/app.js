@@ -438,7 +438,7 @@ CodeMirror.commands.duplicateLine = cm => {
 // the tree, the window (and the calendar) get the room; Dashboard, Bookmarks
 // and Captured bring it back. Clicking the current page's icon again switches
 // it either way on any page (» too).
-const WORK_VIEWS = ['terminal', 'files', 'sql', 'tasks', 'ref', 'jira', 'groups', 'notes', 'git', 'cal', 'api'];
+const WORK_VIEWS = ['terminal', 'files', 'sql', 'tasks', 'ref', 'jira', 'ado', 'groups', 'notes', 'git', 'cal', 'api'];
 // The left menu slides between full size and the icon rail (not while you drag its edge).
 let sideAnimT;
 function animateSide() {
@@ -461,8 +461,28 @@ function roomForWork() {
   $('#sideToggle').textContent = '»';
   setTimeout(() => { fitActiveTerm(); window.dispatchEvent(new Event('resize')); }, 50);
 }
+// The colour of a ticket's state, the same on every page (red is kept for PROD).
+function stCls(s) {
+  const t = String(s || '').trim().toLowerCase();
+  if (!t) return '';
+  if (/^(done|closed|resolved|released|completed|merged|removed|fixed)$/.test(t)) return 'st-done';
+  if (/fail|declin|reject|cancel|abandon|won.t/.test(t)) return 'st-fail';
+  if (/block|hold|wait|pending|review|approv|scheduled|paused/.test(t)) return 'st-wait';
+  if (/^(new|to ?do|open|proposed|backlog|ready|not started)$/.test(t)) return 'st-new';
+  return 'st-active';
+}
+function ticketsTab() {
+  let t = ''; try { t = localStorage.getItem('ticketsTab') || ''; } catch { /* ignore */ }
+  const jira = typeof Jira !== 'undefined' && Boolean(Jira.cfg?.base_url), ado = typeof Ado !== 'undefined' && Boolean(Ado.cfg?.org_url);
+  if (t === 'ado' && (ado || jira === false)) return 'ado';
+  if (t === 'jira' && (jira || ado === false)) return 'jira';
+  return jira === false && ado ? 'ado' : 'jira';
+}
 function show(view) {
   if (document.activeElement?.id !== 'search' && $('#searchHint')) $('#searchHint').hidden = true; // search tips never stay over another page
+  // 🎫 Tickets: Jira and Azure DevOps share one place — the tab used last (or the one set up)
+  if (view === 'tickets') view = ticketsTab();
+  if (view === 'jira' || view === 'ado') try { localStorage.setItem('ticketsTab', view); } catch { /* ignore */ }
   if (WORK_VIEWS.includes(view)) roomForWork();
   else if (S.userSide) S.userSide = false;
   else if (S.autoSide) { // put the sidebar back as it was
@@ -470,8 +490,9 @@ function show(view) {
     S.autoSide = false;
     applySide();
   }
-  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  $('#pageTitle').textContent = $(`#nav [data-view="${view}"] .nl`)?.textContent || '';
+  const navView = view === 'jira' || view === 'ado' ? 'tickets' : view;
+  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === navView));
+  $('#pageTitle').textContent = $(`#nav [data-view="${navView}"] .nl`)?.textContent || '';
   pagePopBtn(view);
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   history.replaceState(null, '', '#' + view);
@@ -496,6 +517,7 @@ function show(view) {
   if (view === 'api') Api.load();
   if (view === 'ask' && typeof Ask !== 'undefined') Ask.show();
   if (view === 'jira') Jira.load();
+  if (view === 'ado' && typeof Ado !== 'undefined') Ado.load();
   if (view === 'monitor') Monitor.load();
   if (view === 'cal') Cal.load();
   if (view === 'git') {
@@ -758,3 +780,6 @@ function renderFilters() {
   fill($('#fProject'), projects, 'All projects');
   fill($('#fEnv'), [...new Set(S.entries.map(e => e.env).filter(Boolean))].sort(), 'All envs');
 }
+// the ◆ Jira / 🔷 Azure DevOps tabs at the top of the Tickets pages
+document.addEventListener('click', e => { const t = e.target.closest('.tk-tabs [data-tk]'); if (t) show(t.dataset.tk); });
+

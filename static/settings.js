@@ -35,14 +35,16 @@ const Settings = {
           row('Desktop shortcut', '', sw('inst-desktop', inst.desktop))] : []),
         ...(window.WH_DESKTOP ? [row('Close button keeps QuietSignal running', 'In the tray by the clock — capture, tunnels and transfers carry on', sw('tray', Tray.on()))] : []),
         row('Reopen last session', 'Offer to reopen your SSH, SQL tabs and thread when QuietSignal starts', sw('reopen', !S.settings.no_reopen)),
-        row('🔔 Notifications', 'A notice (and a Windows notification on Desktop) when…', ''),
-        row('…a monitor goes down or comes back', '', sw('notmon', !S.settings.no_notify_monitor)),
-        row('…a Jira issue you track changes status', '', sw('notjira', !S.settings.no_notify_jira)),
-        row('…a thread reminder is due', '', sw('notrem', !S.settings.no_notify_reminder)),
-        ...(!window.WH_DESKTOP && 'Notification' in window ? [row('Browser notifications', Notification.permission === 'granted' ? 'Allowed — notifications also show outside QuietSignal' : Notification.permission === 'denied' ? 'Blocked in this browser’s site settings' : 'Show them outside QuietSignal too (the browser asks once)', Notification.permission === 'default' ? btn('notallow', 'Allow') : '')] : []),
         row('Check for new versions automatically', 'Asks GitHub about once an hour (sends only “QuietSignal/version”). Off: only when you press ⟳ Check for updates', sw('autoupd', !S.settings.no_update_check)),
         row('Updates', 'Beta: also the test versions released before everyone else (they may have rough edges)', sel('updchan', S.settings.update_channel || '', [['', 'Stable'], ['beta', 'Beta']])),
         row('Download updates in the background', 'Nothing is installed until you choose to', sw('updfetch', !S.settings.no_update_fetch)),
+      ]],
+      ['notify', '🔔', 'Notifications', [
+        row('A notice when…', 'Shown in QuietSignal (🔔 at the top keeps them), and as a Windows notification on Desktop', ''),
+        row('…a monitor goes down or comes back', '', sw('notmon', !S.settings.no_notify_monitor)),
+        row('…a Jira issue or Azure DevOps work item you track changes status', '', sw('notjira', !S.settings.no_notify_jira)),
+        row('…a thread reminder is due', '', sw('notrem', !S.settings.no_notify_reminder)),
+        ...(!window.WH_DESKTOP && 'Notification' in window ? [row('Browser notifications', Notification.permission === 'granted' ? 'Allowed — notifications also show outside QuietSignal' : Notification.permission === 'denied' ? 'Blocked in this browser’s site settings' : 'Show them outside QuietSignal too (the browser asks once)', Notification.permission === 'default' ? btn('notallow', 'Allow') : '')] : []),
       ]],
       ['look', '🎨', 'Appearance', [
         row('Theme', '', sel('theme', Theme.pref(), [['auto', 'Follow Windows'], ['light', 'Light'], ['dark', 'Dark']])),
@@ -70,6 +72,12 @@ const Settings = {
       ['connections', '🏷', 'Connections', [
         row('Naming rules', 'Name servers and links by what their host name contains (e.g. -BAT- → Batch); this workspace only', btn('namerules', 'Edit…')),
       ]],
+      ['jira', '◆', 'Jira', [
+        row('Jira', typeof Jira !== 'undefined' && Jira.cfg?.base_url ? `✅ Set up: <code class="set-path">${esc(Jira.cfg.base_url)}</code>` : 'Not set up — your Jira address and a token (or sign in with the browser on Desktop)', btn('jiraset', 'Jira settings…')),
+      ]],
+      ['ado', '🔷', 'Azure DevOps', [
+        row('Azure DevOps', typeof Ado !== 'undefined' && Ado.cfg?.org_url ? `${Ado.signedIn ? '✅ Signed in' + (Ado.cfg.me_name ? ' as ' + esc(Ado.cfg.me_name) : '') : '⚠ Not signed in'} · <code class="set-path">${esc(Ado.cfg.org_url)}</code>` : 'Not set up — your organization and sign in with your company account', btn('adoset', 'Azure DevOps settings…')),
+      ]],
       ['ask', '🔎', 'Ask (Confluence)', askRows],
       ['teams', '💬', 'Teams', teamsRows],
       ['programs', '↗', 'Programs', [
@@ -81,7 +89,12 @@ const Settings = {
       ]],
     ];
     if (!sections.some(x => x[0] === this.tab)) this.tab = 'general';
-    $('#settingsBody').innerHTML = `<div class="set-layout"><nav class="set-tabs">${sections.map(([k, ic, name]) => `<button type="button" data-settab="${k}" class="${k === this.tab ? 'on' : ''}"><span class="set-ic">${ic}</span>${name}</button>`).join('')}</nav>
+    // three groups: you · your connections and accounts · your data and its safety
+    const GROUPS = [['You', ['general', 'look', 'notify']], ['Connections & accounts', ['connections', 'jira', 'ado', 'teams', 'ask', 'programs']], ['Data & safety', ['capture', 'security', 'data', 'about']]];
+    const order = GROUPS.flatMap(([, ks]) => ks);
+    sections.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+    const groupOf = k => GROUPS.find(([, ks]) => ks.includes(k))?.[0];
+    $('#settingsBody').innerHTML = `<div class="set-layout"><nav class="set-tabs">${sections.map(([k, ic, name], i) => `${groupOf(k) !== groupOf(sections[i - 1]?.[0]) ? `<div class="set-group">${esc(groupOf(k) || '')}</div>` : ''}<button type="button" data-settab="${k}" class="${k === this.tab ? 'on' : ''}"><span class="set-ic">${ic}</span>${name}</button>`).join('')}</nav>
       <div class="set-pane">${sections.map(([k, , name, rows]) => `<section data-setpane="${k}" ${k === this.tab ? '' : 'hidden'}><h4>${name}</h4>${rows.join('')}</section>`).join('')}</div></div>`;
   },
 };
@@ -127,6 +140,8 @@ $('#settingsBody').addEventListener('click', async e => {
     case 'teams-signout': await api('POST', '/api/teams/signout'); Settings.render(); toast('Signed out of Teams'); break;
     case 'updcheck': $('#settingsDlg').close(); Update.check(true); break;
     case 'whatsnew': $('#settingsDlg').close(); click('#whatsNewBtn'); break;
+    case 'jiraset': $('#settingsDlg').close(); Jira.settings(); break;
+    case 'adoset': $('#settingsDlg').close(); Ado.settings(); break;
   }
 });
 Settings.install = async () => {

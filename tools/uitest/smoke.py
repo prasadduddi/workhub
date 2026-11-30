@@ -103,12 +103,27 @@ with sync_playwright() as p:
 
     @check("sidebar groups fold and pages hide")
     def _():
-        expect(len(pg.query_selector_all("#nav .navgroup")) == 3, "three groups")
+        names = ev("[...document.querySelectorAll('#nav .navgroup')].map(g => g.dataset.grp)")
+        expect(names == ["Today", "Tickets & knowledge", "Servers", "Tools & files"], f"groups: {names}")
         ev("show('dashboard')")
-        pg.click("#nav .navgrp[data-grp='Saved']")
-        expect(not pg.is_visible("#nav [data-view=bookmarks]"), "fold Saved")
-        pg.click("#nav .navgrp[data-grp='Saved']")
-        expect(pg.is_visible("#nav [data-view=bookmarks]"), "unfold Saved")
+        pg.click("#nav .navgrp[data-grp='Tools & files']")
+        expect(not pg.is_visible("#nav [data-view=bookmarks]"), "fold Tools & files")
+        pg.click("#nav .navgrp[data-grp='Tools & files']")
+        expect(pg.is_visible("#nav [data-view=bookmarks]"), "unfold Tools & files")
+        # Tickets: out of the way while neither Jira nor Azure DevOps is set up, until shown on purpose
+        ev("window._adoCfg = Ado.cfg; window._jiraCfg = Jira.cfg; Ado.cfg = { org_url: '' }; Jira.cfg = { base_url: '' }; Menubar.applyNav(); 0")
+        expect(not pg.is_visible("#nav [data-view=tickets]"), "Tickets shown while nothing is set up")
+        ev("Menubar.togglePage('tickets')")
+        expect(pg.is_visible("#nav [data-view=tickets]"), "Tickets can't be shown on purpose")
+        ev("Menubar.store('navShown', []); Ado.cfg = _adoCfg; Jira.cfg = _jiraCfg; Menubar.applyNav(); 0")
+        # one Tickets entry: Jira and Azure DevOps as tabs
+        pg.click("#nav [data-view=tickets]"); pg.wait_for_timeout(400)
+        cur = ev("document.querySelector('.view.active').id")
+        expect(cur in ("view-jira", "view-ado") and pg.is_visible(f"#{cur} .tk-tabs"), f"Tickets opened {cur}")
+        pg.click("#view-jira .tk-tabs [data-tk=ado]" if cur == "view-jira" else "#view-ado .tk-tabs [data-tk=jira]"); pg.wait_for_timeout(300)
+        other = ev("document.querySelector('.view.active').id")
+        expect(other != cur and ev("document.querySelector('#nav [data-view=tickets]').classList.contains('active')"), "the tab didn't switch, or Tickets isn't marked in the menu")
+        ev("show('dashboard')")
 
     @check("search finds connections, threads and notes")
     def _():
@@ -491,8 +506,9 @@ with sync_playwright() as p:
         tid = ev("Work.list.find(w => w.title.startsWith('PAY-205')).id")
         ev(f"Work.open('{tid}')"); pg.wait_for_timeout(500)
         expect(pg.is_visible("#workPop") and pg.locator("[data-tact=popout]").count() == 0, "⧉ New window should be over the thread list, not in the thread")
+        pg.click("#taskMain [data-tact=more]"); pg.wait_for_timeout(300)
         with ctx.expect_page() as pw:
-            pg.click("[data-tact=popone]")
+            pg.click("#ctxMenu button:has-text('Open this thread in a new window')")
         w = pw.value
         w.wait_for_function("typeof Work !== 'undefined' && Work.current", timeout=15000); w.wait_for_timeout(500)
         expect(w.evaluate("document.body.classList.contains('pop-single') && !document.querySelector('.tasks-side').offsetParent"), "thread list still shown")
@@ -686,16 +702,18 @@ with sync_playwright() as p:
         expect(ev("!!document.querySelector('dialog[open]')"), "New → Connection didn't open the dialog")
         close_dialogs()
 
-    @check("server trees name connections hostname-username-sid")
+    @check("server trees: the name first; host and user on the row (user@host under a friendly name, else host-username-sid)")
     def _():
         ev("show('terminal')"); pg.wait_for_timeout(300)
         e = ev("S.entries.find(x => canSSH(x) && !canDB(x) && x.username && x.host && !x.host.startsWith('127.'))")
-        row = pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}'] .nm").first
-        expect(row.inner_text().strip().startswith(f"{e['host']}-{e['username']}"), f"SSH row: {row.inner_text()!r}")
+        row = pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}']").first
+        t = row.inner_text()
+        expect(e['host'] in t and e['username'] in t, f"SSH row: {t!r}")
         ev("show('files')"); pg.wait_for_timeout(300)
         f = ev("S.entries.find(x => canFiles(x) && isFTP(x) && x.username && x.host)") or ev("S.entries.find(x => canFiles(x) && x.username && x.host && !x.host.startsWith('127.'))")
-        row = pg.locator(f"#view-files .tnode.item[data-id='{f['id']}'] .nm").first
-        expect(row.inner_text().strip().startswith(f"{f['host']}-{f['username']}"), f"FTP row: {row.inner_text()!r}")
+        row = pg.locator(f"#view-files .tnode.item[data-id='{f['id']}']").first
+        t = row.inner_text()
+        expect(f['host'] in t and f['username'] in t, f"FTP row: {t!r}")
         ev("show('sql')"); pg.wait_for_timeout(300)
         d = ev("S.entries.find(x => canDB(x) && x.username && dbService(x))")
         if d:
@@ -793,7 +811,9 @@ with sync_playwright() as p:
     def _():
         pg.click("#settingsTop"); pg.wait_for_timeout(500)
         tabs = ev("[...document.querySelectorAll('#settingsBody [data-settab]')].map(b => b.dataset.settab)")
-        expect(tabs[:2] == ["general", "look"] and "capture" in tabs and "data" in tabs, f"tabs: {tabs}")
+        expect(tabs[:3] == ["general", "look", "notify"] and "capture" in tabs and "data" in tabs and "jira" in tabs and "ado" in tabs, f"tabs: {tabs}")
+        groups = ev("[...document.querySelectorAll('#settingsBody .set-group')].map(g => g.textContent)")
+        expect(groups == ["You", "Connections & accounts", "Data & safety"], f"groups: {groups}")
         for t in tabs:
             pg.click(f"[data-settab={t}]"); pg.wait_for_timeout(100)
             n = ev(f"document.querySelectorAll('#settingsBody [data-setpane={t}]:not([hidden]) .set-row').length")
@@ -1006,10 +1026,16 @@ with sync_playwright() as p:
         ev("window.__askManual = false")
         expect(not native, f"browser pop-ups appeared: {native[:3]}")
 
-    @check("dashboard: tidy overview (no empty boxes, attention on the Today line); bookmarks as rows")
+    @check("dashboard: Needs you · Working on · Recent (no empty boxes; Jira and Azure DevOps in one ticket list); bookmarks as rows")
     def _():
-        ev("show('dashboard'); Home.set(false)"); pg.wait_for_timeout(600)
-        expect(pg.locator("#todayStats .stat").count() >= 1 and pg.locator("#stats .stat").count() == 0, "attention buttons not on the Today line")
+        ev("show('dashboard'); Home.set(false)"); pg.wait_for_timeout(800)
+        heads = ev("[...document.querySelectorAll('#today .home-h')].map(h => h.textContent)")
+        expect(heads[:2] == ["Needs you", "Working on"], f"sections: {heads}")
+        expect(pg.locator("#today .needs .need").count() >= 1 and pg.locator("#stats .stat").count() == 0, "nothing under Needs you (the demo has connections that need attention)")
+        expect(pg.locator("#today .tsrc.jira").count() >= 1 and pg.locator("#today .tsrc.ado").count() >= 1, "My tickets doesn't list Jira and Azure DevOps together")
+        pg.locator("#today [data-tado]").first.click(); pg.wait_for_timeout(500)
+        expect(ev("document.querySelector('.view.active').id") == "view-ado", "an Azure DevOps ticket doesn't open its page")
+        ev("show('dashboard')"); pg.wait_for_timeout(400)
         boxes = ev("[...document.querySelectorAll('#today .tcardx')].map(c => c.querySelectorAll('.tc-row').length)")
         expect(all(n > 0 for n in boxes), f"an empty box is shown: {boxes}")
         ev("Home.set(true)"); pg.wait_for_timeout(600)
@@ -1138,6 +1164,7 @@ with sync_playwright() as p:
         bad = []
         for v in views:
             ev(f"show('{v}')"); pg.wait_for_timeout(250)
+            v = ev("document.querySelector('.view.active').id.replace('view-', '')")  # Tickets → its Jira or Azure DevOps tab
             sel = f"#view-{v} [data-pagepop={v}]" if v in own else "#pagePop"
             if not pg.is_visible(sel):
                 bad.append(v + ": no icon"); continue
@@ -1408,9 +1435,10 @@ with sync_playwright() as p:
         pg.click("#toast button:has-text('Open')"); pg.wait_for_timeout(400)
         expect(ev("document.querySelector('#view-monitor').classList.contains('active')"), "Open didn't go to Monitor")
         pg.unroute("**/api/notifications*")
-        pg.click("#settingsTop"); pg.wait_for_timeout(400); pg.click("[data-settab=general]"); pg.wait_for_timeout(300)
+        pg.click("#settingsTop"); pg.wait_for_timeout(400); pg.click("[data-settab=notify]"); pg.wait_for_timeout(300)
         for k in ("notmon", "notjira", "notrem", "autoupd"):
             expect(pg.locator(f"#settingsBody [data-set={k}]").count() == 1, f"no switch {k}")
+        pg.click("[data-settab=general]"); pg.wait_for_timeout(300)  # the update switches stay under General
         pg.click("#settingsBody label:has([data-set=autoupd])"); pg.wait_for_timeout(400)
         expect(ev("$('#settingsDlg').open"), "the update switch closed Settings (it was the Check-for-updates button)")
         pg.click("#settingsBody label:has([data-set=autoupd])"); pg.wait_for_timeout(300)
@@ -1603,13 +1631,15 @@ with sync_playwright() as p:
         pg.click("dialog.recask [data-rec=no]"); pg.wait_for_timeout(200)
         # a failed last try: in words, on the server's line
         ev("show('terminal')"); pg.wait_for_timeout(300)
-        e = ev("(() => { const id = document.querySelector('#view-terminal .tnode.item[data-id]').dataset.id, e = S.entries.find(x => x.id === id); e.status = 'fail'; e.status_at = new Date().toISOString(); e.status_msg = 'timeout'; Tree.render(); return id })()")
-        pg.wait_for_timeout(300)
-        row = pg.locator(f"#view-terminal .tnode[data-id='{e}']").first
-        if True:
-            expect("failed" in row.inner_text(), "the failure isn't in words")
-            same = ev(f"(() => {{ const r = document.querySelector(\"#view-terminal .tnode[data-id='{e}']\"), n = r.querySelector('.nm').getBoundingClientRect(), f = r.querySelector('.lastfail').getBoundingClientRect(); return Math.abs((n.top + n.bottom) / 2 - (f.top + f.bottom) / 2) < 6 }})()")
-            expect(same, "the failure mark is not on the name's line")
+        # set, draw and read in one go (a background refresh would otherwise put the real status back)
+        res = ev("""(() => { const id = document.querySelector('#view-terminal .tnode.item[data-id]').dataset.id, e = S.entries.find(x => x.id === id);
+          e.status = 'fail'; e.status_at = new Date().toISOString(); e.status_msg = 'timeout'; Tree.render();
+          const r = document.querySelector(`#view-terminal .tnode[data-id='${id}']`), f = r && r.querySelector('.lastfail'), n = r && r.querySelector('.nm');
+          if (!f) return [r ? r.textContent : 'no row', false];
+          const a = n.getBoundingClientRect(), b = f.getBoundingClientRect();
+          return [f.textContent, Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 6] })()""")
+        expect("failed" in res[0], f"the failure isn't in words: {res[0]!r}")
+        expect(res[1], "the failure mark is not on the name's line")
         # login box: the host on its own line, whole
         ev("askCreds({ host: 'acme-tpp-05.dev.acme.local', name: 'Touchpoint DEV05' }); 0"); pg.wait_for_selector("#credDlg[open]")
         expect(ev("(() => { const h = document.querySelector('#credDlg .cred-host'); return h && h.scrollWidth <= h.clientWidth + 1 && h.textContent.includes('acme-tpp-05.dev.acme.local') })()"), "host broken or cut in the login box")
@@ -1688,6 +1718,126 @@ with sync_playwright() as p:
         pg.click("#refTree [data-rp='MultiA']"); pg.click("#refTree [data-rp='MultiB']", modifiers=["ControlOrMeta"]); pg.wait_for_timeout(200)
         pg.keyboard.press("Delete"); pg.wait_for_timeout(1500)
         expect(ev("!Ref.item('MultiA') && !Ref.item('MultiB')"), "Delete didn't remove both")
+
+    @check("🔷 Azure DevOps like Jira: my work items as a tree; state, assign, comment and a child — each a button; company sign-in is the default")
+    def _():
+        ev("show('ado')"); pg.wait_for_timeout(1200)
+        if not ev("Ado.items.length"):
+            ev("api('POST', '/api/ado/mine').then(() => Ado.load())"); pg.wait_for_timeout(1500)
+        expect(pg.locator("#adoTree .jkey", has_text="#4101").count() > 0, f"my work items not listed: {pg.inner_text('#adoTree')[:200]!r}")
+        expect(not ev("JSON.stringify(Ado.cfg)").count("demo-pat"), "the token reached the page")
+        ev("Ado.sel = 'i:4101'; Ado.open.add('4101'); Ado.render(); 0"); pg.wait_for_timeout(1200)
+        expect("Refund limits per merchant tier" in pg.inner_text("#adoDetail") and pg.locator("#adoDetail .ado-desc b", has_text="A").count() == 1, "details / description missing")
+        expect(pg.locator("#adoTree .jn", has_text="Refunds 2.0").count() == 1 and pg.locator("#adoTree .jn.child", has_text="Write limit tests").count() == 1, "parent / child not in the tree")
+        expect("Risk team confirmed" in pg.inner_text("#adoDetail"), "comments not shown")
+        # state
+        pg.select_option("#adoState", "Resolved"); pg.wait_for_timeout(1500)
+        expect(ev("Ado.items.find(x => x.id === 4101).state") == "Resolved", "state not changed")
+        # unassign, then assign to me again
+        pg.click("#adoDetail [data-aa=assign]"); pg.wait_for_timeout(1200)
+        expect(not ev("Ado.items.find(x => x.id === 4101).assigned_to"), "not unassigned")
+        pg.click("#adoDetail [data-aa=assign]"); pg.wait_for_timeout(1200)
+        expect(ev("Ado.items.find(x => x.id === 4101).assigned_to") == "Demo User", "not assigned to me")
+        # comment
+        pg.wait_for_selector("#adoComment"); pg.fill("#adoComment", "Deployed to UAT, smoke test passed"); pg.click("#adoDetail [data-aa=comment]"); pg.wait_for_timeout(1800)
+        expect("Deployed to UAT, smoke test passed" in pg.inner_text("#adoDetail"), "the comment isn't there")
+        # a child task
+        pg.click("#adoDetail [data-aa=child]"); pg.wait_for_selector("dialog.adonew[open]")
+        pg.fill("dialog.adonew [name=title]", "Load test the limits"); pg.click("dialog.adonew button.primary"); pg.wait_for_timeout(2000)
+        expect(ev("Ado.items.some(x => x.title === 'Load test the limits' && x.parent && x.parent.id === 4101)"), "the child wasn't created under #4101")
+        # a thread for the work item carries a 🔷 chip with its state
+        ev("Ado.sel = 'i:4101'; Ado.render(); 0"); pg.wait_for_timeout(600)
+        pg.click("#adoDetail [data-aa=thread]"); pg.wait_for_timeout(1500)
+        expect(pg.locator("#taskMain .tjira", has_text="#4101").count() == 1, "the thread has no 🔷 #4101 chip")
+        ev("show('ado'); Ado.sel = 'i:4101'; Ado.render(); 0"); pg.wait_for_timeout(500)
+        # settings: three sign-ins, the company account first
+        ev("Ado.cfg = { ...Ado.cfg, mode: '' }; Ado.settings(); 0"); pg.wait_for_timeout(600)
+        expect(ev("document.querySelector('#adoDlg [name=adomode]:checked').value") == "company" and pg.is_visible("#adoSignIn"), "company sign-in isn't the default")
+        pg.check("#adoDlg [name=adomode][value=pat]"); pg.wait_for_timeout(100)
+        expect(pg.is_visible("#adoToken") and not pg.is_visible("#adoSignIn"), "switching to a token doesn't show the token box")
+        close_dialogs(); ev("Ado.load()")
+
+    @check("grouping: connection details in parts, Captured list + details, one colour per ticket state, thread header in two rows")
+    def _():
+        ev("showDetails(S.entries.find(e => e.username && e.host))"); pg.wait_for_timeout(400)
+        secs = ev("[...document.querySelectorAll('#detailBody .dsec')].map(s => s.textContent)")
+        expect(secs and "Connect" in secs[0], f"details parts: {secs}")
+        w = ev("(() => { const r = document.querySelector('#detailBody .ready'), g = document.querySelector('#detailBody'); return r ? Math.round(r.getBoundingClientRect().width / g.clientWidth * 100) : 100 })()")
+        expect(w >= 90, f"copy-ready lines squeezed into one column ({w}%)")
+        close_dialogs()
+        ev("show('inbox'); ClipView.mode = 'split'; renderClips(); 0"); pg.wait_for_timeout(400)
+        if ev("S.clips.length > 1"):
+            pg.locator("#clips .crow").nth(1).click(); pg.wait_for_timeout(200)
+            expect(pg.locator("#clips .crow.sel").count() == 1 and pg.is_visible("#clips .cdetail .clip"), "Captured: list + details don't work")
+        expect(ev("[stCls('Done'), stCls('Blocked'), stCls('In Progress'), stCls('To Do'), stCls('Declined')].join()") == "st-done,st-wait,st-active,st-new,st-fail", "state colours")
+        ev("show('tasks')"); pg.wait_for_timeout(400)
+        expect(pg.is_visible("#taskMain .thead-r1 #workTitle") and pg.is_visible("#taskMain .thead-r2 #tfindIn") and not pg.locator("#taskMain .thead [data-tact=word]").count(), "thread header rows")
+        ev("show('dashboard')")
+
+    @check("grouping 2: trees name-first by environment (PROD last), thread sections, search tabs, bookmarks ⋯, Monitor by app, Notes tabs, Week view, Messages by kind, Help by page, Tools headings, Quick connect ＋, Compare picker size")
+    def _():
+        # SSH tree: grouped by environment unless chosen; PROD last and marked; the name first, user@host under it
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(600)
+        mode = ev("localStorage.getItem('treeGroup_ssh')")
+        if not mode:
+            envs = ev("[...document.querySelectorAll('#view-terminal .tnode.folder[data-gmode=env]')].map(f => f.dataset.env)")
+            named = [x for x in envs if x]  # "No environment" sits after them all, as before
+            expect(named and named[-1] == "PROD", f"environments in the tree: {envs}")
+        friendly = ev("(() => { const r = [...document.querySelectorAll('#view-terminal .tnode.item')].find(x => x.querySelector('small.tgt')); return r ? [r.querySelector('.nm').textContent, r.querySelector('small.tgt').textContent] : null })()")
+        expect(friendly and "@" in friendly[1] or (friendly and "." in friendly[1]), f"name-first row: {friendly}")
+        ev("EnvSwitch.set('')")
+        # threads in sections by state
+        ev("show('tasks')"); pg.wait_for_timeout(500)
+        secs = ev("[...document.querySelectorAll('#workList .tsec')].map(s => s.dataset.sec)")
+        expect("open" in secs and "blocked" in secs, f"thread sections: {secs}")
+        # search: tabs with counts, a tab shows only its kind
+        ev("show('dashboard')"); pg.fill("#search", "refund"); pg.dispatch_event("#search", "input"); pg.wait_for_timeout(800)
+        tabs = ev("[...document.querySelectorAll('#board .stabs [data-stab]')].map(b => b.dataset.stab)")
+        expect(len(tabs) >= 3 and tabs[0] == "all" and "tickets" in tabs, f"search tabs: {tabs}")
+        pg.click("#board .stabs [data-stab=tickets]"); pg.wait_for_timeout(400)
+        shown = ev("[...document.querySelectorAll('#board > .group')].filter(g => !g.hidden).map(g => g.dataset.rk)")
+        expect(shown and all(k == "tickets" for k in shown), f"Tickets tab shows {shown}")
+        expect(pg.locator("#board [data-adores]").count() >= 1, "Azure DevOps work items not in search results")
+        pg.click("#board .stabs [data-stab=all]"); pg.fill("#search", ""); pg.dispatch_event("#search", "input"); ev("document.activeElement.blur()")
+        # bookmarks: the rarer controls under ⋯
+        ev("show('bookmarks')"); pg.wait_for_timeout(500)
+        expect(not pg.is_visible("#bmCheck") and pg.is_visible("#bmMoreBtn"), "Check links still in the toolbar")
+        pg.click("#bmMoreBtn"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect("Check links" in m and "Internal only" in m and "Blocked sites" in m, f"bookmarks ⋯: {m!r}")
+        pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
+        # Monitor: applications × environments
+        ev("""Monitor.renderApps({ checks: [{ name: 'a', env: 'UAT', up: true, group: 'Picasso' }, { name: 'b', env: 'PROD', blocked: true, group: 'Picasso' }, { name: 'c', env: 'UAT', up: false, group: 'Batch' }] }); 0""")
+        rows = ev("[...document.querySelectorAll('#monApps tbody tr')].map(r => r.dataset.monapp)")
+        expect(rows == ["Batch", "Picasso"], f"apps (problems first): {rows}")
+        # Notes: Notes / Files tabs
+        ev("show('notes')"); pg.wait_for_timeout(300)
+        pg.click(".notes-tabs [data-ntab=files]"); pg.wait_for_timeout(200)
+        expect(pg.is_visible("#openPath") and not pg.is_visible("#noteList"), "the Files tab")
+        pg.click(".notes-tabs [data-ntab=notes]")
+        # Calendar: Week by the hour
+        ev("show('cal')"); pg.wait_for_timeout(400); pg.click("#calViewSeg [data-calview=week]"); pg.wait_for_timeout(400)
+        expect(pg.locator("#calGrid .cw-col").count() == 7, "no week view")
+        pg.click("#calViewSeg [data-calview=month]"); pg.wait_for_timeout(200)
+        # Messages: by kind
+        ev("MsgLog.add({ msg: 'boom', err: true }, true); MsgLog.add({ msg: 'r', notice: { n: 'smoke-rem-1', kind: 'reminder', title: 'Reminder' } }, true); MsgLog.open(); 0"); pg.wait_for_timeout(300)
+        expect(pg.locator("#msgLogDlg .msglog-filter [data-mlf=errors]").count() == 1 and pg.locator("#msgLogDlg .msglog-day").count() >= 1, "Messages not by day / kind")
+        ev("document.querySelector('#msgLogDlg').close()")
+        # Help: by page, this page first
+        ev("show('tasks'); Help.open('')"); pg.wait_for_timeout(300)
+        first = ev("document.querySelector('#helpList .help-group > summary')?.textContent || ''")
+        expect("This page" in first, f"help groups: {first!r}")
+        close_dialogs()
+        # Tools menu headings
+        pg.click("#menubar [data-menu=Tools]"); pg.wait_for_timeout(300)
+        heads = ev("[...document.querySelectorAll('#ctxMenu .ctxhead')].map(h => h.textContent)")
+        expect("Recording" in heads and "Files" in heads, f"Tools headings: {heads}")
+        pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
+        # Compare picker: a box its size
+        ev("show('ref'); Compare.chooser(); 0"); pg.wait_for_timeout(400)
+        wv = ev("Math.round(document.querySelector('#cmpDlg').getBoundingClientRect().height / innerHeight * 100)")
+        expect(wv < 85, f"the Compare picker fills the window ({wv}%)")
+        close_dialogs()
 
     @check("look: Monitor follows the theme, links readable in dark, toast clear of the message box, no blank line in threads, one date style, headers fit, top bar fits at 1024")
     def _():

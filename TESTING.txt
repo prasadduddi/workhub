@@ -66,6 +66,10 @@ Work items (Notepad++)
   [ ] Status / tags; search finds text inside the page; delete a block; move blocks up/down
 
 Work items as documents + Word copies
+  [ ] Azure DevOps: settings -> your organization + project -> Company account: IT's Application (client) ID -> Sign in: code copied,
+      Microsoft page opens, sign in with SSO/MFA -> "Signed in as <you>"; 👤 Add my work items lists your open ones
+  [ ] On a test work item: change the state, Assign to me / Unassign, Post comment, + Child -> check each in Azure DevOps in the browser
+  [ ] Azure DevOps Server on-premises (if your company uses it): organization address https://tfs.company.com/tfs/Collection
   [ ] Folders: click a file, Ctrl+click another -> both selected (no compare); right-click -> Compare these two / Cut / Copy / Move to / Delete;
       Ctrl+C, right-click a folder -> Paste; Shift+click a range -> Del (kept in reference-deleted)
   [ ] Thread: + -> Draw a sketch: draw with the mouse (and a pen / touch screen if the laptop has one), arrow, box; Post -> a picture in the thread

@@ -23,6 +23,7 @@ type WorkItem struct {
 	Status string       `json:"status"` // todo, doing, blocked, done
 	Tags   []string     `json:"tags,omitempty"`
 	Jira   string       `json:"jira,omitempty"`  // linked Jira issue key, e.g. PAY-123 or CM-456
+	Ado    int          `json:"ado,omitempty"`   // linked Azure DevOps work item number
 	Blocks []*Block     `json:"blocks"`          // older format, converted into Doc by the page
 	Doc    string       `json:"doc"`             // the free-form document (sanitised HTML)
 	Files  []Attachment `json:"files,omitempty"` // images/files placed in Doc or posts
@@ -94,11 +95,14 @@ func (s *Store) SaveWorkItem(in WorkItem) WorkItem {
 	if w := s.workItem(in.ID); w != nil {
 		w.Title, w.Status, w.Tags, w.Updated = orDefault(strings.TrimSpace(in.Title), w.Title), orDefault(in.Status, w.Status), in.Tags, now
 		w.Jira = jiraKeyOf(in.Jira)
+		if in.Ado != 0 { // saves that don't mention it keep the link; -1 removes it
+			w.Ado = max(in.Ado, 0)
+		}
 		s.changed()
 		return *w
 	}
 	w := &WorkItem{ID: randomHex(8), Title: orDefault(strings.TrimSpace(in.Title), "New work item"), Status: orDefault(in.Status, "todo"),
-		Tags: in.Tags, Jira: jiraKeyOf(in.Jira), Blocks: []*Block{}, Created: now, Updated: now, ReadAt: now}
+		Tags: in.Tags, Jira: jiraKeyOf(in.Jira), Ado: max(in.Ado, 0), Blocks: []*Block{}, Created: now, Updated: now, ReadAt: now}
 	s.st.WorkItems = append(s.st.WorkItems, w)
 	s.changed()
 	return *w
@@ -282,7 +286,7 @@ func (a *App) handleWorkList(w http.ResponseWriter, r *http.Request) {
 		for _, b := range wi.Blocks {
 			n[b.Kind]++
 		}
-		out = append(out, map[string]any{"id": wi.ID, "title": wi.Title, "status": wi.Status, "tags": wi.Tags, "jira": wi.Jira, "updated": wi.Updated, "archived": wi.Archived, "general": wi.General, "starred": wi.Starred, "unread": wi.unread(), "parent": wi.Parent,
+		out = append(out, map[string]any{"id": wi.ID, "title": wi.Title, "status": wi.Status, "tags": wi.Tags, "jira": wi.Jira, "ado": wi.Ado, "updated": wi.Updated, "archived": wi.Archived, "general": wi.General, "starred": wi.Starred, "unread": wi.unread(), "parent": wi.Parent,
 			"notes": n["text"], "links": n["link"], "images": n["image"], "files": n["file"], "posts": n["post"]})
 	}
 	writeJSON(w, out)

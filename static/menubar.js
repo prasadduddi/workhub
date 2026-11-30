@@ -1,16 +1,23 @@
 'use strict';
 // Menu bar (File · Edit · View · Connect · Tools · Help) for actions, and the
-// sidebar for pages only — in three groups (Work · Connect · Library) that
-// fold, with pages you don't use hidden (View → Pages in the sidebar).
+// sidebar for pages only — in four groups by what you are doing (Today ·
+// Tickets & knowledge · Servers · Tools & files) that fold, with pages you
+// don't use hidden (View → Pages in the sidebar). Jira and Azure DevOps stay
+// out of the way until they are set up (or you show them there).
 // Alt+F / E / V / C / T / H open the menus (not while typing in a terminal,
 // an editor or a box, where Alt keys belong to them).
 
 // name, icon, colour (none of them red: red is for PROD), what it holds, pages
 const PAGE_GROUPS = [
-  ['My work', '📋', '#7c5cd6', 'Your day: dashboard, threads, notes, calendar, Ask (Confluence & Jira), Jira', ['dashboard', 'tasks', 'notes', 'cal', 'ask', 'jira']],
-  ['Connect', '🔌', '#2f7de1', 'Servers and services: SSH, FTP, SQL, API requests, Monitor, Git', ['terminal', 'files', 'sql', 'api', 'monitor', 'git']],
-  ['Saved', '📚', '#2a9d8f', 'Things you keep: folders of files, bookmarks, groups, captured text', ['ref', 'bookmarks', 'groups', 'inbox']],
+  ['Today', '📅', '#7c5cd6', 'Your day: the dashboard, your task threads and the calendar', ['dashboard', 'tasks', 'cal']],
+  ['Tickets & knowledge', '🎫', '#0d9488', 'Tickets and what you know: Jira and Azure DevOps, Ask (Confluence), notes', ['tickets', 'ask', 'notes']],
+  ['Servers', '🔌', '#2f7de1', 'Your servers: SSH, FTP, SQL databases and the Monitor', ['terminal', 'files', 'sql', 'monitor']],
+  ['Tools & files', '🧰', '#64748b', 'Tools and things you keep: API requests, Git, folders of files, bookmarks, groups, captured text', ['api', 'git', 'ref', 'bookmarks', 'groups', 'inbox']],
 ];
+// pages that need setting up first: hidden until they are (null = not known yet: shown)
+const NEEDS_SETUP = { // Tickets: once Jira or Azure DevOps is set up
+  tickets: () => typeof Jira === 'undefined' || typeof Ado === 'undefined' || !Jira.cfg || !Ado.cfg || !!Jira.cfg.base_url || !!Ado.cfg.org_url,
+};
 
 const Menubar = {
   store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } },
@@ -18,8 +25,11 @@ const Menubar = {
     // Groups is hidden once by default (search, saved searches and projects do its job);
     // View → Pages in the sidebar shows it again, and that choice is kept.
     if (!this.store('groupsHiddenOnce')) { const h = new Set(this.store('navHidden') || []); h.add('groups'); this.store('navHidden', [...h]); this.store('groupsHiddenOnce', true); }
-    return new Set(this.store('navHidden') || []);
+    const h = new Set(this.store('navHidden') || []), shown = new Set(this.store('navShown') || []);
+    for (const [v, ready] of Object.entries(NEEDS_SETUP)) if (!ready() && !shown.has(v)) h.add(v); // not set up: out of the way
+    return h;
   },
+  autoHidden(v) { return NEEDS_SETUP[v] && !NEEDS_SETUP[v]() && !(this.store('navShown') || []).includes(v) && !(this.store('navHidden') || []).includes(v); },
   folded() { return new Set(this.store('navFolded') || []); },
   label(v) { return $(`#nav [data-view="${v}"] .nl`)?.textContent || v; },
   pages() { return PAGE_GROUPS.flatMap(g => g[4]); },
@@ -65,9 +75,12 @@ const Menubar = {
     }
   },
   togglePage(v) {
-    const h = this.hidden(); h.has(v) ? h.delete(v) : h.add(v);
-    if (h.size >= this.pages().length) return toast('Keep at least one page in the sidebar', true);
-    this.store('navHidden', [...h]); this.applyNav();
+    const shown = new Set(this.store('navShown') || []), mine = new Set(this.store('navHidden') || []);
+    if (this.autoHidden(v)) shown.add(v); // not set up yet, but wanted in the sidebar
+    else if (this.hidden().has(v)) { mine.delete(v); shown.add(v); }
+    else { mine.add(v); shown.delete(v); }
+    if (this.pages().every(p => mine.has(p))) return toast('Keep at least one page in the sidebar', true);
+    this.store('navHidden', [...mine]); this.store('navShown', [...shown]); this.applyNav();
   },
 
   // ---- the menus ----
@@ -134,7 +147,7 @@ const Menubar = {
         ['✨ What\'s new', click('#whatsNewBtn')],
       ],
       Connect: [
-        ['▶ Quick connect (user@host)…', () => { show('terminal'); setTimeout(() => $('#qcHost')?.focus(), 50); }],
+        ['▶ Quick connect (user@host)…', () => { show('terminal'); $('#qcPlus')?.closest('.toolbar')?.classList.add('qc-open'); setTimeout(() => $('#qcHost')?.focus(), 50); }],
         ['Recent', null, this.recentConns(isConn).map(e => [this.connName(e), () => connectEntry(e)]).concat(this.recentConns(isConn).length ? [] : [['(none yet)', null]])],
         '-',
         [`↺ Reopen last session${lastN ? ` (${lastN})` : ''}`, last && (lastN || last.thread) ? () => Session.restore(last) : null],
@@ -142,17 +155,22 @@ const Menubar = {
         '-',
         [`${S.settings.watch ? '☑' : '☐'} Watch clipboard`, () => $('#watchToggle').click()],
       ],
-      Tools: [
-        ['⇆ Compare files or folders…', () => { show('ref'); Compare.chooser(); }],
-        ['🔍 Review a pull request…', () => Review.open()],
-        ['📜 Tail a log', null, [...this.recentConns(canSSH).map(e => [this.connName(e), () => LogView.open(e)]), ...(this.recentConns(canSSH).length ? ['-'] : []), ['Choose a server in SSH…', go('terminal')]]],
-        ['🌐 API requests', go('api')],
+      Tools: [ // in sections, each with a heading
+        '#Recording',
         ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['🔴 Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
+        '#Files',
+        ['⇆ Compare files or folders…', () => { show('ref'); Compare.chooser(); }],
+        ['📜 Tail a log', null, [...this.recentConns(canSSH).map(e => [this.connName(e), () => LogView.open(e)]), ...(this.recentConns(canSSH).length ? ['-'] : []), ['Choose a server in SSH…', go('terminal')]]],
+        '#Code & APIs',
+        ['🔍 Review a pull request…', () => Review.open()],
+        ['🌐 API requests', go('api')],
+        '#Connections',
+        ...(S.sshKeysOff ? [] : [['🔑 My SSH keys (copy for GitHub)…', () => SSHKeys.open()]]),
+        ['↗ Programs for “Open in”…', () => External.settings()],
+        '#Safety & mail',
         ['🛡 PROD activity log…', () => ProdLog.open()],
         ['📧 Outlook monitoring…', () => { show('inbox'); const m = $('#mailPanel'); m.open = true; m.scrollIntoView({ block: 'start' }); }],
-        ...(S.sshKeysOff ? [] : [['🔑 My SSH keys (copy for GitHub)…', () => SSHKeys.open()]]),
         '-',
-        ['↗ Programs for “Open in”…', () => External.settings()],
         ['📌 Install for easy access…', () => this.install()],
       ],
       Help: [

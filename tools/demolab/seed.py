@@ -221,6 +221,12 @@ def seed_api(sim, port):
         a.call("POST", "/api/jira", {"ref": "PAY-123, PAY-130, OPS-77"})
     except Exception as e:
         print("jira:", e)
+    # Azure DevOps (pretend, under /ado in fake_jira.py) — a demo token; the company sign-in needs Microsoft
+    try:
+        a.call("PUT", "/api/ado/config", {"org_url": "http://127.0.0.1:47990/ado", "project": "Payments", "mode": "pat", "token": "demo-pat"})
+        a.call("POST", "/api/ado/mine", {})
+    except Exception as e:
+        print("ado:", e)
     print("seeded")
 
 # ---- test threads: linked to the pretend Jira, with messages and screenshots ----

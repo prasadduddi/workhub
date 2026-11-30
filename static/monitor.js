@@ -4,6 +4,22 @@
 // alone unless allowed. Changes pop up (and as Windows notifications).
 
 const Monitor = {
+  // One line per application, one column per environment: is Picasso fine everywhere? (✅ up · ❌ down · ⏳ not checked yet · 🔒 not checked: PROD / UAT)
+  renderApps(d) {
+    const el = $('#monApps'); if (!el) return;
+    const appOf = c => { const e = c.entry_id && typeof byId === 'function' && byId(c.entry_id); return ((e && typeof serverApp === 'function' && serverApp(e)) || c.group || 'Other').trim(); };
+    const order = typeof TREE_ENV_ORDER !== 'undefined' ? TREE_ENV_ORDER : {};
+    const apps = {}, envs = new Set();
+    for (const c of d.checks) { const a = appOf(c), env = (c.env || 'No env').toUpperCase(); envs.add(env); ((apps[a] ||= {})[env] ||= []).push(c); }
+    const cols = [...envs].sort((a, b) => (order[a] ?? 5) - (order[b] ?? 5) || a.localeCompare(b));
+    const names = Object.keys(apps);
+    if (names.length < 2 && cols.length < 2) { el.innerHTML = ''; return; } // one app in one place: the cards say it all
+    const cell = cs => { if (!cs) return '<td class="muted">–</td>';
+      const s = cs.some(c => c.up === false && !c.blocked) ? ['❌', 'down'] : cs.every(c => c.blocked) ? ['🔒', 'not checked (PROD / UAT)'] : cs.every(c => c.up === true || c.blocked) ? ['✅', 'up'] : ['⏳', 'not checked yet'];
+      return `<td class="ma-${s[1].split(' ')[0]}" title="${esc(cs.map(c => `${c.name} — ${c.up === true ? 'up' : c.up === false ? 'DOWN' : c.blocked ? 'not checked' : 'waiting'}`).join('\n'))}">${s[0]}</td>`; };
+    const rank = a => Object.values(apps[a]).flat().some(c => c.up === false && !c.blocked) ? 0 : 1;
+    el.innerHTML = `<table class="mon-matrix"><thead><tr><th>By application</th>${cols.map(e => `<th><span class="badge ${esc(e)}">${esc(e)}</span></th>`).join('')}</tr></thead><tbody>${names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(a => `<tr data-monapp="${esc(a)}" title="Click: show only ${esc(a)}"><td><b>${esc(a)}</b></td>${cols.map(e => cell(apps[a][e])).join('')}</tr>`).join('')}</tbody></table>`;
+  },
   data: null, last: {},
   async load(run) {
     const d = await api(run ? 'POST' : 'GET', '/api/monitor' + (run ? '/run' : '')).catch(err => (toast(err.message, true), null));
@@ -46,6 +62,7 @@ const Monitor = {
     const tile = (k, v, label, cls = '', title = '') => `<div class="mon-kpi ${cls}" ${k ? `data-monf="${k}"` : ''} title="${esc(title)}"><div class="mon-kpi-v">${v}</div><div class="mon-kpi-l">${label}</div></div>`;
     $('#monHero').innerHTML = d.checks.length ? `<div class="mon-banner ${state}"><span class="mon-beacon"></span><div><div class="mon-headline">${headline}</div><div class="mon-sub">${sub}</div></div></div>
       <div class="mon-kpis">${tile('all', up, 'Up', 'ok', 'Click: show all')}${tile('problems', down, 'Down', down ? 'bad' : '', 'Click: only problems')}${tile('', wait + blocked, 'Not checked', '', 'Waiting for the first check, or PROD / UAT / DR (locked)')}${tile('certs', certSoon.length, 'Certificates &lt; 30 days', certSoon.length ? 'warn' : '', 'Click: only checks with a certificate')}${tile('', avg === null ? '–' : (avg || '&lt;1') + '<small> ms</small>', 'Average response')}${tile('', uptime === null ? '–' : uptime.toFixed(uptime === 100 ? 0 : 1) + '<small>%</small>', 'Uptime (recent checks)', uptime !== null && uptime < 99 ? 'warn' : '')}</div>` : '';
+    this.renderApps(d);
     $$('#monSeg [data-monf]').forEach(b => b.classList.toggle('active', b.dataset.monf === this.filter));
     if (!d.checks.length) { $('#monList').innerHTML = '<div class="empty mon-empty">📡 No checks yet. Press <b>+ Add checks…</b> to pick Tomcat and Oracle servers from your connections (start with one or two DEV / TEST servers), or <b>+ Custom…</b> for any web address or host:port.</div>'; return; }
     // the tiles of each server: problems first
@@ -159,3 +176,5 @@ $('#monList').addEventListener('click', e => {
 // keep the status (and the red count in the menu) fresh, on any page
 setInterval(() => Monitor.load(), 20 * 1000);
 setTimeout(() => Monitor.load(), 3000);
+$('#monApps')?.addEventListener('click', e => { const r = e.target.closest('[data-monapp]'); if (!r || !$('#monQ')) return; $('#monQ').value = $('#monQ').value === r.dataset.monapp ? '' : r.dataset.monapp; Monitor.render(); });
+

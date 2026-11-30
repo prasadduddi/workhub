@@ -181,7 +181,9 @@ type State struct {
 	ProdLog      []ProdEvent       `json:"prod_log,omitempty"`  // 🛡 what was done on PROD (a year; prodlog.go)
 	PickDirs     map[string]string `json:"pick_dirs,omitempty"` // Browse… buttons: the folder each one last chose (pickmemory.go) // Ask: Confluence spaces kept as a local copy (confindex.go)        // Ask: AI answers (off by default) and the Anthropic API key // ⚙ Settings → Teams (Microsoft Graph); the refresh token never leaves the server
 	JiraIssues   []*JiraIssue      `json:"jira_issues,omitempty"`
-	Events       []*Event          `json:"events,omitempty"` // Calendar
+	Ado          AdoConfig         `json:"ado,omitzero"`        // 🔷 Azure DevOps sign-in (tokens never leave the server)
+	AdoItems     []*AdoItem        `json:"ado_items,omitempty"` // 🔷 tracked work items
+	Events       []*Event          `json:"events,omitempty"`    // Calendar
 	Snippets     []*Snippet        `json:"sql_snippets,omitempty"`
 	HTTPReqs     []*HTTPReq        `json:"http_requests,omitempty"` // 🌐 API page
 	HTTPEnvs     []*HTTPEnv        `json:"http_envs,omitempty"`

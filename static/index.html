@@ -32,7 +32,7 @@
     <button data-view="git"><svg class="ni" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3" transform="rotate(45 12 12)" fill="#f05033"/><path d="M9.5 7.5v9M9.5 11.5c0-2 5-1.5 5-4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="9.5" cy="7.5" r="1.5" fill="#fff"/><circle cx="9.5" cy="16.5" r="1.5" fill="#fff"/><circle cx="14.5" cy="7.5" r="1.5" fill="#fff"/></svg><span class="nl">Git</span></button>
     <button data-view="cal"><svg class="ni" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="#fff" stroke="#e5484d" stroke-width="2"/><rect x="3" y="5" width="18" height="5" rx="2" fill="#e5484d"/><rect x="7" y="2.5" width="2.2" height="5" rx="1" fill="#555"/><rect x="14.8" y="2.5" width="2.2" height="5" rx="1" fill="#555"/><rect x="7" y="13" width="3" height="3" rx=".6" fill="#e5484d"/></svg><span class="nl">Calendar</span></button>
     <button data-view="ask"><svg class="ni" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="#e8f0fe" stroke="#2f6fde" stroke-width="2.4"/><path d="m15.5 15.5 5 5" stroke="#2f6fde" stroke-width="2.6" stroke-linecap="round"/><path d="M8 10.5h5M10.5 8v5" stroke="#7c5cd6" stroke-width="1.8" stroke-linecap="round"/></svg><span class="nl">Ask</span></button>
-    <button data-view="jira"><svg class="ni" viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="#2684ff"/><path d="M12 7.2 16.8 12 12 16.8 7.2 12z" fill="#fff"/><path d="M12 9.6 14.4 12 12 14.4 9.6 12z" fill="#0052cc"/></svg><span class="nl">Jira</span></button>
+    <button data-view="tickets" title="Jira and Azure DevOps"><svg class="ni" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z" fill="#0d9488"/><path d="M9 6v12" stroke="#fff" stroke-width="1.4" stroke-dasharray="2 1.6"/><path d="M12.5 10.5h5M12.5 13.5h3.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><span class="nl">Tickets</span></button>
     <button data-view="ref"><svg class="ni" viewBox="0 0 24 24"><rect x="3.5" y="2.5" width="17" height="19" rx="2" fill="#8d6e63"/><rect x="5.5" y="4.5" width="13" height="7" rx="1" fill="#d7ccc8"/><rect x="5.5" y="13" width="13" height="7" rx="1" fill="#d7ccc8"/><path d="M10 8h4M10 16.5h4" stroke="#5d4037" stroke-width="1.6" stroke-linecap="round"/></svg><span class="nl">Folders</span></button>
     <button data-view="notes"><svg class="ni" viewBox="0 0 24 24"><path d="M5 2.5h11l3 3v16H5z" fill="#fff6d6" stroke="#c9a227" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 8.5h8M8 12h8M8 15.5h5" stroke="#b08a10" stroke-width="1.4" stroke-linecap="round"/></svg><span class="nl">Notes</span></button>
   </nav>
@@ -108,7 +108,8 @@
         <button data-v="tiles">▦ Tiles</button><button data-v="table">☰ Table</button>
       </div>
       <label class="cardw muted tiny" id="bmWidthL" title="Tile width — drag to make tiles wider and see more of each name">▭ <input type="range" id="bmWidth" min="240" max="900" step="10"></label>
-      <button id="bmAdd">+ Add</button>
+      <span class="spacer"></span><button id="bmAdd">+ Add</button><button class="icon more" id="bmMoreBtn" title="More: sync browser bookmarks, check links, internal only, show hidden, blocked sites" aria-label="More">⋯</button>
+      <span id="bmMore" hidden>
       <label class="switch small" title="Read Edge and Chrome bookmarks on this PC each time this page opens"><input type="checkbox" id="bmSync"><span></span> Sync Edge/Chrome</label>
       <button id="bmSyncNow" title="Re-read browser bookmarks now">↻</button>
       <button id="bmCheck" title="Check which links answer (green = reachable, red = not)">Check links</button>
@@ -116,6 +117,7 @@
       <label class="switch small" title="Show bookmarks you removed, to restore them"><input type="checkbox" id="bmHidden"><span></span> Show hidden</label>
       <button id="bmNameRules" hidden></button>
       <button id="bmBlocked" title="Sites that are never imported or captured in this workspace">Blocked sites…</button>
+      </span>
     </header>
     <div id="bmChips" class="vchips"></div>
     <div id="bmBoard"></div>
@@ -144,7 +146,7 @@
       <textarea id="pasteText" placeholder="Paste anything here: emails, chat messages, wiki pages, connection strings…&#10;Hosts, IPs, ports, URLs, usernames and passwords are pulled out and filed automatically.  (Ctrl+Enter)"></textarea>
       <div class="row"><button id="pasteBtn" class="primary">Extract &amp; save</button><span id="pasteResult" class="muted"></span></div>
     </div>
-    <h3 class="section-title">Capture history</h3>
+    <h3 class="section-title">Capture history<span class="seg" id="clipsMode"><button data-cmode="split" title="A list on the left, the capture on the right">☰ List</button><button data-cmode="full" title="Every capture in full, one under the other">▤ Full</button></span></h3>
     <div id="clips"></div>
   </section>
 
@@ -156,6 +158,7 @@
     <div class="tree-main">
     <header class="toolbar">
       <div id="termTabs" class="tabs"></div>
+      <button id="qcPlus" class="icon" title="Quick connect: user@host[:port]" aria-label="Quick connect">＋</button>
       <span class="spacer"></span>
       <span id="localShells" class="localshells" title="Open a command prompt on this PC"></span>
       <span class="fontctl" data-font="term" title="Terminal text size (or Ctrl + mouse wheel over the terminal)"><button>A−</button><span></span><button>A+</button></span>
@@ -254,6 +257,7 @@
       <span class="spacer"></span><span id="monSum" class="muted tiny"></span>
     </header>
     <div id="monHero" class="mon-hero"></div>
+    <div id="monApps" class="mon-apps"></div>
     <div class="mon-filters"><div class="seg" id="monSeg"><button data-monf="all" class="active">All</button><button data-monf="problems">⚠ Problems</button><button data-monf="certs">🔒 Certificates</button><button data-monf="Tomcat">🐱 Tomcat</button><button data-monf="Oracle">🛢 Oracle</button><button data-monf="Custom">🔗 Custom</button></div>
       <input id="monQ" type="search" placeholder="Filter: host, name, address…"></div>
     <div id="monList" class="mon-grid"></div>
@@ -342,7 +346,8 @@
   <!-- JIRA -->
   <section id="view-cal" class="view">
     <div class="toolbar cal-bar">
-      <button id="calPrev" title="Previous month">‹</button><button id="calToday">Today</button><button id="calNext" title="Next month">›</button>
+      <button id="calPrev" title="Previous">‹</button><button id="calToday">Today</button><button id="calNext" title="Next">›</button>
+      <span class="seg" id="calViewSeg"><button data-calview="month">Month</button><button data-calview="week" title="The week by the hour — change windows at a glance">Week</button></span>
       <h2 id="calTitle"></h2><span class="spacer"></span>
       <label class="check"><input type="checkbox" id="calOutlook"> Outlook meetings</label>
       <label class="check"><input type="checkbox" id="calCM"> CM windows</label>
@@ -367,18 +372,38 @@
 
   <section id="view-jira" class="view">
     <header class="toolbar">
+      <span class="seg tk-tabs"><button data-tk="jira" class="active">◆ Jira</button><button data-tk="ado">🔷 Azure DevOps</button></span>
       <input id="jiraAdd" placeholder="Add a Jira issue: key (PAY-123), several keys, or paste an issue link" style="flex:1;min-width:280px">
       <button id="jiraAddBtn" class="primary">Add</button>
       <input id="jiraFilter" type="search" placeholder="Filter…" style="width:180px">
       <button id="jiraMine" title="Add every issue assigned to you — open ones to In progress, done ones to Completed (also checked every 15 minutes)">👤 Add my issues</button>
       <button id="jiraRefreshAll" title="Re-read all issues from Jira (also happens every 15 minutes)">↻ Refresh all</button>
       <button id="jiraSignBtn" class="primary" hidden title="Your Jira session ended — sign in again">🔑 Sign in to Jira</button>
-      <button id="jiraSettings">Jira settings…</button>
+      <button id="jiraSettings" title="Jira address and sign-in">⚙ Settings…</button>
     </header>
     <div id="jiraSetupHint" class="gsec" hidden>First, <a href="#" id="jiraSetupLink">set up Jira</a>: your Jira address and a token. Pasting an issue link fills in the address for you.</div>
     <div class="jira-layout">
       <div class="props-side"><div id="jiraTree" class="tree"></div></div>
       <div id="jiraDetail" class="props-main"></div>
+    </div>
+  </section>
+
+  <!-- AZURE DEVOPS (work items) -->
+  <section id="view-ado" class="view">
+    <header class="toolbar">
+      <span class="seg tk-tabs"><button data-tk="jira">◆ Jira</button><button data-tk="ado" class="active">🔷 Azure DevOps</button></span>
+      <input id="adoAdd" placeholder="Add a work item: number (1234), several numbers, or paste its link" style="flex:1;min-width:280px">
+      <button id="adoAddBtn" class="primary">Add</button>
+      <input id="adoFilter" type="search" placeholder="Filter…" style="width:160px">
+      <button id="adoMine" title="Add every open work item assigned to you (also checked every 15 minutes)">👤 Add my work items</button>
+      <button id="adoNew" title="Create a work item in Azure DevOps (in the project from the settings)">+ New</button>
+      <button id="adoRefreshAll" title="Re-read all work items from Azure DevOps (also happens every 15 minutes)">↻ Refresh all</button>
+      <button id="adoSettings" title="Organization, project and sign-in">⚙ Settings…</button>
+    </header>
+    <div id="adoSetupHint" class="gsec" hidden></div>
+    <div class="jira-layout">
+      <div class="props-side"><div id="adoTree" class="tree"></div></div>
+      <div id="adoDetail" class="props-main"></div>
     </div>
   </section>
 
@@ -422,11 +447,15 @@
     <div class="notes-layout">
       <div class="notes-side">
         <button id="newNote" class="primary">+ New note</button><button class="icon winbtn pagepop" data-pagepop="notes" aria-label="Open in a new window" title="Open the whole Notes page in a new window (Dock back puts it back)"><svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
-        <h4>Notes</h4><div id="noteList"></div>
+        <div class="seg notes-tabs"><button data-ntab="notes" class="active">📝 Notes</button><button data-ntab="files">📄 Files</button></div>
+        <input id="noteFind" type="search" placeholder="Find a note" aria-label="Find">
+        <div data-npane="notes"><div id="noteList"></div></div>
+        <div data-npane="files" hidden>
         <h4>Open file</h4>
         <div class="row"><input id="openPath" placeholder="Paste a path, or press Open to browse"><button id="openBtn" class="primary">Open</button></div>
         <button id="browseFile" class="openbrowse">Browse for a file…</button>
         <h4>Recent files</h4><div id="recentList"></div>
+        </div>
       </div>
       <div class="editor-wrap">
         <div id="docTabs" class="tabs"></div>
@@ -675,6 +704,31 @@
   </form>
 </dialog>
 
+<dialog id="adoDlg">
+  <form method="dialog">
+    <h3>Azure DevOps settings (this workspace)</h3>
+    <label>Organization address<input id="adoOrg" placeholder="https://dev.azure.com/yourcompany  or  https://tfs.company.com/tfs/Collection"></label>
+    <label>Project<input id="adoProject" placeholder="e.g. Payments — for “my work items” and new work items (empty = all projects)"></label>
+    <div class="ado-modes">
+      <label class="check"><input type="radio" name="adomode" value="company"> <b>Company account</b> — sign in on Microsoft’s page (SSO / MFA)</label>
+      <label class="check"><input type="radio" name="adomode" value="azcli"> Azure CLI on this PC (az login)</label>
+      <label class="check"><input type="radio" name="adomode" value="pat"> Personal access token</label>
+    </div>
+    <div id="adoCompanyRow" class="gsec">
+      <div class="grid2"><label>Application (client) ID — from IT<input id="adoClient" placeholder="e.g. 1a2b3c4d-…" autocomplete="off"></label>
+      <label>Tenant (directory) ID — optional<input id="adoTenant" placeholder="empty = any company account" autocomplete="off"></label></div>
+      <a href="#" id="adoUseTeams" hidden>Use the app from Teams settings</a>
+      <div class="row"><button type="button" id="adoSignIn" class="primary">🔑 Sign in with your company account…</button><button type="button" id="adoSignOut" hidden>Sign out</button></div>
+      <div id="adoSignState" class="muted tiny"></div>
+      <div class="muted tiny">IT registers QuietSignal once in Entra ID: a public client app with the <b>Azure DevOps → user_impersonation</b> permission (the Teams app can be used — add that permission to it). You get a code, sign in on Microsoft’s page as you always do; QuietSignal never sees your password.</div>
+    </div>
+    <div id="adoCliRow" class="gsec muted tiny" hidden>Uses your sign-in from the Azure CLI: run <code>az login</code> once in a command prompt with your company account. Nothing else to set up.</div>
+    <div id="adoPatRow" hidden><label>Personal access token<input id="adoToken" type="password" autocomplete="new-password"></label>
+      <div class="muted tiny">Azure DevOps → User settings → Personal access tokens → New: scope <b>Work Items: Read &amp; write</b>. Stored encrypted, never shown again.</div></div>
+    <div class="row end"><button value="cancel" formnovalidate>Cancel</button><button value="save" class="primary">Save</button></div>
+  </form>
+</dialog>
+
 <dialog id="credDlg">
   <form method="dialog">
     <h3 id="credTitle">Log in</h3>
@@ -715,6 +769,7 @@
 <script src="props.js"></script>
 <script src="work.js"></script>
 <script src="jira.js"></script>
+<script src="ado.js"></script>
 <script src="reffiles.js"></script>
 <script src="logview.js"></script>
 <script src="api.js"></script>

@@ -346,6 +346,11 @@ const HELP_TOPICS = [
     'In a thread: + beside the message box → ✏️ Draw a sketch…. Draw, then Post to the thread — it is posted as a picture.',
     'In Notes: open a note and press ✏️ Sketch (bottom bar). The drawing is kept with the note, in a strip under it; click it to change it, ✕ to remove it.',
     'Tools: ✏️ pen (P), 🖍 marker (M, see-through), ➝ arrow (A), ▭ box (B), 🧽 eraser (E); five colours, three sizes; ↶ Ctrl+Z / ↷ Ctrl+Y. The paper is white in dark mode too.'] },
+  { t: 'Azure DevOps work items', k: 'azure devops ado boards work item workitem ticket bug task story tfs vsts state assign comment sign in company account entra', v: 'ado', s: [
+    'Left menu → Tickets → 🔷 Azure DevOps tab. First ⚙ Settings…: your organization address (https://dev.azure.com/yourcompany) and project, then 🔑 Sign in with your company account — a code is copied and Microsoft’s page opens; paste the code and sign in as usual.',
+    'IT sets this up once: an app in Entra ID (a public client) with the Azure DevOps → user_impersonation permission; put its Application (client) ID in the settings. No app? Choose Azure CLI (run az login once) or a personal access token (Work Items: Read & write).',
+    '👤 Add my work items brings your open ones; type a number or paste a link to add any other. Click one for its description, parent, children, pull requests and comments.',
+    'Managing: the state list, 🙋 Assign to me, Post comment, + Child and + New change Azure DevOps when you press them — nothing changes by itself. ⋯ → Stop tracking only removes it from QuietSignal.'] },
   { t: 'Import Markdown (.md) files as threads', k: 'import markdown md file files thread tasks convert readme notes export back', v: 'tasks', s: [
     'Tasks → Import (or drop .md files on the thread list): each file becomes a thread; the first “# ” line is its name.',
     'One post per heading, keeping bold / italic, lists, links, code, quotes and tables. A thread exported as Markdown comes back as it was: posts with their times, 📌 pins and replies, status and Jira key.',
@@ -356,7 +361,7 @@ const HELP_TOPICS = [
 
   // ---- Jira ----
   { t: 'Set up Jira', k: 'jira setup token api personal access configure settings connect', v: 'jira', s: [
-    'Jira → Jira settings…: enter your Jira address.',
+    'Left menu → Tickets → ◆ Jira tab → ⚙ Settings…: enter your Jira address.',
     'Jira Cloud (…atlassian.net): sign-in type “email + API token” — create the token at id.atlassian.com → Security → API tokens.',
     'Jira Server / Data Center: “personal access token” — your Jira profile → Personal Access Tokens.',
     'Or, in the Desktop version, “Sign in with browser” (no token, SSO works).'] },
@@ -365,7 +370,7 @@ const HELP_TOPICS = [
     'It never creates, edits, comments on, moves or deletes anything in Jira; anything else is refused before it leaves your PC.',
     '“Stop tracking” on the Jira page only removes the issue from QuietSignal.'] },
   { t: 'Sign in to Jira with the browser (Desktop)', k: 'jira browser sign in login sso session desktop', v: 'jira', s: [
-    'Use QuietSignal-Desktop.exe. Jira → Jira settings… → Sign-in type “Sign in with browser”.',
+    'Use QuietSignal-Desktop.exe. Tickets → ◆ Jira → ⚙ Settings… → Sign-in type “Sign in with browser”.',
     'Press 🔑 Sign in with browser…, log in as usual in the window that opens (tick “Remember me”).',
     'QuietSignal notices, hides the window and loads your issues; it keeps the session alive while it runs.'] },
   { t: 'My Jira issues don’t show', k: 'jira issues stories missing not showing empty fetch tickets assigned mine', v: 'jira', s: [
@@ -461,7 +466,17 @@ const Help = {
     if (!$('#helpDlg').open) $('#helpDlg').showModal();
     $('#helpQ').focus();
   },
+  // No question: the topics by page — the page you are on first (open), then in the sidebar's order, general ones last
+  groupedHTML() {
+    const here = $('.view.active')?.id.replace('view-', '') || '';
+    const name = v => ({ jira: 'Jira', ado: 'Azure DevOps', '': 'General' })[v] ?? (typeof Menubar !== 'undefined' ? Menubar.label(v) : v);
+    const order = typeof PAGE_GROUPS !== 'undefined' ? PAGE_GROUPS.flatMap(g => g[4]).flatMap(v => v === 'tickets' ? ['jira', 'ado'] : [v]) : [];
+    const views = [...new Set(HELP_TOPICS.map(h => h.v || ''))].sort((a, b) => (a === here ? -1 : b === here ? 1 : 0) || (a === '' ? 1 : b === '' ? -1 : 0) || (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    return views.map(v => { const ts = HELP_TOPICS.filter(h => (h.v || '') === v);
+      return `<details class="help-group" ${v === here ? 'open' : ''}><summary>${v === here ? '📍 This page — ' : ''}${esc(name(v))} <span class="n">${ts.length}</span></summary>${ts.map(h => `<details class="helptopic"><summary>${esc(h.t)}</summary>${this.stepsHTML(h)}${h.v && h.v !== here ? `<button class="icon" data-helpgo="${h.v}">Show me</button>` : ''}</details>`).join('')}</details>`; }).join('');
+  },
   render(q) {
+    if (!q.trim()) { $('#helpList').innerHTML = this.groupedHTML(); return; }
     const list = q.trim() ? this.rank(q) : HELP_TOPICS;
     const exact = HELP_TOPICS.find(h => h.t === q);
     const show = exact ? [exact, ...list.filter(h => h !== exact)] : list;

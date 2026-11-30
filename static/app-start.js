@@ -108,8 +108,9 @@ function pagePopBtn(view) {
     $('#pageTitle').after(b);
   }
   b.dataset.view = view;
-  b.title = `Open ${Menubar?.label?.(view) || 'this page'} in a new window (Dock back puts it back)`;
-  b.hidden = typeof Popout === 'undefined' || !!Popout.me || OWN_POP.includes(view) || !$(`#nav [data-view="${view}"]`);
+  const label = { jira: 'Jira', ado: 'Azure DevOps' }[view] || Menubar?.label?.(view);
+  b.title = `Open ${label || 'this page'} in a new window (Dock back puts it back)`;
+  b.hidden = typeof Popout === 'undefined' || !!Popout.me || OWN_POP.includes(view) || !$(`#nav [data-view="${view === 'jira' || view === 'ado' ? 'tickets' : view}"]`);
 }
 $('#nav').addEventListener('contextmenu', e => {
   const b = e.target.closest('button[data-view]'); if (!b || typeof Popout === 'undefined' || Popout.me) return;
@@ -240,6 +241,7 @@ const Notices = {
   open(n) {
     if (n.kind === 'reminder' && n.ref) { const [t, p] = n.ref.split('/'); return Work.open(t, p); }
     if (n.kind === 'jira' && n.ref) { show('jira'); Jira.sel = 'i:' + n.ref; return Jira.render(); }
+    if (n.kind === 'ado' && n.ref) { show('ado'); Ado.sel = 'i:' + n.ref; return Ado.load(); }
     show(n.view || 'dashboard');
     if (n.view === 'monitor' && n.ref) setTimeout(() => { // the check it's about: in view, briefly marked
       const row = document.querySelector(`#monList [data-mon="${CSS.escape(n.ref)}"]`);
