@@ -2324,4 +2324,54 @@ dialog.cmpdlg.picking .cmp-body { flex: 0 0 auto; }
 /* What's new: two lines per item until clicked */
 .wn-d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .wn-d.full { display: block; }
+/* SQL tree: user@host:port/service under the name, like the SSH tree (the JDBC address is in its tooltip) */
+.tnode small.tgt.dbaddr { font-style: normal; }
+/* Jira tree: the keys in one column, so the titles line up */
+#jiraTree .issue .jkey { display: inline-block; min-width: 4.2em; }
+/* dashboard: the rest of a long card */
+.tc-more { display: block; padding: 4px; font-size: calc(12px * var(--ui-scale)); }
+.tc-row .wstatus { font-size: calc(11px * var(--ui-scale)); padding: 0 5px; }
+/* Calendar: other months set apart, but only what is over looks faded */
+.cal-day.other .cal-ev { opacity: 1; }
+.cal-day.past .cal-ev { opacity: .6; }
+.cal-next { margin-top: 6px; } .cal-next h4 { margin: 4px 0 6px; color: var(--muted); font-size: calc(12px * var(--ui-scale)); text-transform: uppercase; letter-spacing: .04em; }
+.cal-next .cal-item { cursor: pointer; } .cal-next .cal-item:hover { background: var(--panel2); }
+/* Tickets with nothing selected: an overview */
+.tov { padding: 6px 4px; } .tov h3 { margin: 0 0 8px; }
+.tov-counts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
+.tov-c { display: inline-flex; align-items: center; gap: 5px; }
+.tov-row { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; min-width: 0; }
+.tov-row:hover { background: var(--panel2); }
+.tov-row .tov-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tov-hint { margin-top: 12px; }
+/* a thread whose ticket is finished */
+.tsync { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); font-size: calc(13px * var(--ui-scale)); }
+.tsync button { margin-left: 6px; }
+.tdone { color: var(--ok); font-weight: 600; }
+/* thread list: one line per title (all of it on hover) */
+.tli > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Ask: Azure DevOps results */
+.ask-src.ado { background: #e6f2fb; color: #0063b1; }
+/* Monitor: Azure DevOps pipelines */
+.mon-pipes { margin: 10px 0; } .mon-pipes table { border-collapse: collapse; width: 100%; max-width: 900px; }
+.mon-pipes td { padding: 4px 8px; border-bottom: 1px solid var(--border); font-size: calc(12.5px * var(--ui-scale)); }
+.mon-pipes tr[data-adolink] { cursor: pointer; } .mon-pipes tr[data-adolink]:hover td { background: var(--panel2); }
+.tc-row .tc-when { white-space: nowrap; flex: none; width: auto; min-width: 64px; } /* "Tue 1 · 8 PM" on one line, as wide as it needs */
+/* trees: the second line holds user@host and the ✓ / ⇄ tags */
+.tnode.item .t2 { flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin-left: 46px; min-width: 0; }
+.tnode.item .t2 small { flex: 0 1 auto; margin-left: 0; min-width: 0; }
+/* Folders: the storage path on one line, cut with … (all of it on hover) */
+#refWhere a[data-rreveal=""] { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* 📝 Stand-up notes */
+dialog.standup-dlg { width: min(720px, 94vw); height: fit-content; }
+#suText { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: calc(13px * var(--ui-scale)); line-height: 1.5; margin: 6px 0 10px; }
+/* a thread's ticket pull requests */
+.tprs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 6px; padding: 0 12px; font-size: calc(12.5px * var(--ui-scale)); }
+.tprs .tpr { text-decoration: none; color: var(--text); } .tprs .tpr:hover { text-decoration: underline; }
+/* dashboard: a card pointed at from Needs you */
+.tcardx.flash { animation: tflash 1.6s ease-out; }
+/* Monitor: why a pipeline run failed */
+.pipe-fail td { background: var(--panel2); }
+.pipe-fail .pf-step { font-weight: 600; margin: 2px 0; } .pipe-fail .pf-err { color: var(--prod); }
+.pipe-fail pre { max-height: 260px; overflow: auto; font-size: calc(12px * var(--ui-scale)); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; white-space: pre-wrap; }
 

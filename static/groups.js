@@ -70,7 +70,7 @@ const Groups = {
     const c = this.collect(g);
     const empty = []; // empty sections are listed on one line at the end
     const sec = (title, n, body) => n ? `<div class="gsec"><h4>${title} <span class="n">${n}</span></h4>${body}</div>` : (empty.push(title), '');
-    const row = (e, extra) => `<div class="grow">${dot(e)} <b>${esc(e.name)}</b> <span class="muted">${esc(e.username ? e.username + '@' : '')}${esc(e.host || e.url || '')}${e.port ? ':' + e.port : ''}</span>${e.env ? ` <span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}<span class="spacer"></span>${extra}</div>`;
+    const row = (e, extra) => `<div class="grow">${dot(e)} <b title="${esc(e.name)}">${esc(e.url && !isConn(e) ? e.name : rowName(e))}</b> <span class="muted">${esc(e.username ? e.username + '@' : '')}${esc(e.host || e.url || '')}${e.port ? ':' + e.port : ''}</span>${e.env ? ` <span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}<span class="spacer"></span>${extra}</div>`;
     $('#groupMain').innerHTML = `
       <div class="ghead"><span class="gdot big" style="background:${this.color(g)}"></span><h3>${esc(g.name)}</h3>
         <span class="muted tiny">matches: ${g.patterns.map(p => `<code>${esc(p)}</code>`).join(' ')}</span><span class="spacer"></span>

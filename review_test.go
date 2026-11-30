@@ -15,6 +15,7 @@ func TestParsePR(t *testing.T) {
 		"https://bitbucket.example.com/projects/PAY/repos/refunds/pull-requests/123/overview": "bitbucket pay/refunds 123",
 		"https://bitbucket.example.com/users/jdoe/repos/tools/pull-requests/7":                "bitbucket ~jdoe/tools 7",
 		"https://gitlab.example.com/payments/team/refunds/-/merge_requests/42":                "gitlab payments/team/refunds 42",
+		"https://dev.azure.com/acme/Payments/_git/refunds/pullrequest/61":                     "azure acme/payments/_git/refunds 61",
 	} {
 		pr, err := parsePR(in)
 		if err != nil {
@@ -76,13 +77,15 @@ func TestReviewPR(t *testing.T) {
 	gitT(t, work, "push", "-q", server, "HEAD:refs/pull-requests/1/from", "HEAD:refs/merge-requests/2/head")
 	gitT(t, work, "checkout", "-q", "develop")
 	gitT(t, work, "merge", "-q", "--no-ff", "-m", "merge", "feature/PAY-201")
-	gitT(t, work, "push", "-q", server, "HEAD:refs/pull-requests/1/merge")
+	gitT(t, work, "push", "-q", server, "HEAD:refs/pull-requests/1/merge", "HEAD:refs/pull/3/merge") // Azure DevOps keeps the merge as refs/pull/N/merge
 	// your clone: remotes look like the real servers; git is told to fetch them from the folder
 	gitT(t, root, "clone", "-q", server, clone)
 	gitT(t, clone, "remote", "set-url", "origin", "https://bitbucket.example.com/scm/pay/refunds.git")
 	gitT(t, clone, "remote", "add", "lab", "git@gitlab.example.com:payments/team/refunds.git")
 	gitT(t, clone, "config", "url."+server+".insteadOf", "https://bitbucket.example.com/scm/pay/refunds.git")
 	gitT(t, clone, "config", "--add", "url."+server+".insteadOf", "git@gitlab.example.com:payments/team/refunds.git")
+	gitT(t, clone, "remote", "add", "ado", "https://dev.azure.com/acme/Payments/_git/refunds")
+	gitT(t, clone, "config", "--add", "url."+server+".insteadOf", "https://dev.azure.com/acme/Payments/_git/refunds")
 	gitT(t, clone, "fetch", "-q", "lab")
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 
@@ -93,7 +96,7 @@ func TestReviewPR(t *testing.T) {
 	a := &App{store: s}
 	branchBefore := gitT(t, clone, "rev-parse", "HEAD")
 
-	for _, u := range []string{"https://bitbucket.example.com/projects/PAY/repos/refunds/pull-requests/1", "https://gitlab.example.com/payments/team/refunds/-/merge_requests/2"} {
+	for _, u := range []string{"https://bitbucket.example.com/projects/PAY/repos/refunds/pull-requests/1", "https://gitlab.example.com/payments/team/refunds/-/merge_requests/2", "https://dev.azure.com/acme/Payments/_git/refunds/pullrequest/3"} {
 		res, err := a.reviewPR(context.Background(), u, "")
 		if err != nil {
 			t.Fatalf("%s: %v", u, err)

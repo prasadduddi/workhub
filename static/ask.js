@@ -12,7 +12,7 @@ const Ask = {
     return this.cfg;
   },
   // where to search: the two checkboxes (Confluence by default), remembered
-  sources() { const s = []; if ($('#askInConf').checked) s.push('confluence'); if ($('#askInJira').checked) s.push('jira'); if ($('#askInMine').checked) s.push('workhub'); return s.length ? s : ['confluence']; },
+  sources() { const s = []; if ($('#askInConf').checked) s.push('confluence'); if ($('#askInJira').checked) s.push('jira'); if ($('#askInMine').checked) s.push('workhub'); if ($('#askInAdo').checked && !$('#askAdoLbl').hidden) s.push('ado'); return s.length ? s : ['confluence']; },
   ready() { const c = this.conf?.config || {}; return !!(c.base_url || c.mode === 'jira') || !!(typeof Jira !== 'undefined' && Jira.cfg?.base_url); },
 
   async show() {
@@ -20,13 +20,14 @@ const Ask = {
     const c = this.conf?.config || {};
     $('#askSetup').hidden = !!(c.base_url || c.mode === 'jira' || (!c.mode && Jira?.cfg?.base_url)); // never set up: Jira's login is tried
     $('#askAIWrap').hidden = !(this.cfg.ai && this.cfg.has_key);
+    $('#askAdoLbl').hidden = !(typeof Ado !== 'undefined' && Ado.ready()); // 🔷 only once Azure DevOps is set up
     $('#askQ').focus();
   },
 
   async run(q) {
     q = (q ?? $('#askQ').value).trim(); if (!q) return;
     const ai = !$('#askAIWrap').hidden && $('#askAI').checked;
-    const where = { confluence: 'Confluence', jira: 'Jira', workhub: 'your threads and notes' }, srcs = this.sources().map(s => where[s]);
+    const where = { confluence: 'Confluence', jira: 'Jira', ado: 'Azure DevOps', workhub: 'your threads and notes' }, srcs = this.sources().map(s => where[s]);
     $('#askOut').innerHTML = `<div class="muted ask-wait">🔎 Searching ${srcs.length > 1 ? srcs.slice(0, -1).join(', ') + ' and ' + srcs.at(-1) : srcs[0]}${ai ? ' — then ✨ writing an answer' : ''}…</div>`;
     $('#askGo').disabled = true;
     let r;
@@ -45,6 +46,7 @@ const Ask = {
   },
   render(q, r) {
     const ico = s => s.source === 'confluence' ? '<span class="ask-src conf" title="Confluence">📄 Confluence</span>'
+      : s.source === 'ado' ? '<span class="ask-src ado" title="Azure DevOps">🔷 Azure DevOps</span>'
       : s.source === 'workhub' ? `<span class="ask-src mine" title="Yours, in QuietSignal">${s.kind === 'note' ? '📝 Note' : '🧵 Thread'}</span>` : '<span class="ask-src jira" title="Jira">◆ Jira</span>';
     const out = [];
     out.push(`<div class="muted tiny ask-srcs">Searched: ${r.sources?.length ? r.sources.map(esc).join(' · ') : 'nothing yet'}</div>`);
@@ -57,7 +59,7 @@ const Ask = {
     else out.push(`<div class="muted tiny ask-count">${r.results.length} match${r.results.length > 1 ? 'es' : ''} for <b>${esc(r.words.join(' '))}</b>${r.index ? ` · 📚 ${esc(r.index)}` : ''}</div>` + r.results.map((x, i) => `
       <div class="ask-row" data-askopen="${i}">
         <div class="ask-top"><span class="ask-n">${i + 1}</span>${ico(x)}<a href="${esc(x.url)}" class="ask-title" data-askopen="${i}">${esc(x.title)}</a>
-          ${x.source === 'jira' ? `<span class="ask-key">${esc(x.id)}</span>` : ''}${x.status ? `<span class="tag">${esc(x.status)}</span>` : ''}
+          ${x.source === 'jira' || x.source === 'ado' ? `<span class="ask-key">${esc(x.id)}</span>` : ''}${x.status ? `<span class="tag">${esc(x.status)}</span>` : ''}
           <span class="spacer"></span><span class="muted tiny">${esc([x.where, x.kind].filter(Boolean).join(' · '))}${x.updated ? ' · ' + esc(fmtTime(x.updated)) : ''}</span></div>
         <div class="ask-snip">${esc(x.snip || '')}</div>
         <div class="ask-acts"><button type="button" class="icon" data-askcopy="${i}" title="Copy the link">🔗 Copy link</button>${typeof Work !== 'undefined' ? `<button type="button" class="icon" data-askthread="${i}" title="Post the link in a thread">🧵 To a thread…</button>` : ''}</div>
@@ -175,12 +177,12 @@ $('#askQ').addEventListener('focus', () => {
 $('#askOut').addEventListener('click', async e => {
   if (e.target.closest('[data-askset]')) { e.preventDefault(); return openSettingsAt('ask'); }
   const r = Ask.last?.r; if (!r) return;
-  const cp = e.target.closest('[data-askcopy]'); if (cp) { const x = r.results[+cp.dataset.askcopy]; if (x.source === 'workhub') return copyText(x.title, 'Copied'); return copyText(`${x.source === 'jira' ? x.id + ' ' : ''}${x.title}\n${x.url}`, 'Link copied'); }
+  const cp = e.target.closest('[data-askcopy]'); if (cp) { const x = r.results[+cp.dataset.askcopy]; if (x.source === 'workhub') return copyText(x.title, 'Copied'); return copyText(`${x.source === 'jira' || x.source === 'ado' ? x.id + ' ' : ''}${x.title}\n${x.url}`, 'Link copied'); }
   const th = e.target.closest('[data-askthread]');
   if (th) {
     const x = r.results[+th.dataset.askthread];
     if (!Work.list.length) await Work.loadList();
-    return Work.pick(e, async id => { await api('POST', `/api/work/${id}/posts`, { kind: 'note', html: `<p>${x.source === 'jira' ? '◆' : '📄'} <a href="${esc(x.url)}">${esc((x.source === 'jira' ? x.id + ' ' : '') + x.title)}</a></p>${x.snip ? `<blockquote>${esc(x.snip)}</blockquote>` : ''}` }); toast('Posted in the thread'); });
+    return Work.pick(e, async id => { await api('POST', `/api/work/${id}/posts`, { kind: 'note', html: `<p>${x.source === 'jira' ? '◆' : x.source === 'ado' ? '🔷' : '📄'} <a href="${esc(x.url)}">${esc((x.source === 'jira' || x.source === 'ado' ? x.id + ' ' : '') + x.title)}</a></p>${x.snip ? `<blockquote>${esc(x.snip)}</blockquote>` : ''}` }); toast('Posted in the thread'); });
   }
   const o = e.target.closest('[data-askopen]');
   if (o && !e.target.closest('button')) { e.preventDefault(); const x = r.results[+o.dataset.askopen]; if (x?.source === 'workhub') return Ask.openMine(x); if (x) (typeof openExternal === 'function' ? openExternal : u => window.open(u, '_blank'))(x.url); }
@@ -237,9 +239,9 @@ $('#settingsBody').addEventListener('click', async e => {
   let saved = ['confluence']; try { saved = JSON.parse(localStorage.getItem('askSources') || '["confluence"]'); } catch { /* default */ }
   $('#askInConf').checked = saved.includes('confluence'); $('#askInJira').checked = saved.includes('jira');
   if (!$('#askInConf').checked && !$('#askInJira').checked) $('#askInConf').checked = true;
-  $('#askInMine').checked = saved.includes('workhub');
-  for (const id of ['#askInConf', '#askInJira', '#askInMine']) $(id).addEventListener('change', e => {
-    if (!$('#askInConf').checked && !$('#askInJira').checked && !$('#askInMine').checked) { e.target.checked = true; return toast('Search at least one: Confluence, Jira or your threads and notes', true); }
+  $('#askInMine').checked = saved.includes('workhub'); $('#askInAdo').checked = saved.includes('ado');
+  for (const id of ['#askInConf', '#askInJira', '#askInMine', '#askInAdo']) $(id).addEventListener('change', e => {
+    if (!$('#askInConf').checked && !$('#askInJira').checked && !$('#askInMine').checked && !$('#askInAdo').checked) { e.target.checked = true; return toast('Search at least one: Confluence, Jira or your threads and notes', true); }
     try { localStorage.setItem('askSources', JSON.stringify(Ask.sources())); } catch { /* ignore */ }
     if ($('#askQ').value.trim() && Ask.last) Ask.run(); // search again with the new choice
   });

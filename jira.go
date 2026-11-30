@@ -62,6 +62,7 @@ type JiraIssue struct {
 	Kids     []JiraChild `json:"kids,omitempty"`     // child work items: all sub-tasks and issues whose parent is this one
 	Done     bool        `json:"done,omitempty"`     // status category "Done"
 	Resolved string      `json:"resolved,omitempty"` // resolution date from Jira
+	Updated  string      `json:"updated,omitempty"`  // last change in Jira (RFC 3339)
 	Mine     bool        `json:"mine,omitempty"`     // added automatically as one of my completed issues
 	Error    string      `json:"error,omitempty"`
 	Fetched  time.Time   `json:"fetched,omitzero"`
@@ -236,6 +237,7 @@ type jiraFields struct {
 	Summary   string                `json:"summary"`
 	Status    jiraStatus            `json:"status"`
 	Resolved  string                `json:"resolutiondate"`
+	Updated   string                `json:"updated"`
 	IssueType struct{ Name string } `json:"issuetype"`
 	Assignee  *struct {
 		DisplayName string `json:"displayName"`
@@ -279,13 +281,16 @@ func fetchJira(cfg JiraConfig, key string) JiraIssue {
 		Key    string     `json:"key"`
 		Fields jiraFields `json:"fields"`
 	}
-	if err := c.get("/rest/api/2/issue/"+url.PathEscape(key)+"?fields=summary,status,issuetype,assignee,subtasks,issuelinks,resolutiondate", &issue); err != nil {
+	if err := c.get("/rest/api/2/issue/"+url.PathEscape(key)+"?fields=summary,status,issuetype,assignee,subtasks,issuelinks,resolutiondate,updated", &issue); err != nil {
 		j.Error = err.Error()
 		return j
 	}
 	f := issue.Fields
 	j.Summary, j.Status, j.Type = f.Summary, f.Status.Name, f.IssueType.Name
 	j.Done, j.Resolved = f.Status.Category.Key == "done", f.Resolved
+	if t, err := time.Parse("2006-01-02T15:04:05.000-0700", f.Updated); err == nil {
+		j.Updated = t.Format(time.RFC3339)
+	}
 	if f.Assignee != nil {
 		j.Assignee = f.Assignee.DisplayName
 	}

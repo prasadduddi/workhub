@@ -47,7 +47,7 @@ const Ref = {
         <span class="tw">${i.dir ? (open ? '▾' : '▸') : ''}</span>${this.icon(i)} <span class="nm ${i.linked ? 'linked' : ''} ${i.missing ? 'missing' : ''}">${esc(this.base(i.path))}</span>${i.dir ? `<span class="n">${n || ''}</span>` : ''}${i.dir && !i.link && !i.linked ? '<button class="radd" data-radd title="Add a sub-folder, file or link to a path here">+</button>' : ''}</div>` + (open ? walk(i.path, d + 1) : '');
     }).join('');
     $('#refTree').innerHTML = walk('', 0) || `<div class="empty">${this.hits ? 'Nothing matches.' : 'No folders yet. Press <b>+</b>.'}</div>`;
-    $('#refWhere').innerHTML = `Copies are kept as plain files in <a href="#" data-rreveal="">${esc(this.root)}</a> · <a href="#" data-rreveal="history">older copies</a> · <a href="#" data-rreveal="deleted">deleted items</a>`;
+    $('#refWhere').innerHTML = `Copies are kept as plain files in <a href="#" data-rreveal="" title="${esc(this.root)}">${esc(this.root)}</a> · <a href="#" data-rreveal="history">older copies</a> · <a href="#" data-rreveal="deleted">deleted items</a>`;
     this.renderDetail();
   },
 

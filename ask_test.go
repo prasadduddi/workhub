@@ -141,7 +141,7 @@ func TestAskMyThreadsAndNotes(t *testing.T) {
 	s.mu.Lock()
 	s.st.Notes = append(s.st.Notes, &Note{ID: "n1", Title: "Runbook", Body: "settlement batch: check the lock table first"})
 	s.mu.Unlock()
-	rep := a.askSearch("what to do when the settlement batch hangs", false, false, true)
+	rep := a.askSearch("what to do when the settlement batch hangs", false, false, true, false)
 	if len(rep.Errors) != 0 || len(rep.Results) != 2 {
 		t.Fatalf("results: %+v errors %v", rep.Results, rep.Errors)
 	}
@@ -149,7 +149,7 @@ func TestAskMyThreadsAndNotes(t *testing.T) {
 	if !strings.Contains(kinds, "thread") || !strings.Contains(kinds, "note") || !strings.Contains(rep.Results[0].Snip+rep.Results[1].Snip, "settlement batch") {
 		t.Fatalf("results: %+v", rep.Results)
 	}
-	if rep := a.askSearch("settlement", true, false, true); len(rep.Results) != 2 || len(rep.Errors) != 1 {
+	if rep := a.askSearch("settlement", true, false, true, false); len(rep.Results) != 2 || len(rep.Errors) != 1 {
 		t.Fatalf("Confluence not set up: still the threads and notes, and a note: %+v %v", rep.Results, rep.Errors)
 	}
 }

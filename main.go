@@ -656,6 +656,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/git/commit", a.handleGitCommit)
 	mux.HandleFunc("GET /api/git/status", a.handleGitStatus)
 	mux.HandleFunc("POST /api/git/fetch", a.handleGitFetch)
+	mux.HandleFunc("POST /api/git/branch", a.handleGitBranch) // a branch for a ticket (working files untouched)
 	mux.HandleFunc("GET /api/git/find", a.handleGitFind)
 
 	mux.HandleFunc("POST /api/sftp/open", a.handleSFTPOpen)
@@ -702,6 +703,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/ado/refresh", a.handleAdoRefresh)
 	mux.HandleFunc("POST /api/ado/mine", a.handleAdoMine)
 	mux.HandleFunc("GET /api/ado/types", a.handleAdoTypes)
+	mux.HandleFunc("GET /api/ado/reviews", a.handleAdoReviews)
+	mux.HandleFunc("GET /api/work/standup", a.handleStandup)
+	mux.HandleFunc("GET /api/ado/pipelines", a.handleAdoPipelines)
+	mux.HandleFunc("GET /api/ado/pipelines/{id}/failure", a.handleAdoPipelineFailure)
 	mux.HandleFunc("POST /api/ado/new", a.handleAdoNew) // the changes below happen only when a button is pressed
 	mux.HandleFunc("GET /api/ado/{id}/detail", a.handleAdoDetail)
 	mux.HandleFunc("POST /api/ado/{id}/state", a.handleAdoState)

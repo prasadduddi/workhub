@@ -194,30 +194,40 @@ type answerPart struct {
 }
 
 // askSearch searches Confluence and/or Jira (the checkboxes on the Ask page).
-func (a *App) askSearch(q string, inConf, inJira, inMine bool) askReply {
+func (a *App) askSearch(q string, inConf, inJira, inMine, inAdo bool) askReply {
 	words := askWords(q)
 	rep := askReply{Words: words, Results: []askResult{}}
 	conf := a.store.ConfluenceConfig()
 	jiraOK := jiraReady(a.store.JiraConfig())
 	useJira := inJira && jiraOK
 	useConf := inConf && (conf.BaseURL != "" || conf.Mode == "jira" || (conf.Mode == "" && jiraOK)) // never set up: Jira's login
+	useAdo := inAdo && a.ado().ready() == nil
 	if c, err := a.confEffective(); useConf && err == nil {
 		rep.Sources = append(rep.Sources, "Confluence ("+c.BaseURL+")")
 	}
 	if useJira {
 		rep.Sources = append(rep.Sources, "Jira ("+a.store.JiraConfig().BaseURL+")")
 	}
+	if useAdo {
+		rep.Sources = append(rep.Sources, "Azure DevOps ("+a.store.AdoConfig().OrgURL+")")
+	}
+	if inAdo && !useAdo {
+		rep.Errors = append(rep.Errors, "Azure DevOps isn't set up yet — Tickets → 🔷 Azure DevOps → ⚙ Settings…")
+	}
 	if inMine {
 		rep.Sources = append(rep.Sources, "My threads & notes")
 	}
-	if !useConf && !useJira && inMine { // only your own threads and notes (Confluence / Jira not set up)
+	if !useConf && !useJira && !useAdo && inMine { // only your own threads and notes (Confluence / Jira not set up)
 		if inConf || inJira {
 			rep.Errors = append(rep.Errors, "Confluence / Jira not set up yet — only your threads and notes were searched")
 		}
 		rep.Results = rankAsk(words, mineOrAny(a, words))
 		return rep
 	}
-	if !useConf && !useJira {
+	if !useConf && !useJira && !useAdo {
+		if inAdo && !inConf && !inJira {
+			return rep
+		}
 		switch {
 		case inConf && !inJira:
 			rep.Errors = append(rep.Errors, "Confluence: not set up yet")
@@ -228,8 +238,8 @@ func (a *App) askSearch(q string, inConf, inJira, inMine bool) askReply {
 		}
 		return rep
 	}
-	run := func(anyWord bool) ([]askResult, []askResult, []string) {
-		var cr, jr []askResult
+	run := func(anyWord bool) ([]askResult, []askResult, []askResult, []string) {
+		var cr, jr, ar []askResult
 		var errs []string
 		var mu sync.Mutex
 		var wg sync.WaitGroup
@@ -279,13 +289,26 @@ func (a *App) askSearch(q string, inConf, inJira, inMine bool) askReply {
 				jr = r
 			}()
 		}
+		if useAdo {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				r, err := a.adoTextSearch(words, anyWord, 15)
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil {
+					errs = append(errs, "Azure DevOps: "+err.Error())
+				}
+				ar = r
+			}()
+		}
 		wg.Wait()
-		return cr, jr, errs
+		return cr, jr, ar, errs
 	}
-	cr, jr, errs := run(false)
-	if len(cr)+len(jr) == 0 && len(words) > 1 && len(errs) == 0 { // nothing with all the words: any of them
-		cr2, jr2, errs2 := run(true)
-		cr, jr, errs = mergeResults(cr, cr2), mergeResults(jr, jr2), errs2
+	cr, jr, ar, errs := run(false)
+	if len(cr)+len(jr)+len(ar) == 0 && len(words) > 1 && len(errs) == 0 { // nothing with all the words: any of them
+		cr2, jr2, ar2, errs2 := run(true)
+		cr, jr, ar, errs = mergeResults(cr, cr2), mergeResults(jr, jr2), mergeResults(ar, ar2), errs2
 	}
 	// the local copy of chosen spaces: first, and it still works when Confluence can't be reached
 	if ic := a.store.ConfIndexConfig(); ic.On && inConf {
@@ -305,12 +328,12 @@ func (a *App) askSearch(q string, inConf, inJira, inMine bool) askReply {
 			cidx.mu.RUnlock()
 		}
 	}
-	rep.Errors = errs
+	rep.Errors = append(rep.Errors, errs...)
 	var mine []askResult
 	if inMine {
 		mine = mineOrAny(a, words)
 	}
-	rep.Results = rankAsk(words, cr, jr, mine)
+	rep.Results = rankAsk(words, cr, jr, ar, mine)
 	return rep
 }
 
@@ -409,7 +432,7 @@ func (a *App) askAI(q string, rep *askReply) {
 	wg.Wait()
 	blocks := []anthropic.BetaContentBlockParamUnion{}
 	for i, r := range top {
-		head := fmt.Sprintf("%s %s — %s", map[string]string{"confluence": "Confluence page", "jira": "Jira issue", "workhub": "My QuietSignal " + r.Kind + ":"}[r.Source], r.ID, r.Title)
+		head := fmt.Sprintf("%s %s — %s", map[string]string{"confluence": "Confluence page", "jira": "Jira issue", "ado": "Azure DevOps work item", "workhub": "My QuietSignal " + r.Kind + ":"}[r.Source], r.ID, r.Title)
 		meta := []string{}
 		if r.Where != "" {
 			meta = append(meta, "in "+r.Where)
@@ -498,13 +521,14 @@ func (a *App) handleAsk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errors.New("type a question"))
 		return
 	}
-	inConf, inJira, inMine := len(in.Sources) == 0, false, false
+	inConf, inJira, inMine, inAdo := len(in.Sources) == 0, false, false, false
 	for _, s := range in.Sources {
 		inConf = inConf || s == "confluence"
 		inJira = inJira || s == "jira"
 		inMine = inMine || s == "workhub"
+		inAdo = inAdo || s == "ado"
 	}
-	rep := a.askSearch(in.Q, inConf, inJira, inMine)
+	rep := a.askSearch(in.Q, inConf, inJira, inMine, inAdo)
 	if in.AI {
 		a.askAI(in.Q, &rep)
 	}

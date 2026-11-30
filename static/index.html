@@ -258,6 +258,7 @@
     </header>
     <div id="monHero" class="mon-hero"></div>
     <div id="monApps" class="mon-apps"></div>
+    <div id="monPipes"></div>
     <div class="mon-filters"><div class="seg" id="monSeg"><button data-monf="all" class="active">All</button><button data-monf="problems">⚠ Problems</button><button data-monf="certs">🔒 Certificates</button><button data-monf="Tomcat">🐱 Tomcat</button><button data-monf="Oracle">🛢 Oracle</button><button data-monf="Custom">🔗 Custom</button></div>
       <input id="monQ" type="search" placeholder="Filter: host, name, address…"></div>
     <div id="monList" class="mon-grid"></div>
@@ -362,7 +363,7 @@
     <div class="ask-wrap">
       <h2 class="ask-h">🔎 Ask Confluence &amp; Jira</h2>
       <div class="ask-bar"><input id="askQ" list="askHist" placeholder="Ask in plain words, e.g. how do we restart the batch server?" title="Ask in plain words — e.g. how do we restart the batch server? · refund limits per merchant · who approved PAY-201?" autocomplete="off"><datalist id="askHist"></datalist>
-        <span class="ask-in" title="Where to search (at least one)"><label><input type="checkbox" id="askInConf"> 📄 Confluence</label><label><input type="checkbox" id="askInJira"> ◆ Jira</label><label title="Your own threads (every message) and notes, searched on this PC"><input type="checkbox" id="askInMine"> 🧵 My threads &amp; notes</label></span>
+        <span class="ask-in" title="Where to search (at least one)"><label><input type="checkbox" id="askInConf"> 📄 Confluence</label><label><input type="checkbox" id="askInJira"> ◆ Jira</label><label id="askAdoLbl" hidden title="Azure DevOps work items: title and description"><input type="checkbox" id="askInAdo"> 🔷 Azure DevOps</label><label title="Your own threads (every message) and notes, searched on this PC"><input type="checkbox" id="askInMine"> 🧵 My threads &amp; notes</label></span>
         <label id="askAIWrap" class="ask-ai" hidden title="Write a short answer from the best matches (sent to Anthropic — ⚙ Settings → Ask)"><input type="checkbox" id="askAI" checked> ✨ AI answer</label>
         <button id="askGo" class="primary">Ask</button></div>
       <div id="askSetup" class="ask-setup" hidden>Confluence isn't set up yet — Jira is searched if it is. <button id="askSetupBtn">⚙ Set up Confluence</button></div>
@@ -435,7 +436,7 @@
     <div class="tasks-layout">
       <div class="tasks-side">
         <div class="row"><button id="workNew" class="primary">+ New thread</button><button id="workPop" class="icon winbtn" aria-label="Open in a new window" title="Open the whole Tasks page in a new window (Dock back puts it back)"><svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button><button id="workImport" title="Make a thread from each Word document (.docx) or Markdown file (.md) — or drop them on the list">⤓ Import</button><input type="file" id="workImportFile" accept=".docx,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown" multiple hidden></div>
-        <div class="row"><input id="workSearch" type="search" placeholder="Search" title="Search threads (Ctrl+K to jump to one)" style="flex:1"><button id="workSaved" class="icon" title="Messages you saved for later, and reminders">🔖 Saved</button></div>
+        <div class="row"><input id="workSearch" type="search" placeholder="Search" title="Search threads (Ctrl+K to jump to one)" style="flex:1"><button id="workSaved" class="icon" title="Messages you saved for later, and reminders">🔖 Saved</button><button id="workStandup" class="icon" title="📝 Stand-up notes: what you wrote since the last working day, what is in progress and blocked — to copy into Teams">📝</button></div>
         <div id="workList"></div>
       </div>
       <div id="taskMain" class="task-main"></div>
@@ -704,6 +705,12 @@
   </form>
 </dialog>
 
+<dialog id="standupDlg" class="standup-dlg">
+  <h3>📝 Stand-up notes</h3>
+  <p class="muted tiny">From your threads since <span id="suSince"></span>, the threads in progress and blocked, and the tickets that moved. Edit it, then copy — nothing is sent anywhere.</p>
+  <textarea id="suText" rows="16" spellcheck="true"></textarea>
+  <div class="row"><span class="spacer"></span><button id="suCopy" class="primary">📋 Copy</button><button id="suClose">Close</button></div>
+</dialog>
 <dialog id="adoDlg">
   <form method="dialog">
     <h3>Azure DevOps settings (this workspace)</h3>
@@ -770,6 +777,8 @@
 <script src="work.js"></script>
 <script src="jira.js"></script>
 <script src="ado.js"></script>
+<script src="branch.js"></script>
+<script src="standup.js"></script>
 <script src="reffiles.js"></script>
 <script src="logview.js"></script>
 <script src="api.js"></script>

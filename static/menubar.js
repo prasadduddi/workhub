@@ -163,6 +163,7 @@ const Menubar = {
         ['📜 Tail a log', null, [...this.recentConns(canSSH).map(e => [this.connName(e), () => LogView.open(e)]), ...(this.recentConns(canSSH).length ? ['-'] : []), ['Choose a server in SSH…', go('terminal')]]],
         '#Code & APIs',
         ['🔍 Review a pull request…', () => Review.open()],
+        ['📝 Stand-up notes…', () => Standup.open()],
         ['🌐 API requests', go('api')],
         '#Connections',
         ...(S.sshKeysOff ? [] : [['🔑 My SSH keys (copy for GitHub)…', () => SSHKeys.open()]]),

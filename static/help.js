@@ -9,9 +9,9 @@ const HELP_TOPICS = [
     'Tomcat manager / host-manager pages are fetched (a login prompt still counts as up); Tomcat ports and Oracle listeners are checked by connecting. Nothing logs in.',
     'Green = answering, red = not; the strip shows the last checks. You get a pop-up (and a Windows notification) when one goes down or comes back.',
     'PROD, UAT and DR servers are locked out unless you tick “also PROD / UAT”. + Custom… adds any web address or host:port.'] },
-  { t: 'Review a pull request', k: 'review code pull request pr merge request mr bitbucket gitlab check diff secrets', v: 'git', s: [
+  { t: 'Review a pull request', k: 'review code pull request pr merge request mr bitbucket gitlab azure devops ado check diff secrets', v: 'git', s: [
     'Add the repository on the Git page once (+ or Find) — QuietSignal uses that local copy.',
-    'Tools → Review a pull request… (or 🔍 Review PR on the Git page), paste the PR / MR link, press Review.',
+    'Tools → Review a pull request… (or 🔍 Review PR on the Git page), paste the PR / MR link (Bitbucket, GitLab or Azure DevOps), press Review. Azure DevOps pull requests waiting for you open here from the dashboard (👀).',
     'It fetches the pull request with your git login (nothing is posted to Bitbucket or GitLab; your branches and files are not changed) and lists must-fix, should-fix and worth-a-look items with file and line.',
     '🧵 Save as review thread keeps the findings with a checklist; 📋 Copy findings gives text to paste into a comment yourself.'] },
   // ---- Finding things ----
@@ -350,7 +350,15 @@ const HELP_TOPICS = [
     'Left menu → Tickets → 🔷 Azure DevOps tab. First ⚙ Settings…: your organization address (https://dev.azure.com/yourcompany) and project, then 🔑 Sign in with your company account — a code is copied and Microsoft’s page opens; paste the code and sign in as usual.',
     'IT sets this up once: an app in Entra ID (a public client) with the Azure DevOps → user_impersonation permission; put its Application (client) ID in the settings. No app? Choose Azure CLI (run az login once) or a personal access token (Work Items: Read & write).',
     '👤 Add my work items brings your open ones; type a number or paste a link to add any other. Click one for its description, parent, children, pull requests and comments.',
-    'Managing: the state list, 🙋 Assign to me, Post comment, + Child and + New change Azure DevOps when you press them — nothing changes by itself. ⋯ → Stop tracking only removes it from QuietSignal.'] },
+    'Managing: the state list, 🙋 Assign to me, Post comment, + Child and + New change Azure DevOps when you press them — nothing changes by itself. ⋯ → Stop tracking only removes it from QuietSignal.',
+    'Also read from Azure DevOps (with a project set): 👀 pull requests waiting for your review on the dashboard, 🔷 the latest run of each pipeline on the Monitor page, and work items on the Ask page (tick 🔷 Azure DevOps). A personal access token needs Code: Read and Build: Read for these.',
+    '⑂ Branch (Jira and Azure DevOps): copy a branch name made from the key and title, or create it in one of the repositories on the Git page — from the remote’s main branch; your files and the branch you are on are not changed.',
+    'Monitor → a failed pipeline: the failed steps and the end of the log; 📌 Post to a thread. 🔔 says when a pipeline starts failing or passes again, and when a new pull request waits for your review.',
+    '📅 Change window… (Jira) or ⋯ → Change window (Azure DevOps) adds a calendar event with the ticket’s name and link and a 30-minute reminder.'] },
+  { t: 'Stand-up notes', k: 'standup stand-up daily scrum yesterday today blocked notes teams copy summary', v: 'tasks', s: [
+    'Tasks → 📝 next to 🔖 Saved, or Tools → 📝 Stand-up notes….',
+    'Since <last working day>: what you wrote in your threads (not captures), and the tickets that moved. Today: threads In progress. Blocked: threads set to Blocked.',
+    'Edit the text, then 📋 Copy and paste it into Teams. It is made on this PC — nothing is sent.'] },
   { t: 'Import Markdown (.md) files as threads', k: 'import markdown md file files thread tasks convert readme notes export back', v: 'tasks', s: [
     'Tasks → Import (or drop .md files on the thread list): each file becomes a thread; the first “# ” line is its name.',
     'One post per heading, keeping bold / italic, lists, links, code, quotes and tables. A thread exported as Markdown comes back as it was: posts with their times, 📌 pins and replies, status and Jira key.',

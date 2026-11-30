@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,6 +25,8 @@ type fakeAdo struct {
 	auth     string // the Authorization header it accepts
 	writes   []string
 	next     int
+	nightly  string // the result of "batch nightly"'s latest run (default failed)
+	newPR    bool   // one more pull request asks for my review
 }
 
 func newFakeAdo(auth string) *fakeAdo {
@@ -51,7 +55,10 @@ func (f *fakeAdo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "<html>Sign in</html>")
 		return
 	}
-	send := func(v any) { w.Header().Set("Content-Type", "application/json; charset=utf-8"); json.NewEncoder(w).Encode(v) }
+	send := func(v any) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		json.NewEncoder(w).Encode(v)
+	}
 	p := r.URL.Path
 	wi := func(id int) map[string]any {
 		fields := map[string]any{}
@@ -62,7 +69,7 @@ func (f *fakeAdo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case p == "/_apis/connectionData":
-		send(map[string]any{"authenticatedUser": map[string]any{"providerDisplayName": "Demo User", "properties": map[string]any{"Account": map[string]any{"$value": "demo.user@acme.example.com"}}}})
+		send(map[string]any{"authenticatedUser": map[string]any{"id": "me-1", "providerDisplayName": "Demo User", "properties": map[string]any{"Account": map[string]any{"$value": "demo.user@acme.example.com"}}}})
 	case p == "/_apis/wit/workitems" && r.Method == "GET":
 		var out []any
 		for _, s := range strings.Split(r.URL.Query().Get("ids"), ",") {
@@ -72,6 +79,58 @@ func (f *fakeAdo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		send(map[string]any{"value": out})
+	case strings.HasSuffix(p, "/_apis/git/repositories/r1/pullrequests/42"):
+		send(map[string]any{"pullRequestId": 42, "title": "Limits per tier", "status": "completed", "createdBy": map[string]any{"displayName": "Ann Dev"}, "repository": map[string]any{"name": "pay-api"}})
+	case strings.HasSuffix(p, "/_apis/git/pullrequests"):
+		if r.URL.Query().Get("searchCriteria.reviewerId") != "me-1" {
+			send(map[string]any{"value": []any{}})
+			return
+		}
+		repo := map[string]any{"name": "pay-api", "project": map[string]any{"name": "Payments"}}
+		prs := []any{}
+		if f.newPR {
+			prs = append(prs, map[string]any{"pullRequestId": 70, "title": "Cut-off times", "status": "active", "createdBy": map[string]any{"displayName": "Raj Ops"}, "repository": repo, "reviewers": []any{map[string]any{"id": "me-1", "vote": 0}}})
+		}
+		send(map[string]any{"value": append(prs,
+			map[string]any{"pullRequestId": 61, "title": "Retry limit check", "status": "active", "createdBy": map[string]any{"displayName": "Ann Dev"}, "repository": repo, "reviewers": []any{map[string]any{"id": "me-1", "vote": 0}}},
+			map[string]any{"pullRequestId": 58, "title": "Approved already", "status": "active", "createdBy": map[string]any{"displayName": "Ann Dev"}, "repository": repo, "reviewers": []any{map[string]any{"id": "me-1", "vote": 10}}},
+		)})
+	case strings.HasSuffix(p, "/_apis/build/builds"):
+		send(map[string]any{"value": []any{
+			map[string]any{"definition": map[string]any{"name": "api CI"}, "buildNumber": "1.4", "status": "completed", "result": "succeeded", "sourceBranch": "refs/heads/main"},
+			map[string]any{"id": 901, "definition": map[string]any{"name": "batch nightly"}, "buildNumber": "1.1", "status": "completed", "result": orDefault(f.nightly, "failed"), "sourceBranch": "refs/heads/main"},
+		}})
+	case strings.HasSuffix(p, "/_apis/build/builds/901/timeline"):
+		send(map[string]any{"records": []any{
+			map[string]any{"name": "Checkout", "type": "Task", "result": "succeeded", "log": map[string]any{"id": 2}},
+			map[string]any{"name": "Run tests", "type": "Task", "result": "failed", "log": map[string]any{"id": 5}, "issues": []any{map[string]any{"type": "error", "message": "3 tests failed"}, map[string]any{"type": "warning", "message": "slow"}}},
+			map[string]any{"name": "Job", "type": "Job", "result": "failed"},
+		}})
+	case strings.HasSuffix(p, "/_apis/build/builds/901/logs/5"):
+		lines := []string{}
+		for i := 1; i <= 60; i++ {
+			lines = append(lines, "line "+strconv.Itoa(i))
+		}
+		send(map[string]any{"count": len(lines), "value": lines})
+	case strings.HasSuffix(p, "/_apis/wit/wiql") && r.Method == "POST" && func() bool { // Ask's search, not "my work items"
+		b, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(strings.NewReader(string(b)))
+		return strings.Contains(string(b), "CONTAINS")
+	}():
+		var q struct{ Query string }
+		json.NewDecoder(r.Body).Decode(&q)
+		var out []any
+		for id, it := range f.items { // Ask: every word in the title or the description
+			text := strings.ToLower(it["System.Title"].(string) + " " + fmt.Sprint(it["System.Description"]))
+			all := true
+			for _, m := range regexp.MustCompile(`CONTAINS '([^']*)'`).FindAllStringSubmatch(q.Query, -1) {
+				all = all && strings.Contains(text, strings.ToLower(m[1]))
+			}
+			if all {
+				out = append(out, map[string]int{"id": id})
+			}
+		}
+		send(map[string]any{"workItems": out})
 	case strings.HasSuffix(p, "/_apis/wit/wiql"):
 		var q struct{ Query string }
 		json.NewDecoder(r.Body).Decode(&q)
@@ -332,5 +391,84 @@ func TestAdoAzureCLI(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(asked, " "), "--resource "+adoResource) {
 		t.Fatalf("az asked: %v", asked)
+	}
+}
+
+// Beyond work items (reads only): a linked pull request's title and state, pull requests
+// waiting for my review (not the ones I voted on), pipelines failed first, and Ask.
+func TestAdoReviewsPipelinesAsk(t *testing.T) {
+	a, fk := adoTestApp(t, AdoConfig{Mode: "pat", Token: "demo-pat", Project: "Payments"})
+	call(t, a.handleAdoAdd, "POST", "/api/ado", `{"ref":"101"}`)
+	if pr := a.store.AdoItems()[0].PRs[0]; pr.Name != "#42 Limits per tier" || pr.Status != "merged" || pr.Repo != "pay-api" {
+		t.Fatalf("linked PR: %+v", pr)
+	}
+	_, out := call(t, a.handleAdoReviews, "GET", "/api/ado/reviews", "")
+	rv := out["reviews"].([]any)
+	if len(rv) != 1 || rv[0].(map[string]any)["id"].(float64) != 61 || !strings.Contains(rv[0].(map[string]any)["url"].(string), "/Payments/_git/pay-api/pullrequest/61") {
+		t.Fatalf("reviews: %v", out)
+	}
+	_, out = call(t, a.handleAdoPipelines, "GET", "/api/ado/pipelines", "")
+	pl := out["pipelines"].([]any)
+	if len(pl) != 2 || pl[0].(map[string]any)["name"] != "batch nightly" || pl[1].(map[string]any)["branch"] != "main" {
+		t.Fatalf("pipelines: %v", out)
+	}
+	rep := a.askSearch("tier limits", false, false, false, true)
+	if len(rep.Results) != 1 || rep.Results[0].Source != "ado" || rep.Results[0].ID != "#101" || len(rep.Errors) != 0 {
+		t.Fatalf("ask: %+v", rep)
+	}
+	if len(fk.writes) != 0 {
+		t.Fatalf("reading changed something: %v", fk.writes)
+	}
+	// not set up: nothing is asked, no error on the dashboard
+	b, _ := adoTestApp(t, AdoConfig{Mode: "pat"})
+	if _, out := call(t, b.handleAdoReviews, "GET", "/api/ado/reviews", ""); out["off"] != true {
+		t.Fatalf("reviews when not set up: %v", out)
+	}
+}
+
+// 🔔 only what changed: a new pull request for my review; a pipeline that starts failing, and passes again.
+// And a failed run: the failed steps, their errors and the end of the log.
+func TestAdoWatchExtras(t *testing.T) {
+	notices.Lock()
+	notices.list, notices.n = nil, 0
+	notices.Unlock()
+	adoSeen.Lock()
+	adoSeen.started, adoSeen.reviews, adoSeen.pipes = false, map[int]bool{}, map[string]string{}
+	adoSeen.Unlock()
+	a, fk := adoTestApp(t, AdoConfig{Mode: "pat", Token: "demo-pat", Project: "Payments"})
+	titles := func() []string {
+		time.Sleep(100 * time.Millisecond) // notify runs on its own
+		notices.Lock()
+		defer notices.Unlock()
+		var out []string
+		for _, n := range notices.list {
+			out = append(out, n.Title)
+		}
+		return out
+	}
+	fk.nightly = "succeeded"
+	a.watchAdoExtras() // the starting point: nothing told
+	if got := titles(); len(got) != 0 {
+		t.Fatalf("first look told: %v", got)
+	}
+	fk.mu.Lock()
+	fk.nightly, fk.newPR = "failed", true
+	fk.mu.Unlock()
+	a.watchAdoExtras()
+	got := strings.Join(titles(), " | ")
+	if !strings.Contains(got, "❌ Pipeline failed: batch nightly") || !strings.Contains(got, "👀 Review requested: !70 Cut-off times") || strings.Contains(got, "!61") {
+		t.Fatalf("changes: %s", got)
+	}
+	fk.mu.Lock()
+	fk.nightly = "succeeded"
+	fk.mu.Unlock()
+	a.watchAdoExtras()
+	if got := strings.Join(titles(), " | "); !strings.Contains(got, "✅ Pipeline passing again: batch nightly") || strings.Count(got, "Review requested") != 1 {
+		t.Fatalf("passing again: %s", got)
+	}
+	_, out := call(t, a.handleAdoPipelineFailure, "GET", "/", "", "id", "901")
+	steps, log := out["steps"].([]any), out["log"].([]any)
+	if len(steps) != 1 || steps[0].(map[string]any)["name"] != "Run tests" || len(steps[0].(map[string]any)["issues"].([]any)) != 1 || len(log) != 40 || log[39] != "line 60" {
+		t.Fatalf("failure: %v", out)
 	}
 }

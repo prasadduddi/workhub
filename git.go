@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -327,6 +328,43 @@ func (a *App) handleGitFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"output": strings.TrimSpace(string(out))})
+}
+
+// handleGitBranch creates a branch for a ticket in one of your repositories (Git page list):
+// from the remote's default branch when there is one, else from where you are. Your working
+// files and the branch you are on stay as they are — switch to it in your IDE or with git switch.
+func (a *App) handleGitBranch(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path string `json:"path"`
+		Name string `json:"name"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if !slices.Contains(a.store.Settings().Repos, in.Path) {
+		writeErr(w, 400, errors.New("that repository isn't on the Git page"))
+		return
+	}
+	exe, err := exec.LookPath("git")
+	if err != nil {
+		writeErr(w, 400, errors.New("Git is not installed on this PC"))
+		return
+	}
+	g := gitRunner{exe, in.Path, r.Context()}
+	if _, err := g.run("check-ref-format", "--branch", in.Name); err != nil || strings.HasPrefix(in.Name, "-") {
+		writeErr(w, 400, errors.New("not a valid branch name: "+in.Name))
+		return
+	}
+	from := "HEAD"
+	if s, err := g.run("symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil && strings.TrimSpace(s) != "" {
+		from = strings.TrimSpace(s)
+	}
+	if _, err := g.run("branch", "--no-track", in.Name, from); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	writeJSON(w, map[string]string{"branch": in.Name, "from": from})
 }
 
 // handleGitFind looks for repositories in the usual places.

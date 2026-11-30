@@ -9,7 +9,7 @@ const Review = {
     $('#reviewDlg')?.remove();
     const d = document.createElement('dialog'); d.id = 'reviewDlg'; d.className = 'review-dlg';
     d.innerHTML = `<h3>🔍 Review a pull request</h3>
-      <div class="muted tiny">Bitbucket (Server / Data Center) pull request or GitLab merge request. QuietSignal fetches it into your local copy of the repository (Git page) with your normal git login and checks it here — nothing is posted to Bitbucket or GitLab.</div>
+      <div class="muted tiny">Bitbucket (Server / Data Center) or Azure DevOps pull request, or GitLab merge request. QuietSignal fetches it into your local copy of the repository (Git page) with your normal git login and checks it here — nothing is posted to Bitbucket or GitLab.</div>
       <div class="row" style="margin-top:8px"><input id="revUrl" type="url" placeholder="https://bitbucket…/projects/PAY/repos/refunds/pull-requests/123" style="flex:1" value="${esc(prefill)}">
         <input id="revTarget" placeholder="target branch (optional)" style="width:170px" title="Leave empty: Bitbucket's merge preview, or the repository's default branch"><button id="revGo" class="primary">Review</button></div>
       <div id="revOut"></div>

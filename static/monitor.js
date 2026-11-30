@@ -20,8 +20,51 @@ const Monitor = {
     const rank = a => Object.values(apps[a]).flat().some(c => c.up === false && !c.blocked) ? 0 : 1;
     el.innerHTML = `<table class="mon-matrix"><thead><tr><th>By application</th>${cols.map(e => `<th><span class="badge ${esc(e)}">${esc(e)}</span></th>`).join('')}</tr></thead><tbody>${names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(a => `<tr data-monapp="${esc(a)}" title="Click: show only ${esc(a)}"><td><b>${esc(a)}</b></td>${cols.map(e => cell(apps[a][e])).join('')}</tr>`).join('')}</tbody></table>`;
   },
+  // 🔷 the latest run of each Azure DevOps pipeline (when it's set up with a project) — read every 5 minutes while Monitor is open
+  pipes: null, pipesAt: 0,
+  async loadPipes(force) {
+    const el = $('#monPipes'); if (!el) return;
+    if (typeof Ado === 'undefined' || !Ado.ready() || !Ado.cfg?.project) { el.innerHTML = ''; return; }
+    if (!force && Date.now() - this.pipesAt < 5 * 60e3) return;
+    this.pipesAt = Date.now();
+    const r = await api('GET', '/api/ado/pipelines').catch(err => ({ pipelines: [], error: err.message }));
+    this.pipes = r; this.renderPipes();
+  },
+  renderPipes() {
+    const el = $('#monPipes'), r = this.pipes; if (!el || !r) return;
+    const list = r.pipelines || [];
+    if (!list.length && !r.error) { el.innerHTML = ''; return; }
+    const icon = p => p.status !== 'completed' ? ['⏳', 'running'] : ({ succeeded: ['✅', 'succeeded'], failed: ['❌', 'failed'], partiallySucceeded: ['⚠️', 'partly succeeded'], canceled: ['⏹', 'cancelled'] })[p.result] || ['•', p.result || p.status];
+    const bad = list.filter(p => ['failed', 'partiallySucceeded'].includes(p.result)).length;
+    el.innerHTML = `<details class="mon-pipes" ${this.pipesOpen === false ? '' : 'open'}><summary><b>🔷 Azure DevOps pipelines</b> <span class="muted tiny">${list.length} · ${bad ? `<span class="bad">${bad} failed</span>` : 'none failed'} · the latest run of each</span></summary>
+      ${r.error ? `<div class="dberr">⚠ ${esc(r.error)}</div>` : ''}
+      <table><tbody>${list.map(p => { const bad = ['failed', 'partiallySucceeded'].includes(p.result);
+        return `<tr ${bad ? `data-pipefail="${p.id}" title="Click: which step failed and the end of its log"` : `data-adolink="${esc(p.url)}" title="Open the run in Azure DevOps"`}><td>${icon(p)[0]}</td><td><b>${esc(p.name)}</b></td><td class="muted">${esc(p.branch)}</td><td class="muted">${esc(p.number)}</td><td>${esc(icon(p)[1])}${bad ? ` <span class="muted tiny">${this.pipeOpen === p.id ? '▾' : '▸'} why</span>` : ''}</td><td class="muted tiny">${p.finished ? esc(ago(p.finished)) : ''}</td><td><a href="#" data-adolink="${esc(p.url)}" title="Open the run in Azure DevOps">↗</a></td></tr>${this.pipeOpen === p.id ? this.failHTML(p) : ''}`; }).join('')}</tbody></table></details>`;
+    el.querySelector('details').addEventListener('toggle', ev => { this.pipesOpen = ev.target.open; });
+  },
+  // a failed run, opened under its row: the failed steps, their errors and the end of the log
+  pipeOpen: 0, pipeFail: {},
+  failHTML(p) {
+    const f = this.pipeFail[p.id];
+    if (!f) return '<tr class="pipe-fail"><td colspan="7" class="muted tiny">Reading the run…</td></tr>';
+    if (f.error) return `<tr class="pipe-fail"><td colspan="7"><div class="dberr">⚠ ${esc(f.error)}</div></td></tr>`;
+    return `<tr class="pipe-fail"><td colspan="7">${f.steps.map(s => `<div class="pf-step">❌ ${esc(s.name)}</div>${s.issues.map(i => `<div class="pf-err tiny">${esc(i)}</div>`).join('')}`).join('') || '<div class="muted tiny">No failed step found — open the run for more.</div>'}
+      ${f.log.length ? `<pre>${esc(f.log.join('\n'))}</pre>` : ''}<div class="row"><button data-pipepost="${p.id}" title="Post the failed steps and the end of the log in a thread">📌 Post to a thread</button><button data-adolink="${esc(p.url)}">↗ Open the run</button></div></td></tr>`;
+  },
+  async toggleFail(id) {
+    this.pipeOpen = this.pipeOpen === id ? 0 : id; this.renderPipes();
+    if (!this.pipeOpen || this.pipeFail[id]) return;
+    this.pipeFail[id] = await api('GET', `/api/ado/pipelines/${id}/failure`).catch(err => ({ error: err.message }));
+    this.renderPipes();
+  },
+  postFail(e, id) {
+    const p = (this.pipes?.pipelines || []).find(x => x.id === id), f = this.pipeFail[id]; if (!p || !f) return;
+    const html = `<p>❌ <b>${esc(p.name)}</b> ${esc(p.number)} failed on ${esc(p.branch)} — <a href="${esc(p.url)}">open the run</a></p>${f.steps.map(s => `<p><b>${esc(s.name)}</b>${s.issues.length ? ': ' + s.issues.map(esc).join('; ') : ''}</p>`).join('')}${f.log.length ? `<pre>${esc(f.log.slice(-20).join('\n'))}</pre>` : ''}`;
+    Work.pick(e, async tid => { await api('POST', `/api/work/${tid}/posts`, { kind: 'note', html }); toast('Posted in the thread'); });
+  },
   data: null, last: {},
   async load(run) {
+    if ($('#view-monitor')?.classList.contains('active')) this.loadPipes(run);
     const d = await api(run ? 'POST' : 'GET', '/api/monitor' + (run ? '/run' : '')).catch(err => (toast(err.message, true), null));
     if (!d) return;
     this.notify(d);
@@ -177,4 +220,8 @@ $('#monList').addEventListener('click', e => {
 setInterval(() => Monitor.load(), 20 * 1000);
 setTimeout(() => Monitor.load(), 3000);
 $('#monApps')?.addEventListener('click', e => { const r = e.target.closest('[data-monapp]'); if (!r || !$('#monQ')) return; $('#monQ').value = $('#monQ').value === r.dataset.monapp ? '' : r.dataset.monapp; Monitor.render(); });
+$('#monPipes')?.addEventListener('click', e => {
+  const pp = e.target.closest('[data-pipepost]'); if (pp) return Monitor.postFail(e, +pp.dataset.pipepost);
+  const r = e.target.closest('[data-pipefail]'); if (r && !e.target.closest('[data-adolink]')) Monitor.toggleFail(+r.dataset.pipefail);
+});
 

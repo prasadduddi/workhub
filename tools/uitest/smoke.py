@@ -1774,6 +1774,114 @@ with sync_playwright() as p:
         expect(pg.is_visible("#taskMain .thead-r1 #workTitle") and pg.is_visible("#taskMain .thead-r2 #tfindIn") and not pg.locator("#taskMain .thead [data-tact=word]").count(), "thread header rows")
         ev("show('dashboard')")
 
+    @check("improvements 16b: names, search wording, groups, section chips, Needs you PRs / pipelines, Close it, stand-up, ⑂ Branch, PR → Review, thread PRs, failed pipeline")
+    def _():
+        expect(ev("shortHost('ftp.partnerbank.example.com')") == "partnerbank" and ev("shortHost('acme-jump-01.acme.local')") == "acme-jump-01" and ev("shortHost('10.0.0.5')") == "", "shortHost")
+        # search: a thread found by its name says so once the server answered
+        ev("show('dashboard')"); pg.fill("#search", "refund"); pg.dispatch_event("#search", "input"); pg.wait_for_timeout(2500)
+        board = pg.inner_text("#board")
+        expect("Looking in the messages" not in board, "still 'Looking in the messages…'")
+        expect(" 1 hosts" not in pg.inner_text("#stats") and " 1 entries" not in pg.inner_text("#stats"), f"plural for one: {pg.inner_text('#stats')!r}")
+        pg.fill("#search", ""); pg.dispatch_event("#search", "input"); ev("document.activeElement.blur()")
+        # Needs you: pull requests to review, failed pipelines
+        ev("Ado.loadReviews()"); pg.wait_for_timeout(1500)
+        expect(pg.locator("#today [data-tneed=reviews]").count() == 1 and "pipeline" in pg.inner_text("#today .needs"), f"Needs you: {pg.inner_text('#today .needs')!r}")
+        # a pull request opens in 🔍 Review PR
+        url = ev("document.querySelector('#today [data-treview]').dataset.treview")
+        pg.click("#today [data-treview] .tc-t"); pg.wait_for_timeout(500)
+        expect(ev("$('#revUrl')?.value") == url, "the PR didn't open in Review PR")
+        close_dialogs()
+        # Groups: servers by name (not name – host host)
+        ev("show('groups')"); pg.wait_for_timeout(500)
+        names = ev("[...document.querySelectorAll('#groupMain .grow > b')].map(b => b.textContent)")
+        expect(names and not any(".acme.local" in n for n in names), f"group rows: {names}")
+        # thread list: rows in "In progress" don't repeat it
+        ev("show('tasks')"); pg.wait_for_timeout(500)
+        rep = ev("(() => { let sec = '', n = 0; for (const el of document.querySelectorAll('#workList > *')) { if (el.classList.contains('tsec')) sec = el.dataset.sec; else if (sec === 'open' && el.querySelector('.wstatus.doing')) n++; } return n })()")
+        expect(rep == 0, f"{rep} rows repeat 'In progress'")
+        # 📝 stand-up notes
+        pg.click("#workStandup"); pg.wait_for_timeout(600)
+        t = ev("$('#suText').value")
+        expect(ev("$('#standupDlg').open") and t.startswith("Since ") and "Today:" in t and "Blocked:" in t and "PAY-" in t, f"stand-up: {t[:300]!r}")
+        ev("$('#standupDlg').close()")
+        # a thread shows its ticket's pull requests
+        tid = ev("Work.list.find(w => w.ado === 4101)?.id || ''")
+        if tid:
+            ev(f"Work.open('{tid}')"); pg.wait_for_timeout(600)
+            expect(pg.locator("#taskMain .tprs .tpr").count() >= 1, "no pull requests under the thread header")
+        # Azure DevOps: Resolved → ✓ Close it (state changed here only); ⑂ Branch
+        ev("show('ado'); const it = Ado.items.find(x => x.id === 4101); it._was = it.state; it.state = 'Resolved'; Ado.sel = 'i:4101'; Ado.render(); 0"); pg.wait_for_timeout(1200)
+        expect(pg.locator("#adoDetail [data-aa=close]").count() == 1, "no ✓ Close it on a Resolved item")
+        ev("(() => { const it = Ado.items.find(x => x.id === 4101); it.state = it._was; delete it._was; Ado.render(); })()")
+        pg.click("#adoDetail [data-aa=branch]"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect("feature/AB#4101-refund-limits" in m and "create it" in m.lower(), f"branch menu: {m!r}")
+        pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
+        # bookmarks: no folder line on the tiles; trees: ✓ on the second line
+        ev("show('bookmarks')"); pg.wait_for_timeout(400)
+        expect(not any("📁" in x for x in ev("[...document.querySelectorAll('#view-bookmarks .bm-sub')].map(x => x.textContent)")), "folder line still on tiles")
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(500)
+        expect(pg.locator("#view-terminal .tnode.item .t2 .lastok").count() >= 1 and pg.locator("#view-terminal .tnode.item:has(.t2) > .lastok").count() == 0, "✓ tags not on the second line")
+        ev("EnvSwitch.set('')")
+        # Monitor: why a pipeline failed
+        ev("show('monitor')"); pg.wait_for_timeout(1500)
+        pg.click("#monPipes [data-pipefail] td:nth-child(2)"); pg.wait_for_timeout(1200)
+        f = pg.inner_text("#monPipes .pipe-fail") if pg.locator("#monPipes .pipe-fail").count() else ""
+        expect("Run batch tests" in f and "exit code 1" in f and pg.locator("#monPipes [data-pipepost]").count() == 1, f"failure: {f[:300]!r}")
+        ev("Monitor.pipeOpen = 0; Monitor.renderPipes()")
+
+    @check("improvements 16: dashboard ＋ more / PRs to review / Coming up, ticket overview, thread ↔ ticket Done, SQL & jump-host rows, calendar, Ask ADO, pipelines, change window")
+    def _():
+        ev("show('dashboard')"); ev("Ado.load()"); pg.wait_for_timeout(1500)
+        # My tickets: no half-cut row — at most 8, then ＋ N more
+        rows = ev("(() => { const c = [...document.querySelectorAll('#today .tcardx')].find(x => x.textContent.includes('My tickets')); return c ? [c.querySelectorAll('.tc-row').length, !!c.querySelector('.tc-more')] : null })()")
+        expect(rows and rows[0] <= 8 and rows[1], f"My tickets rows / more: {rows}")
+        prs = ev("[...document.querySelectorAll('#today [data-adolink]')].map(r => r.dataset.adolink)")
+        expect(any(u.endswith("/pullrequest/61") for u in prs) and not any(u.endswith("/pullrequest/58") for u in prs), f"PRs to review: {prs}")
+        soon = ev("Cal.occurrences(new Date(new Date().setHours(23,59,59,999) + 1), new Date(Date.now() + 8 * 864e5)).length")
+        if soon:
+            expect("Coming up" in pg.inner_text("#today"), "no Coming up card")
+        # linked pull requests: title and state
+        pr = ev("(Ado.items.find(x => x.id === 4101)?.prs || [])[0] || null")
+        expect(pr and pr.get("status") == "open" and "Refund limits per tier" in pr.get("name", ""), f"linked PR: {pr}")
+        # Tickets with nothing selected: an overview
+        ev("show('tickets'); Jira.sel = null; Jira.render(); Ado.sel = null; Ado.render(); 0"); pg.wait_for_timeout(300)
+        expect(pg.locator("#jiraDetail .tov .tov-counts").count() == 1 and pg.locator("#adoDetail .tov").count() == 1, "no ticket overview")
+        # 📅 Change window… from a Jira issue
+        ev("show('jira'); Jira.sel = 'i:' + Jira.issues.find(j => !j.done).key; Jira.render(); 0"); pg.wait_for_timeout(300)
+        pg.click("#jiraDetail [data-ja=cal]"); pg.wait_for_timeout(300)
+        expect(ev("document.querySelector('#eventDlg').open") and ev("$('#evTitle').value").startswith(ev("Jira.sel.slice(2)")), "Change window didn't open the event box with the ticket")
+        ev("document.querySelector('#eventDlg').close()")
+        # a thread whose ticket is finished says so (the state changed here only, nothing saved)
+        tid = ev("(() => { const w = Work.list.find(x => x.ado && x.status !== 'done'); if (!w) return ''; const it = Ado.items.find(x => x.id === w.ado); if (!it) return ''; it._was = it.state; it.state = 'Closed'; return w.id })()")
+        if tid:
+            ev(f"show('tasks'); Work.open('{tid}')"); pg.wait_for_timeout(600)
+            expect(pg.locator("#taskMain .tsync [data-tact=markdone]").count() == 1, "no 'ticket is Closed — mark Done' bar")
+            expect(pg.locator(f"#workList [data-work='{tid}'] .tdone").count() == 1, "no '✓ ticket closed' in the list")
+            ev("(() => { const it = Ado.items.find(x => x._was); it.state = it._was; delete it._was; Work.renderList(); Work.render(); })()")
+        # SQL: user@host:port/service under the name (no italic JDBC); a server without a name: the host's first part
+        ev("show('sql')"); pg.wait_for_timeout(400)
+        t = ev("[...document.querySelectorAll('#view-sql .tnode.item small.tgt')].map(x => x.textContent)")
+        expect(t and not any("jdbc:" in x for x in t), f"SQL rows: {t}")
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(500)
+        jump = ev("(() => { const e = S.entries.find(x => /^acme-jump/.test(x.host || '') && canSSH(x)); const r = e && document.querySelector(`#view-terminal .tnode.item[data-id='${e.id}']`); return r ? [r.querySelector('.nm').textContent, r.querySelector('small.tgt')?.textContent || ''] : null })()")
+        if jump:
+            expect(jump[0].strip() == "acme-jump-01" and "@acme-jump-01" in jump[1], f"jump host row: {jump}")
+        ev("EnvSwitch.set('')")
+        # Calendar: an empty day lists what comes next
+        nxt = ev("(() => { const o = Cal.occurrences(new Date(), new Date(Date.now() + 50 * 864e5))[0]; if (!o) return null; const d = new Date(o.start); d.setDate(d.getDate() - 1); Cal.sel = Cal.ymd(d); return [o.title, Cal.nextHTML()] })()")
+        if nxt:
+            expect("Coming up" in nxt[1] and nxt[0][:20] in nxt[1].replace("&amp;", "&"), f"coming up: {nxt[1][:200]}")
+        # Ask: Azure DevOps as a source
+        ev("show('ask')"); pg.wait_for_timeout(500)
+        expect(pg.is_visible("#askAdoLbl"), "no 🔷 Azure DevOps on the Ask page")
+        r = ev("api('POST', '/api/ask', { q: 'merchant tier', sources: ['ado'] })")
+        expect(any(x["source"] == "ado" and x["id"] == "#4101" for x in r["results"]), f"Ask ADO: {r}")
+        # Monitor: pipelines, failed first
+        ev("show('monitor')"); pg.wait_for_timeout(1500)
+        pipes = ev("[...document.querySelectorAll('#monPipes tr:not(.pipe-fail)')].map(r => r.textContent)")
+        expect(len(pipes) == 3 and "batch-jobs nightly" in pipes[0], f"pipelines: {pipes}")
+
     @check("grouping 2: trees name-first by environment (PROD last), thread sections, search tabs, bookmarks ⋯, Monitor by app, Notes tabs, Week view, Messages by kind, Help by page, Tools headings, Quick connect ＋, Compare picker size")
     def _():
         # SSH tree: grouped by environment unless chosen; PROD last and marked; the name first, user@host under it

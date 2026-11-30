@@ -462,6 +462,25 @@ function roomForWork() {
   setTimeout(() => { fitActiveTerm(); window.dispatchEvent(new Event('resize')); }, 50);
 }
 // The colour of a ticket's state, the same on every page (red is kept for PROD).
+// Tickets with nothing selected: how many in each state, what waits or is blocked, and what has not moved in a week.
+// rows: { sel, key, title, state, changed }
+function ticketOverview(rows, noun) {
+  if (!rows.length) return '';
+  const by = {};
+  for (const r of rows) (by[r.state || '—'] ||= []).push(r);
+  const order = { 'st-wait': 0, 'st-fail': 1, 'st-active': 2, 'st-new': 3, '': 4, 'st-done': 5 };
+  const states = Object.keys(by).sort((a, b) => (order[stCls(a)] ?? 4) - (order[stCls(b)] ?? 4) || by[b].length - by[a].length);
+  const week = Date.now() - 7 * 864e5;
+  const line = r => `<div class="grow tov-row" data-tsel="${esc(r.sel)}" title="${esc(r.title)}"><b class="jkey">${esc(r.key)}</b> <span class="tov-t">${esc(r.title)}</span> <span class="jstat ${stCls(r.state)}">${esc(r.state)}</span></div>`;
+  const waiting = rows.filter(r => ['st-wait', 'st-fail'].includes(stCls(r.state)));
+  const stale = rows.filter(r => r.changed && new Date(r.changed) < week && !waiting.includes(r)).sort((a, b) => new Date(a.changed) - new Date(b.changed));
+  return `<div class="tov"><h3>${rows.length} open ${esc(noun)}${rows.length > 1 ? 's' : ''}</h3>
+    <div class="tov-counts">${states.map(s => `<span class="tov-c"><span class="jstat ${stCls(s)}">${esc(s)}</span> <b>${by[s].length}</b></span>`).join('')}</div>
+    ${waiting.length ? `<div class="gsec"><h4>⏳ Blocked or waiting <span class="n">${waiting.length}</span></h4>${waiting.map(line).join('')}</div>` : ''}
+    ${stale.length ? `<div class="gsec"><h4>💤 Not changed for a week <span class="n">${stale.length}</span></h4>${stale.map(r => line(r).replace('</div>', ` <span class="muted tiny">${esc(ago(r.changed))}</span></div>`)).join('')}</div>` : ''}
+    <div class="muted tiny tov-hint">Select one on the left for its details. Double-click opens it in the browser.</div></div>`;
+}
+
 function stCls(s) {
   const t = String(s || '').trim().toLowerCase();
   if (!t) return '';

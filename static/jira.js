@@ -15,6 +15,7 @@ const Jira = {
     if ($('#search').value.trim()) renderBoard(); // main search shows Jira issues too
     else if (typeof Today !== 'undefined') Today.render(Home.on()); // 📅 Today: my Jira issues
     if (typeof Cal !== 'undefined') Cal.render(); // CM windows
+    if (typeof Work !== 'undefined' && Work.list.length) Work.renderList(); // "✓ ticket done" marks
   },
   persist() { try { localStorage.setItem('jiraOpen', JSON.stringify([...this.open])); } catch { /* ignore */ } },
 
@@ -73,10 +74,13 @@ const Jira = {
 
   renderDetail() {
     const f = this.find(this.sel), el = $('#jiraDetail');
-    if (!f) { el.innerHTML = '<div class="empty">Select an issue, pull request or item on the left.<br>Double-click opens it in the browser.</div>'; return; }
+    if (!f) { // nothing selected: an overview of the open issues
+      const open = this.issues.filter(j => !j.done && !j.error);
+      el.innerHTML = ticketOverview(open.map(j => ({ sel: 'i:' + j.key, key: j.key, title: j.summary || '', state: j.status || '', changed: j.updated })), 'issue') || '<div class="empty">Select an issue, pull request or item on the left.<br>Double-click opens it in the browser.</div>'; return;
+    }
     const j = f.j;
     const head = `<div class="ghead"><h3><a class="jkey" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open in Jira">${esc(j.key)}</a></h3><span class="jstat ${stCls(j.status || '')}">${esc(j.status || '')}</span><span class="spacer"></span>
-      <button data-ja="thread" title="${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Open the task thread linked to this issue' : 'Start a task thread linked to this issue'}">🧵 ${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Thread' : 'Start thread'}</button><button data-ja="open" data-url="${esc(j.url)}">Open in browser</button><button data-ja="refresh">↻ Refresh</button><button data-ja="remove" title="Stop tracking it in QuietSignal — nothing changes in Jira (QuietSignal only reads from Jira)">Stop tracking</button></div>`;
+      <button data-ja="thread" title="${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Open the task thread linked to this issue' : 'Start a task thread linked to this issue'}">🧵 ${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Thread' : 'Start thread'}</button><button data-ja="branch" title="A branch name for it: copy it, or create the branch in one of your repositories">⑂ Branch</button><button data-ja="cal" title="Add a change window for it to the Calendar (with a reminder)">📅 Change window…</button><button data-ja="open" data-url="${esc(j.url)}">Open in browser</button><button data-ja="refresh">↻ Refresh</button><button data-ja="remove" title="Stop tracking it in QuietSignal — nothing changes in Jira (QuietSignal only reads from Jira)">Stop tracking</button></div>`;
     const info = `<div class="gsec"><a href="${esc(j.url)}" data-jlink="${esc(j.url)}" class="jsumlink"><b>${esc(j.summary || '')}</b></a><div class="muted tiny">${esc(j.type || '')}${j.assignee ? ' · ' + esc(j.assignee) : ''}${j.fetched ? ' · checked ' + esc(new Date(j.fetched).toLocaleString()) : ''}</div>
       ${j.error ? `<div class="dberr" style="margin-top:6px">⚠ ${esc(j.error)}</div>` : ''}</div>`;
     let body = '';
@@ -194,10 +198,13 @@ $('#jiraTree').addEventListener('dblclick', e => {
   openExternal(f.item?.url || f.j.url);
 });
 $('#jiraDetail').addEventListener('click', async e => {
+  const ts = e.target.closest('[data-tsel]'); if (ts) { Jira.sel = ts.dataset.tsel; Jira.open.add('f:open'); Jira.open.delete('-f:open'); return Jira.render(); } // from the overview
   const b = e.target.closest('[data-ja]'); if (!b) return;
   const j = Jira.find(Jira.sel)?.j; if (!j) return;
   if (b.dataset.ja === 'open') return openExternal(b.dataset.url);
   if (b.dataset.ja === 'thread') return Work.forJira(j.key, j.summary);
+  if (b.dataset.ja === 'branch') { const f = Jira.find(Jira.sel), c = f?.kind === 'ch' ? f.item : j; return Branch.menu(b, c.key, c.summary); }
+  if (b.dataset.ja === 'cal') { const f = Jira.find(Jira.sel), c = f?.kind === 'ch' ? f.item : j; return Cal.fromTicket({ title: `${c.key} ${c.summary || ''}`.trim(), url: c.url, notes: c === j ? '' : `For ${j.key}` }); }
   if (b.dataset.ja === 'refresh') { Jira.issues = await api('POST', '/api/jira/refresh', { key: j.key }); return Jira.render(); }
   if (b.dataset.ja === 'remove' && await askYes(`Stop tracking ${j.key} in QuietSignal?\n\nNothing changes in Jira — QuietSignal only reads from it.`)) { await api('DELETE', '/api/jira/' + encodeURIComponent(j.key)); Jira.sel = null; return Jira.load(); }
 });

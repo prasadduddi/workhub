@@ -130,9 +130,36 @@ def ado(h, method):
         h.send_response(203); h.send_header("Content-Type", "text/html"); h.end_headers(); h.wfile.write(b"<html>Sign in</html>"); return
     n = int(h.headers.get("Content-Length") or 0); data = json.loads(h.rfile.read(n) or b"null") if n else None
     if path == "/_apis/connectionData":
-        return h.send({"authenticatedUser": {"providerDisplayName": "Demo User", "properties": {"Account": {"$value": ME["uniqueName"]}}}})
+        return h.send({"authenticatedUser": {"id": "me-0001", "providerDisplayName": "Demo User", "properties": {"Account": {"$value": ME["uniqueName"]}}}})
+    m = _re.match(r"^/[^/]+/_apis/git/repositories/[^/]+/pullrequests/(\d+)$", path)
+    if m:  # a pull request linked to a work item
+        return h.send({"pullRequestId": int(m.group(1)), "title": "Refund limits per tier", "status": "active", "createdBy": {"displayName": "Ann Dev"}, "repository": {"name": "pay-api", "project": {"name": "Payments"}}})
+    if path.endswith("/_apis/git/pullrequests"):  # waiting for my review
+        return h.send({"value": [
+            {"pullRequestId": 61, "title": "Retry limit check", "status": "active", "creationDate": "2026-11-29T08:00:00Z", "createdBy": {"displayName": "Ann Dev"}, "repository": {"name": "pay-api", "project": {"name": "Payments"}}, "reviewers": [{"id": "me-0001", "vote": 0}]},
+            {"pullRequestId": 63, "title": "Batch window config", "status": "active", "isDraft": True, "creationDate": "2026-11-30T07:30:00Z", "createdBy": {"displayName": "Raj Ops"}, "repository": {"name": "batch-jobs", "project": {"name": "Payments"}}, "reviewers": [{"id": "me-0001", "vote": 0}]},
+            {"pullRequestId": 58, "title": "Already approved", "status": "active", "createdBy": {"displayName": "Ann Dev"}, "repository": {"name": "pay-api", "project": {"name": "Payments"}}, "reviewers": [{"id": "me-0001", "vote": 10}]}]})
+    if path.endswith("/_apis/build/builds/901/timeline"):  # why the nightly failed
+        return h.send({"records": [{"name": "Checkout", "type": "Task", "result": "succeeded", "log": {"id": 2}},
+                                   {"name": "Run batch tests", "type": "Task", "result": "failed", "log": {"id": 6},
+                                    "issues": [{"type": "error", "message": "SettlementBatchTest.cutoff: expected 02:00 but was 01:30"}, {"type": "error", "message": "Process completed with exit code 1."}]},
+                                   {"name": "Nightly", "type": "Job", "result": "failed"}]})
+    if path.endswith("/_apis/build/builds/901/logs/6"):
+        lines = [f"2026-11-30T02:0{i // 10}:{i % 10}0Z [test] {t}" for i, t in enumerate(["Running SettlementBatchTest"] * 3 + ["cutoff ... FAILED", "expected 02:00 but was 01:30", "Tests: 41 passed, 1 failed", "##[error]Process completed with exit code 1."])]
+        return h.send({"count": len(lines), "value": lines})
+    if path.endswith("/_apis/build/builds"):  # the latest run of each pipeline
+        web = lambda n: {"web": {"href": f"http://127.0.0.1:47990/ado/Payments/_build/results?buildId={n}"}}
+        return h.send({"value": [
+            {"id": 904, "definition": {"name": "pay-api CI"}, "buildNumber": "20261130.4", "status": "completed", "result": "succeeded", "sourceBranch": "refs/heads/main", "finishTime": "2026-11-30T09:10:00Z", "_links": web(904)},
+            {"id": 901, "definition": {"name": "batch-jobs nightly"}, "buildNumber": "20261130.1", "status": "completed", "result": "failed", "sourceBranch": "refs/heads/release/4.2.1", "finishTime": "2026-11-30T02:05:00Z", "_links": web(901)},
+            {"id": 907, "definition": {"name": "pay-ui CI"}, "buildNumber": "20261130.7", "status": "inProgress", "result": "", "sourceBranch": "refs/heads/feature/PAY-130-limits-ui", "_links": web(907)}]})
     if path == "/_apis/wit/workitems" and method == "GET":
         return h.send({"value": [ado_wi(int(i)) for i in q.get("ids", "").split(",") if i.isdigit() and int(i) in ADO]})
+    if path.endswith("/_apis/wit/wiql") and "CONTAINS" in (data or {}).get("query", ""):  # Ask: the words in the title or description
+        words = [w.lower() for w in _re.findall(r"CONTAINS '([^']*)'", data["query"])]
+        any_word = " OR (" in data["query"] or ") OR (" in data["query"]
+        text = lambda f: (f.get("System.Title", "") + " " + _re.sub(r"<[^>]*>", " ", f.get("System.Description", ""))).lower()
+        return h.send({"workItems": [{"id": i} for i, f in ADO.items() if (any if any_word else all)(w in text(f) for w in words)]})
     if path.endswith("/_apis/wit/wiql"):
         return h.send({"workItems": [{"id": i} for i, f in ADO.items() if f.get("System.AssignedTo") and f["System.State"] not in ("Closed", "Done", "Removed")]})
     m = _re.match(r"^/_apis/wit/workitems/(\d+)$", path)

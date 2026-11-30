@@ -333,7 +333,8 @@ function renderStats(list, home) {
   ];
   const fix = S.entries.filter(e => problems(e).length).length;
   $('#inboxCount').textContent = capturedToday || '';
-  const line = `<div class="stat-line">${counts.filter(([, v], i) => v || i < 2).map(([k, v, f]) => f ? `<a href="#" data-find="${f}">${v} ${k}</a>` : `<span>${v} ${k}</span>`).join(' · ')}</div>`;
+  const one = { hosts: 'host', entries: 'entry', logins: 'login', URLs: 'URL' }, word = (k, v) => v === 1 && one[k] || k;
+  const line = `<div class="stat-line">${counts.filter(([, v], i) => v || i < 2).map(([k, v, f]) => f ? `<a href="#" data-find="${f}">${v} ${word(k, v)}</a>` : `<span>${v} ${word(k, v)}</span>`).join(' · ')}</div>`;
   if ($('#search').value.trim()) { $('#stats').innerHTML = list.length ? line : ''; return; } // searching: just what was found
   if (home) { // the overview: only what asks for something — on the Today line
     const n = S.entries.filter(e => e.unsorted).length;
@@ -429,12 +430,13 @@ const Today = {
     const recent = S.entries.filter(e => e.last_used && isConn(e)).sort(byUse).slice(0, 20);
     const links = S.entries.filter(e => e.url && !isConn(e) && e.last_used).sort(byUse).slice(0, 20);
     const threads = typeof Work === 'undefined' ? [] : Work.list.filter(w => w.status !== 'done' && !w.archived)
-      .sort((a, b) => (b.unread > 0) - (a.unread > 0) || (b.starred - a.starred) || new Date(b.updated) - new Date(a.updated)).slice(0, 20);
+      .sort((a, b) => (b.unread > 0) - (a.unread > 0) || ((b.status === 'blocked') - (a.status === 'blocked')) || (b.starred - a.starred) || new Date(b.updated) - new Date(a.updated)).slice(0, 20); // blocked ones first: they wait on something
     const due = this.rem.filter(r => r.post.remind_at && new Date(r.post.remind_at) <= end).sort((a, b) => new Date(a.post.remind_at) - new Date(b.post.remind_at)).slice(0, 20);
     const jira = typeof Jira === 'undefined' ? [] : Jira.issues.filter(j => !j.done).slice(0, 20);
     const pins = S.entries.filter(e => e.favorite).sort(byUsage).slice(0, 14);
     const snip = p => (p.text || (p.html || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 70);
-    const card = (icon, title, n, rows, empty, go) => `<div class="tcardx"><div class="tc-head">${icon} <b>${title}</b>${n ? `<span class="n">${n}</span>` : ''}<span class="spacer"></span>${go ? `<a href="#" data-tgo="${go}" class="tiny">All →</a>` : ''}</div><div class="tc-rows">${rows.join('') || `<div class="muted tiny tc-empty">${empty}</div>`}</div></div>`;
+    // at most 8 rows in a card (no half-cut last row); the rest behind "＋ N more →"
+    const MAX = 8, card = (icon, title, n, rows, empty, go) => `<div class="tcardx"><div class="tc-head">${icon} <b>${title}</b>${n ? `<span class="n">${n}</span>` : ''}<span class="spacer"></span>${go ? `<a href="#" data-tgo="${go}" class="tiny">All →</a>` : ''}</div><div class="tc-rows">${rows.slice(0, MAX).join('') || `<div class="muted tiny tc-empty">${empty}</div>`}${rows.length > MAX ? `<a href="#" class="tc-more" ${go ? `data-tgo="${go}"` : ''}>＋ ${rows.length - MAX} more →</a>` : ''}</div></div>`;
     const kind = e => canDB(e) ? '<span class="dbic-s">SQL</span>' : canSSH(e) ? '<span class="dbic-s">SSH</span>' : canFiles(e) ? '<span class="dbic-s">FTP</span>' : '';
     const host = u => { try { return new URL(u).host; } catch { return ''; } };
     // ① Needs you: only what asks for something, as counts you click  ② Working on  ③ Recent
@@ -442,6 +444,8 @@ const Today = {
     const down = typeof Monitor !== 'undefined' && Monitor.data?.on ? (Monitor.data.checks || []).filter(c => c.up === false).length : 0;
     const day = Date.now() - 864e5, ado = typeof Ado === 'undefined' ? [] : Ado.items.filter(it => !it.done && !it.error);
     const changed = typeof MsgLog === 'undefined' ? 0 : MsgLog.items.filter(x => x.notice && ['jira', 'ado'].includes(x.notice.kind) && x.at > day).length;
+    const revs = typeof Ado === 'undefined' ? 0 : (Ado.reviews || []).length;
+    const pipesBad = typeof Ado === 'undefined' ? 0 : (Ado.pipes || []).filter(p => ['failed', 'partiallySucceeded'].includes(p.result)).length;
     const tile = (icon, n, label, attr, cls = '') => `<button class="need ${cls}" ${attr}><span class="need-ic">${icon}</span><b>${n}</b><span>${label}</span></button>`;
     const needs = [
       due.length && tile('⏰', due.length, `reminder${due.length > 1 ? 's' : ''} due today`, 'data-tneed="rem"', due.some(r => new Date(r.post.remind_at) < new Date()) ? 'late' : ''),
@@ -449,6 +453,8 @@ const Today = {
       fix && tile('⚠', fix, `connection${fix > 1 ? 's' : ''} need${fix > 1 ? '' : 's'} attention`, 'data-find="needs:attention"', 'warn'),
       unsorted && tile('📥', unsorted, 'new captures to sort', 'data-find="is:unsorted"'),
       changed && tile('🎫', changed, `ticket${changed > 1 ? 's' : ''} changed today`, 'data-tneed="tickets"'),
+      revs && tile('👀', revs, `pull request${revs > 1 ? 's' : ''} to review`, 'data-tneed="reviews"'),
+      pipesBad && tile('❌', pipesBad, `pipeline${pipesBad > 1 ? 's' : ''} failed`, 'data-tgo="monitor"', 'bad'),
     ].filter(Boolean);
     // tickets: Jira and Azure DevOps in one list, marked where they come from
     const tickets = [...jira.map(j => ({ src: 'jira', key: j.key, title: j.summary || '', state: j.status || '' })),
@@ -457,13 +463,20 @@ const Today = {
     const hm = d => typeof Cal === 'undefined' ? '' : Cal.shortHm(d);
     const cal = [...todayItems.map(o => `<div class="tc-row" data-tgo="cal" title="${esc(o.sub || '')}"><span class="muted tiny tc-when">${o.allDay ? 'all day' : esc(hm(o.start))}</span><span class="tc-t">${esc(o.title)}</span>${o.kind === 'cm' ? '<span class="badge cmw">CM</span>' : ''}</div>`),
       ...due.map(r => `<div class="tc-row" data-trem="${r.thread}" data-tpost="${r.post.id}"><span class="muted tiny tc-when ${new Date(r.post.remind_at) < new Date() ? 'late' : ''}">⏰ ${esc(hm(new Date(r.post.remind_at)))}</span><span class="tc-t">${esc(snip(r.post) || '(a message)')}</span></div>`)];
+    // 🗓 the next 7 days (change windows first in mind: they need preparing)
+    const soon = typeof Cal === 'undefined' ? [] : Cal.occurrences(new Date(end.getTime() + 1), new Date(end.getTime() + 7 * 864e5)).slice(0, 20)
+      .map(o => `<div class="tc-row" data-tcal="${o.start.toISOString()}" title="${esc(o.sub || '')}"><span class="muted tiny tc-when">${esc(o.start.toLocaleDateString([], { weekday: 'short' }) + ' ' + o.start.getDate())}${o.allDay ? '' : ' · ' + esc(hm(o.start))}</span><span class="tc-t">${esc(o.title)}</span>${o.kind === 'cm' ? '<span class="badge cmw">CM</span>' : ''}</div>`);
+    const reviews = typeof Ado === 'undefined' ? [] : Ado.reviews || [];
     const hints = [!threads.length && '<span>🧵 No open threads — <a href="#" data-tgo="tasks">start one</a></span>'].filter(Boolean);
     el.innerHTML = `<div class="today-head">📅 <b>Today</b> <span class="muted tiny">${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="spacer"></span><span id="todayStats" class="today-stats" hidden></span></div>
       <div class="home-sec"><div class="home-h">Needs you</div>${needs.length ? `<div class="needs">${needs.join('')}</div>` : '<div class="needs-none">✅ Nothing needs you right now.</div>'}</div>
       <div class="home-sec"><div class="home-h">Working on</div>${hints.length ? `<div class="today-hints">${hints.join('')}</div>` : ''}<div class="today-grid">
-      ${!threads.length ? '' : card('🧵', 'Open threads', threads.filter(w => w.unread).length ? threads.filter(w => w.unread).length + ' new' : '', threads.map(w => `<div class="tc-row ${w.unread ? 'unread' : ''}" data-tthread="${w.id}"><span class="tc-t">${w.starred ? '★ ' : ''}${esc(w.title)}</span>${w.unread ? `<span class="tunread">${w.unread}</span>` : ''}<span class="muted tiny">${fmtTime(w.updated)}</span></div>`), 'No open threads.', 'tasks')}
-      ${tickets.length ? card('🎫', 'My tickets', tickets.length, tickets.map(t => `<div class="tc-row" ${t.src === 'jira' ? `data-tjira="${esc(t.key)}"` : `data-tado="${t.id}"`} title="${esc(t.title)}"><span class="tsrc ${t.src}" title="${t.src === 'jira' ? 'Jira' : 'Azure DevOps'}">${t.src === 'jira' ? 'JIRA' : 'ADO'}</span><b class="jkey">${esc(t.key)}</b><span class="tc-t">${esc(t.title)}</span><span class="jstat ${stCls(t.state)}">${esc(t.state)}</span></div>`), '', '') : ''}
+      ${!threads.length ? '' : card('🧵', 'Open threads', threads.filter(w => w.unread).length ? threads.filter(w => w.unread).length + ' new' : '', threads.map(w => `<div class="tc-row ${w.unread ? 'unread' : ''}" data-tthread="${w.id}"><span class="tc-t">${w.starred ? '★ ' : ''}${esc(w.title)}</span>${w.status === 'blocked' || w.status === 'doing' ? `<span class="wstatus ${w.status}">${w.status === 'blocked' ? 'Blocked' : 'In progress'}</span>` : ''}${w.unread ? `<span class="tunread">${w.unread}</span>` : ''}<span class="muted tiny">${fmtTime(w.updated)}</span></div>`), 'No open threads.', 'tasks')}
+      ${tickets.length ? card('🎫', 'My tickets', tickets.length, tickets.map(t => `<div class="tc-row" ${t.src === 'jira' ? `data-tjira="${esc(t.key)}"` : `data-tado="${t.id}"`} title="${esc(t.title)}"><span class="tsrc ${t.src}" title="${t.src === 'jira' ? 'Jira' : 'Azure DevOps'}">${t.src === 'jira' ? 'JIRA' : 'ADO'}</span><b class="jkey">${esc(t.key)}</b><span class="tc-t">${esc(t.title)}</span><span class="jstat ${stCls(t.state)}">${esc(t.state)}</span></div>`), '', 'tickets') : ''}
+      ${reviews.length ? card('👀', 'Pull requests to review', reviews.length, reviews.map(p => `<div class="tc-row" data-treview="${esc(p.url)}" title="${esc(p.title)} — ${esc(p.repo)}, by ${esc(p.by)}
+Click: review it here (🔍 Review PR) · ↗ opens it in Azure DevOps"><span class="tsrc ado">ADO</span><b class="jkey">!${p.id}</b><span class="tc-t">${esc(p.title)}</span>${p.draft ? '<span class="muted tiny">draft</span>' : ''}<span class="muted tiny">${esc(p.repo)}</span><a href="#" class="tiny" data-adolink="${esc(p.url)}" title="Open in Azure DevOps">↗</a></div>`), '', '') : ''}
       ${cal.length ? card('📅', 'Today’s calendar', cal.length, cal, '', 'cal') : ''}
+      ${soon.length ? card('🗓', 'Coming up', 'next 7 days', soon, '', 'cal') : ''}
     </div></div>
     ${recent.length || links.length ? `<div class="home-sec"><div class="home-h">Recent</div><div class="today-grid recent-grid">
       ${!recent.length ? '' : card('🔌', 'Recent connections', '', recent.map(e => `<div class="tc-row" data-tconn="${e.id}" title="Connect · ${esc(e.host || e.url || '')}">${STATE_DOT[connState(e)]}${kind(e)}<span class="tc-t">${canDB(e) ? dbLabel(e) : esc(e.name || e.host)}</span>${e.env ? `<span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}<span class="muted tiny">${ago(e.last_used)}</span></div>`), 'Servers and databases you connect to show here.', 'terminal')}
@@ -482,6 +495,8 @@ const Home = {
 };
 $('#today').addEventListener('click', e => {
   const g = e.target.closest('[data-tgo]'); if (g) { e.preventDefault(); return show(g.dataset.tgo); }
+  const rv = e.target.closest('[data-treview]'); if (rv) return Review.open(rv.dataset.treview); // 🔍 the review on the Git page
+  const ca = e.target.closest('[data-tcal]'); if (ca) { show('cal'); return Cal.goTo?.(new Date(ca.dataset.tcal)); } // that day in the calendar
   const c = e.target.closest('[data-tconn]'); if (c) return connectEntry(byId(c.dataset.tconn));
   const l = e.target.closest('[data-tlink]'); if (l) return openURL(byId(l.dataset.tlink));
   const t = e.target.closest('[data-tthread]'); if (t) return Work.open(t.dataset.tthread);
@@ -492,6 +507,7 @@ $('#today').addEventListener('click', e => {
   const f = e.target.closest('[data-find]'); if (f) { e.preventDefault(); $('#search').value = f.dataset.find; S.kbSel = 0; return renderBoard(); }
   const n = e.target.closest('[data-tneed]');
   if (n?.dataset.tneed === 'rem') { show('tasks'); return setTimeout(() => $('#workSaved')?.click(), 100); } // the reminders list
+  if (n?.dataset.tneed === 'reviews') { const c = $('#today [data-treview]')?.closest('.tcardx'); c?.scrollIntoView({ block: 'center' }); c?.classList.add('flash'); return setTimeout(() => c?.classList.remove('flash'), 2000); }
   if (n?.dataset.tneed === 'tickets') { if (typeof MsgLog !== 'undefined') MsgLog.open(); return; } // what changed, newest first
 });
 
@@ -617,7 +633,7 @@ function threadResultsHTML(list) {
       <div class="thit-text">${markWords(maskedText(h.snip), words)}</div></div>`; };
   const fallback = () => 'Looking in the messages…'; // before the server's answer
   return `<div class="group"><div class="group-head"><h3>🧵 Tasks</h3><span class="n">${list.length}</span></div><div class="tresults">${list.map(w => {
-    const hits = Everything.thits?.[w.id];
+    const hits = Everything.thits ? Everything.thits[w.id] || [] : undefined; // answered and nothing in the messages: matched by its name
     return `<div class="card tresult"><div class="card-head tres-head" data-thread="${w.id}" title="Open the thread">${threadStatusHTML(w)} <b>${markWords(esc(w.title), words)}</b><span class="spacer"></span><span class="muted tiny">${fmtTime(w.updated)} · ${w.posts || 0} messages</span></div>
       ${hits ? (hits.length ? hits.map(h => hitHTML(w, h)).join('') : '<div class="muted tiny">Found in the thread\'s name.</div>') : `<div class="thit-text muted">${markWords(maskedText(fallback(w)), words)}</div>`}</div>`;
   }).join('')}</div></div>`;
@@ -791,6 +807,16 @@ function warnChip(e) {
 
 // The name on a card without the host (the card's title) or the user (its own
 // row): "Batch – acme-bat-01…-ops" shows as "Batch", "host-ops" as nothing.
+// a host's first part as a name ("acme-jump-01"); generic first parts (ftp., www., …) are skipped — an IP has none
+function shortHost(h) {
+  if (!h || /^[\d.:]+$/.test(h) || !h.includes('.')) return '';
+  const parts = h.split('.');
+  const i = parts.findIndex((p, n) => n < parts.length - 2 && !/^(s?ftps?|www\d*|mail|smtp|imap|api|app|web|portal|host|srv|server)$/i.test(p));
+  return i < 0 ? parts.slice(0, -1).join('.') : parts[i];
+}
+// a server's name for lists: the name people gave it (or its app), else the host's first part, else as saved
+function rowName(e) { return (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host) || e.name || e.host || ''; }
+
 function cardName(e) {
   const n = e.name || '', h = (e.host || '').toLowerCase(), rl = ruleLabel(e.host || e.url);
   if (!h || !n.toLowerCase().includes(h)) return n === e.host ? '' : ruleName(e);

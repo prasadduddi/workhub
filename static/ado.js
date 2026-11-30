@@ -17,9 +17,23 @@ const Ado = {
     if (typeof Menubar !== 'undefined') Menubar.applyNav(); // set up or not: shown in the sidebar or not
     this.render();
     if (typeof Today !== 'undefined' && $('#view-dashboard')?.classList.contains('active') && !$('#search').value.trim()) Today.render(Home.on()); // 🎫 My tickets
+    this.loadReviews();
+    if (typeof Work !== 'undefined' && Work.list.length) Work.renderList(); // "✓ ticket closed" marks
   },
 
   ready() { return !!(this.cfg?.org_url && this.signedIn); },
+  prBadge(p) { return `<span class="prs ${esc(p.status === 'draft' ? '' : p.status || 'open')}">${esc(p.status || 'PR')}</span>`; },
+  // 👀 pull requests waiting for my review (the dashboard shows them)
+  reviews: [],
+  async loadReviews() {
+    if (!this.ready()) { this.reviews = []; return; }
+    const r = await api('GET', '/api/ado/reviews').catch(() => null);
+    if (!r) return;
+    this.reviews = r.reviews || [];
+    // the pipelines too (when a project is set): failed ones are a ❌ tile on the dashboard
+    this.pipes = this.cfg?.project ? ((await api('GET', '/api/ado/pipelines').catch(() => null))?.pipelines || []) : [];
+    if (typeof Today !== 'undefined' && $('#view-dashboard')?.classList.contains('active') && !$('#search').value.trim()) Today.render(Home.on());
+  },
   stateCls(it) { return it.done ? 'done' : /^(new|to do|proposed)$/i.test(it.state || '') ? 'new' : 'active'; },
   typeIcon(t) { return ({ bug: '🐞', task: '☑', 'user story': '📘', 'product backlog item': '📘', feature: '🏆', epic: '👑', issue: '❗', requirement: '📘' })[(t || '').toLowerCase()] || '🔷'; },
 
@@ -38,7 +52,7 @@ const Ado = {
       if (open && has) {
         if (it.parent) h += ref(it.parent, `p:${k}`, 2, 'parent');
         h += kids.map((c, i) => ref(c, `c:${k}:${i}`, 2, 'child')).join('');
-        h += (it.prs || []).map((p, i) => node('pr', `pr:${k}:${i}`, 2, `<span class="prs open">PR</span> <span class="nm">${esc(p.name)}</span>`, p.url)).join('');
+        h += (it.prs || []).map((p, i) => node('pr', `pr:${k}:${i}`, 2, `${this.prBadge(p)} <span class="nm">${esc(p.name)}</span>${p.repo ? `<small>${esc(p.repo)}</small>` : ''}`, p.url)).join('');
       }
       return h;
     };
@@ -65,7 +79,10 @@ const Ado = {
 
   renderDetail() {
     const f = this.find(this.sel), el = $('#adoDetail');
-    if (!f) { el.innerHTML = '<div class="empty">Select a work item on the left.<br>Double-click opens it in Azure DevOps.</div>'; return; }
+    if (!f) { // nothing selected: an overview of the open work items
+      const open = this.items.filter(it => !it.done && !it.error);
+      el.innerHTML = ticketOverview(open.map(it => ({ sel: 'i:' + it.id, key: '#' + it.id, title: it.title || '', state: it.state || '', changed: it.changed })), 'work item') || '<div class="empty">Select a work item on the left.<br>Double-click opens it in Azure DevOps.</div>'; return;
+    }
     if (f.kind === 'ref') {
       const tracked = this.items.some(x => x.id === f.ref.id);
       el.innerHTML = `<div class="ghead"><h3>${this.typeIcon(f.ref.type)} #${f.ref.id}</h3><span class="jstat ${stCls(f.ref.state || '')}">${esc(f.ref.state || '')}</span><span class="spacer"></span>
@@ -82,10 +99,12 @@ const Ado = {
     const thread = typeof Work !== 'undefined' && Work.list.find(w => w.ado === it.id || w.title.startsWith(`AB#${it.id} `));
     el.innerHTML = `<div class="ghead"><h3>${this.typeIcon(it.type)} <a class="jkey" href="${esc(it.url)}" data-adolink="${esc(it.url)}" title="Open in Azure DevOps">#${it.id}</a></h3>
         <select id="adoState" title="Change the state in Azure DevOps">${states.map(s => `<option ${s === it.state ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        ${/^resolved$/i.test(it.state || '') && states.some(s => /^closed$/i.test(s)) ? '<button data-aa="close" title="Resolved usually waits to be closed — set it to Closed in Azure DevOps">✓ Close it</button>' : ''}
         <span class="spacer"></span>
         <button data-aa="thread" title="${thread ? 'Open the task thread for this work item' : 'Start a task thread for this work item'}">🧵 ${thread ? 'Thread' : 'Start thread'}</button>
         <button data-aa="assign" data-me="${mine ? '' : '1'}" title="${mine ? 'Take your name off it (unassigned) in Azure DevOps' : 'Assign it to you in Azure DevOps'}">${mine ? '🙅 Unassign me' : '🙋 Assign to me'}</button>
         <button data-aa="child" title="Create a work item under this one">+ Child</button>
+        <button data-aa="branch" title="A branch name for it: copy it, or create the branch in one of your repositories">⑂ Branch</button>
         <button data-aa="open" data-url="${esc(it.url)}">↗ Open</button><button class="icon" data-aa="more" title="More" aria-label="More">⋯</button></div>
       <div class="gsec"><b class="ado-title">${esc(it.title || '')}</b>
         <div class="muted tiny">${esc(it.type || '')}${it.assigned_to ? ' · 👤 ' + esc(it.assigned_to) : ' · not assigned'}${it.priority ? ' · priority ' + it.priority : ''}${it.iteration ? ' · ' + esc(it.iteration) : ''}${it.area && it.area !== it.project ? ' · ' + esc(it.area) : ''}${it.changed ? ` · changed <span title="${esc(whenTitle(it.changed))}">${esc(fmtTime(it.changed))}</span>` : ''}</div>
@@ -94,7 +113,7 @@ const Ado = {
       ${it.description ? `<div class="gsec"><h4>Description</h4><div class="ado-desc tbody">${sanitizeHTML(it.description)}</div></div>` : ''}
       ${it.parent || (it.children || []).length ? `<div class="gsec"><h4>Related</h4>${it.parent ? `<div class="grow">⬆ Parent ${this.typeIcon(it.parent.type)} <a href="#" data-adolink="${esc(it.parent.url || '')}">#${it.parent.id} ${esc(it.parent.title || '')}</a> <span class="jstat ${stCls(it.parent.state || '')}">${esc(it.parent.state || '')}</span></div>` : ''}
         ${(it.children || []).map(c => `<div class="grow">⬇ ${this.typeIcon(c.type)} <a href="#" data-adolink="${esc(c.url || '')}">#${c.id} ${esc(c.title || '')}</a> <span class="jstat ${stCls(c.state || '')}">${esc(c.state || '')}</span></div>`).join('')}</div>` : ''}
-      ${(it.prs || []).length ? `<div class="gsec"><h4>Pull requests <span class="n">${it.prs.length}</span></h4>${it.prs.map(p => `<div class="grow"><span class="prs open">PR</span> <a href="#" data-adolink="${esc(p.url)}">${esc(p.name)}</a></div>`).join('')}</div>` : ''}
+      ${(it.prs || []).length ? `<div class="gsec"><h4>Pull requests <span class="n">${it.prs.length}</span></h4>${it.prs.map(p => `<div class="grow">${this.prBadge(p)} <a href="#" data-adolink="${esc(p.url)}">${esc(p.name)}</a>${p.repo || p.by ? ` <span class="muted tiny">${esc([p.repo, p.by].filter(Boolean).join(' · '))}</span>` : ''}</div>`).join('')}</div>` : ''}
       <div class="gsec"><h4>Comments <span class="n">${d ? d.comments.length : ''}</span></h4>
         ${!d ? '<div class="muted tiny">Loading…</div>' : d.comments.map(c => `<div class="ado-cmt"><div class="muted tiny"><b>${esc(c.by)}</b> · <span title="${esc(whenTitle(c.at))}">${esc(fmtTime(c.at))}</span></div><div class="tbody">${sanitizeHTML(c.html)}</div></div>`).join('') || '<div class="muted tiny">No comments yet.</div>'}
         ${d?.error ? `<div class="muted tiny">⚠ ${esc(d.error)}</div>` : ''}
@@ -244,6 +263,7 @@ $('#adoDetail').addEventListener('change', e => {
   Ado.change(it.id, 'state', { state: e.target.value }, `#${it.id} is now ${e.target.value} in Azure DevOps`);
 });
 $('#adoDetail').addEventListener('click', async e => {
+  const ts = e.target.closest('[data-tsel]'); if (ts) { Ado.sel = ts.dataset.tsel; return Ado.render(); } // from the overview
   const b = e.target.closest('[data-aa]'); if (!b) return;
   const f = Ado.find(Ado.sel), it = f?.it; if (!it) return;
   const a = b.dataset.aa;
@@ -251,6 +271,8 @@ $('#adoDetail').addEventListener('click', async e => {
   if (a === 'track') { await Ado.add(b.dataset.id); return; }
   if (a === 'assign') return Ado.change(it.id, 'assign', { me: !!b.dataset.me }, b.dataset.me ? `#${it.id} assigned to you` : `#${it.id} is no longer assigned to you`);
   if (a === 'child') return Ado.newItem(it);
+  if (a === 'close') return Ado.change(it.id, 'state', { state: 'Closed' }, `#${it.id} is now Closed in Azure DevOps`);
+  if (a === 'branch') return Branch.menu(b, `AB#${it.id}`, it.title);
   if (a === 'comment') {
     const t = $('#adoComment').value.trim(); if (!t) return toast('Write the comment first', true);
     return Ado.change(it.id, 'comment', { html: esc(t).replace(/\n/g, '<br>') }, `Comment added to #${it.id}`);
@@ -266,6 +288,7 @@ $('#adoDetail').addEventListener('click', async e => {
     const r = b.getBoundingClientRect();
     setTimeout(() => Tree.showMenu({ clientX: r.right - 240, clientY: r.bottom + 4 }, [
       ['↻ Refresh from Azure DevOps', async () => { Ado.items = await api('POST', '/api/ado/refresh', { id: it.id }); delete Ado.detail[it.id]; Ado.render(); }],
+      ['📅 Change window… (add to the Calendar)', () => Cal.fromTicket({ title: `AB#${it.id} ${it.title || ''}`.trim(), url: it.url })],
       ['📋 Copy link', () => copyText(it.url, 'Link copied')],
       ['📋 Copy “AB#' + it.id + '” (links commits and PRs to it)', () => copyText(`AB#${it.id}`, `AB#${it.id} copied`)],
       '-',

@@ -57,8 +57,11 @@ type AdoRef struct {
 }
 
 type AdoPR struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Status string `json:"status,omitempty"` // open, draft, merged, declined
+	Repo   string `json:"repo,omitempty"`
+	By     string `json:"by,omitempty"`
 }
 
 type AdoItem struct {
@@ -387,7 +390,9 @@ func fetchAdo(c *adoClient, ids []int) []AdoItem {
 				related = append(related, rid)
 			case "ArtifactLink":
 				if name, _ := rel.Attributes["name"].(string); strings.EqualFold(name, "Pull Request") {
-					it.PRs = append(it.PRs, AdoPR{Name: "Pull request " + prNumber(rel.URL), URL: prWebURL(cfg, rel.URL)})
+					pr := AdoPR{Name: "Pull request " + prNumber(rel.URL), URL: prWebURL(cfg, rel.URL)}
+					c.prInfo(rel.URL, &pr) // its title and state
+					it.PRs = append(it.PRs, pr)
 				}
 			}
 		}
@@ -535,8 +540,10 @@ func (a *App) addMyAdo() (int, error) {
 }
 
 func (a *App) adoWatcher() {
+	a.watchAdoExtras() // the starting point for "new review" / "pipeline failed"
 	for range time.Tick(15 * time.Minute) {
 		if a.ado().ready() == nil {
+			a.watchAdoExtras()
 			a.refreshAdo()
 			if _, err := a.addMyAdo(); err != nil {
 				log.Println("azure devops: my work items:", err)
@@ -566,7 +573,7 @@ func parseAdoRefs(s string) []int {
 func (a *App) handleAdoConfigGet(w http.ResponseWriter, r *http.Request) {
 	c := a.store.AdoConfig()
 	has, signed := c.Token != "", adoSignedIn(c) // before the secrets are taken out
-	c.Token, c.Refresh = "", "" // secrets stay here
+	c.Token, c.Refresh = "", ""                  // secrets stay here
 	c.Mode = adoMode(c)
 	writeJSON(w, map[string]any{"config": c, "has_token": has, "signed_in": signed})
 }

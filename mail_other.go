@@ -18,5 +18,5 @@ func sendMail(to, subject, body string) error {
 }
 
 func outlookEvents(from, to time.Time) ([]OutlookEvent, error) {
-	return nil, errors.New("Outlook meetings are shown on Windows with classic Outlook running")
+	return nil, errors.New("Outlook meetings show only on Windows, with classic Outlook running")
 }

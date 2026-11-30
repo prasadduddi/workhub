@@ -4,6 +4,21 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.25.0', title: 'Pull requests to review, pipelines in Monitor, Ask over Azure DevOps', items: [
+    ['📝', 'Stand-up notes', 'Tasks → 📝 (or Tools → Stand-up notes…): what you wrote in your threads since the last working day, what is in progress and blocked, and the tickets that moved — edit and copy into Teams. Made on this PC.', 'tasks'],
+    ['⑂', 'A branch for a ticket', 'Jira and Azure DevOps → ⑂ Branch: copy a name like feature/PAY-205-refund-limits, or create it in a repository from the Git page (your files and current branch stay as they are).', 'tickets'],
+    ['🔍', 'Review Azure DevOps pull requests here', 'Click a pull request under 👀 on the dashboard: it opens in 🔍 Review PR (Azure DevOps links work there now). ↗ still opens it in the browser.', 'dashboard'],
+    ['❌', 'Why a pipeline failed', 'Monitor → a failed pipeline → the failed steps, their errors and the end of the log; 📌 Post to a thread. 🔔 tells you when a pipeline starts failing (and passes again) and when a new pull request waits for your review; Needs you shows both.', 'monitor'],
+    ['🔗', 'A thread shows its pull requests', 'Under a thread’s header: the linked ticket’s pull requests with their state. Resolved Azure DevOps items have ✓ Close it.', 'tasks'],
+    ['👀', 'Pull requests waiting for you', 'The dashboard lists the Azure DevOps pull requests where you are a reviewer and haven’t voted yet. A work item’s pull requests show their title, state (open, merged…) and repository.', 'dashboard'],
+    ['🔷', 'Pipelines in Monitor', 'Monitor shows the latest run of each Azure DevOps pipeline in your project — failed ones first. Click one to open it.', 'monitor'],
+    ['🔎', 'Ask searches Azure DevOps too', 'Tick 🔷 Azure DevOps on the Ask page to search work item titles and descriptions together with Confluence and Jira.', 'ask'],
+    ['📅', 'Change windows from tickets', 'Jira → 📅 Change window…, or ⋯ on an Azure DevOps work item: a calendar event with the ticket’s name, link and a 30-minute reminder.', 'tickets'],
+    ['✓', 'Thread and ticket in step', 'When a thread’s ticket is Done / Resolved / Closed but the thread is not, the thread says so with one click to mark it Done; the list shows “✓ ticket done”.', 'tasks'],
+    ['🎫', 'Tickets overview', 'With nothing selected, the Tickets page shows how many are in each state, what is blocked or waiting, and what has not changed for a week.', 'tickets'],
+    ['🗓', 'Dashboard: Coming up', 'The next 7 days (change windows, meetings, your events) under Working on; open threads show Blocked / In progress (blocked first); long cards end with “＋ N more”.', 'dashboard'],
+    ['✨', 'Smaller fixes', 'Server trees: ✓ and ⇄ tags on the second line, so names have room; a server without a name shows its host’s first part (ftp., www. skipped). Groups: servers by name. Search: “1 host”, and threads found by their name say so. Threads: no repeated “In progress” inside its section. Bookmarks: the folder is in the tooltip. Calendar: next month’s events are no longer greyed out (only what is over is), and an empty day lists what comes next. Jira keys in one column. SQL tree: user@host:port/service under the name. Thread titles on one line.', ''],
+  ] },
   { v: '1.24.0', title: 'Azure DevOps work items; everything grouped by what you are doing', items: [
     ['🧭', 'A clearer left menu', 'Four groups by what you are doing: 📅 Today (dashboard, tasks, calendar) · 🎫 Tickets & knowledge (Tickets, Ask, notes) · 🔌 Servers (SSH, FTP, SQL, Monitor) · 🧰 Tools & files (API, Git, folders, bookmarks, captured). Tickets stays hidden until Jira or Azure DevOps is set up.', ''],
     ['📋', 'Dashboard: Needs you · Working on · Recent', 'At the top, only what asks for you, as counts you click: reminders due, monitors down, connections needing attention, captures to sort, tickets changed today. Then your threads, one ticket list (JIRA / ADO) and today’s calendar; recent connections and links last.', 'dashboard'],

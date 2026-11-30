@@ -375,11 +375,11 @@ const Bookmarks = {
     const title = job && !e.name.toLowerCase().includes(jobName.toLowerCase()) ? job : e.name !== e.host ? e.name : label || e.host;
     const sub = job ? (title === job ? (e.name !== e.host ? e.name : label) : title.includes(job) ? label : label + ': ' + job) : label && e.name !== e.host ? label : '';
     const when = e.open_count ? `${e.open_count}× · ${fmtTime(e.last_used)}` : '';
-    return `<div class="bm env-${esc(e.env || '')}" data-bm="${e.id}" title="${esc(e.url)}">
+    return `<div class="bm env-${esc(e.env || '')}" data-bm="${e.id}" title="${esc(e.url + (e.folder ? '\n📁 ' + e.folder : ''))}">
       ${dot(e)}${avatar(label || e.name || e.host)}
       <div class="bm-body"><div class="bm-name">${esc(title)}</div>
         <div class="bm-sub">${sub ? `<span class="ulabel"${ruleStyle(e.url || e.host)}>${esc(sub)}</span>` : ''}${esc(e.host)}${e.username ? ' · ' + esc(e.username) : ''}</div>
-        ${e.folder && this.mode !== 'folder' ? `<div class="bm-sub" title="${esc(e.folder)}">📁 ${esc(e.folder.split(' › ').slice(1).join(' › ') || e.folder)}</div>` : ''}</div>
+</div>
       <div class="bm-meta">${e.env ? `<span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}<span class="n">${when}</span>
         <span class="bm-tools">${this.tools(e)}</span></div>
     </div>`;

@@ -85,14 +85,14 @@ const Cal = {
     for (let i = 0; i < 42; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       const day = this.ymd(d), list = byDay[day] || [];
-      html += `<div class="cal-day ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${day === today ? 'today' : ''} ${day === this.sel ? 'sel' : ''}" data-day="${day}">
+      html += `<div class="cal-day ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${day < today ? 'past' : ''} ${day === today ? 'today' : ''} ${day === this.sel ? 'sel' : ''}" data-day="${day}">
         <div class="cal-num">${d.getDate()}</div>
         ${list.slice(0, 3).map(o => `<div class="cal-ev k-${o.kind}" title="${esc(o.title)}">${o.allDay ? '' : `<b>${this.shortHm(o.start)}</b> `}${esc(o.title)}</div>`).join('')}
         ${list.length > 3 ? `<div class="cal-more">+${list.length - 3} more</div>` : ''}</div>`;
     }
     $('#calGrid').innerHTML = html;
     this.renderDay(byDay[this.sel] || []);
-    $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? 'Outlook: ' + this.outlookErr : '';
+    $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? (/^outlook/i.test(this.outlookErr) ? '' : 'Outlook: ') + this.outlookErr : '';
   },
 
   // Week: Monday–Sunday by the hour (06:00–22:00), events placed at their time — change windows at a glance
@@ -119,8 +119,18 @@ const Cal = {
     $('#calGrid').innerHTML = html;
     const byDay = occ.filter(o => this.ymd(o.start) === this.sel);
     this.renderDay(byDay);
-    $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? 'Outlook: ' + this.outlookErr : '';
+    $('#calNote').textContent = this.pref('outlook', true) && this.outlookErr ? (/^outlook/i.test(this.outlookErr) ? '' : 'Outlook: ') + this.outlookErr : '';
   },
+
+  // an empty day: the next 3 things after it (click one to go to its day)
+  nextHTML() {
+    const from = this.at(this.sel); from.setDate(from.getDate() + 1);
+    const to = new Date(from); to.setDate(to.getDate() + 60);
+    const next = this.occurrences(from, to).slice(0, 3);
+    return next.length ? `<div class="cal-next"><h4>Coming up</h4>${next.map(o => `<div class="cal-item k-${o.kind}" data-calgo="${this.ymd(o.start)}"><div class="cal-time">${esc(o.start.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }))}${o.allDay ? '' : '<br>' + this.hm(o.start)}</div><div class="cal-body"><b>${esc(o.title)}</b>${o.sub ? `<div class="muted tiny">${esc(o.sub)}</div>` : ''}</div></div>`).join('')}</div>` : '';
+  },
+  // go to a day (from the dashboard's Coming up, or Coming up here)
+  goTo(d) { this.sel = this.ymd(d); this.month = new Date(d.getFullYear(), d.getMonth(), 1); this.loadOutlook().then(() => this.render()); },
 
   renderDay(list) {
     const d = this.at(this.sel);
@@ -131,7 +141,7 @@ const Cal = {
         <div class="cal-body"><b>${esc(o.title)}</b> <span class="cal-tag k-${o.kind}">${label[o.kind]}</span>${o.ev?.repeat ? ' <span class="muted tiny">↻ ' + esc(o.ev.repeat) + '</span>' : ''}
           ${o.sub ? `<div class="muted tiny">${esc(o.sub)}</div>` : ''}
           <div class="row">${o.url ? `<button class="icon" data-cal="open" data-i="${i}">Open ↗</button>` : ''}${o.kind === 'mine' ? `<button class="icon" data-cal="edit" data-i="${i}">Edit</button><button class="icon danger" data-cal="del" data-i="${i}">Delete</button>` : ''}</div></div></div>`).join('')
-      || '<div class="empty">Nothing on this day.</div>'}`;
+      || `<div class="empty">Nothing on this day.</div>${this.nextHTML()}`}`;
     this.dayList = list;
   },
 
@@ -144,6 +154,12 @@ const Cal = {
     $('#evLink').value = e.link || ''; $('#evNotes').value = e.notes || '';
     $('#evDelete').hidden = !ev; this.allDay();
     $('#eventDlg').showModal(); $('#evTitle').focus();
+  },
+  // 📅 Change window… from a ticket: a new event with its title, link and a 30-minute reminder; you pick the day and time
+  fromTicket(t) {
+    this.edit(null, this.ymd(new Date()));
+    $('#evTitle').value = t.title; $('#evLink').value = t.url || ''; $('#evNotes').value = t.notes || '';
+    $('#evStart').value = '20:00'; $('#evRemind').value = '30'; $('#evDate').focus();
   },
   allDay() { const a = $('#evAllDay').checked; $('#evStart').disabled = $('#evEnd').disabled = a; },
 
@@ -211,6 +227,7 @@ $('#calCMRemind').onchange = e => Cal.setPref('cmRemind', +e.target.value);
 $('#calGrid').addEventListener('click', e => { const d = e.target.closest('[data-day]'); if (d) { Cal.sel = d.dataset.day; Cal.render(); } });
 $('#calGrid').addEventListener('dblclick', e => { const d = e.target.closest('[data-day]'); if (d) Cal.edit(null, d.dataset.day); });
 $('#calAgenda').addEventListener('click', e => {
+  const g = e.target.closest('[data-calgo]'); if (g) return Cal.goTo(Cal.at(g.dataset.calgo));
   const b = e.target.closest('[data-cal]'); if (!b) return;
   const o = Cal.dayList?.[+b.dataset.i];
   if (b.dataset.cal === 'new') return Cal.edit(null, Cal.sel);

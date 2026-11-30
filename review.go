@@ -29,7 +29,7 @@ import (
 type prRef struct {
 	Web    string `json:"web"`
 	Host   string `json:"host"`
-	Kind   string `json:"kind"` // bitbucket, gitlab
+	Kind   string `json:"kind"` // bitbucket, gitlab, azure
 	Repo   string `json:"repo"` // project/repo (lower case)
 	Number int    `json:"number"`
 }
@@ -37,6 +37,7 @@ type prRef struct {
 var (
 	reBBSPR    = regexp.MustCompile(`(?i)^/(?:projects|users)/([^/]+)/repos/([^/]+)/pull-requests/(\d+)`)
 	reGitLabMR = regexp.MustCompile(`(?i)^/(.+?)/-/merge_requests/(\d+)`)
+	reAzurePR  = regexp.MustCompile(`(?i)^/(.+?)/_git/([^/]+)/pullrequest/(\d+)`) // dev.azure.com/org/project/_git/repo/pullrequest/61
 )
 
 func parsePR(s string) (*prRef, error) {
@@ -57,7 +58,11 @@ func parsePR(s string) (*prRef, error) {
 		n, _ := strconv.Atoi(m[2])
 		return &prRef{Web: s, Host: strings.ToLower(u.Hostname()), Kind: "gitlab", Repo: strings.ToLower(m[1]), Number: n}, nil
 	}
-	return nil, errors.New("that isn't a Bitbucket pull request (…/projects/X/repos/Y/pull-requests/N) or a GitLab merge request (…/group/repo/-/merge_requests/N)")
+	if m := reAzurePR.FindStringSubmatch(p); m != nil {
+		n, _ := strconv.Atoi(m[3])
+		return &prRef{Web: s, Host: strings.ToLower(u.Hostname()), Kind: "azure", Repo: strings.ToLower(m[1] + "/_git/" + m[2]), Number: n}, nil
+	}
+	return nil, errors.New("that isn't a Bitbucket pull request (…/projects/X/repos/Y/pull-requests/N), a GitLab merge request (…/group/repo/-/merge_requests/N) or an Azure DevOps pull request (…/_git/repo/pullrequest/N)")
 }
 
 // remoteRepo turns a clone address into host and project/repo, e.g.
@@ -304,6 +309,12 @@ func (a *App) reviewPR(ctx context.Context, prURL, target string) (*reviewResult
 			return nil, fmt.Errorf("couldn't fetch merge request %d from %s (%v)", pr.Number, remote, err)
 		}
 		head = local + "/head"
+	case "azure":
+		// Azure DevOps keeps the pull request merged into its target as refs/pull/N/merge
+		if _, err := g.run("fetch", "--no-tags", remote, "+refs/pull/"+n+"/merge:"+local+"/merge"); err != nil {
+			return nil, fmt.Errorf("couldn't fetch pull request %d from %s (%v)", pr.Number, remote, err)
+		}
+		head, base = local+"/merge", local+"/merge^1" // the first parent is the target branch
 	}
 	if base == "" { // compare with the target branch (given, or the remote's default)
 		t := target

@@ -158,10 +158,13 @@ const Work = {
     const archived = this.list.filter(w => w.archived).length;
     const items = [...this.list].sort((a, b) => (b.general && !b.archived) - (a.general && !a.archived) || new Date(b.updated) - new Date(a.updated)).filter(w => (this.showArchived || !w.archived || w.id === this.current?.id) && (!q || q.split(/\s+/).every(t => w.title.toLowerCase().includes(t)) || (this.found?.q === q && !!this.found.ids[w.id])));
     // no badge (status, archived, default, unread, fold)? then the row would hold only ☆ — float it in the corner instead of leaving a blank line
-    const bare = (w, kids) => !kids && !threadStatusHTML(w) && !w.archived && !w.general && !w.unread;
+    // inside a state's section its rows don't repeat that state (Active and other states still show)
+    let secSt = '';
+    const chipOf = w => secSt && (w.status || 'todo') === secSt && w.id !== this.active() ? '' : threadStatusHTML(w);
+    const bare = (w, kids) => !kids && !chipOf(w) && !w.archived && !w.general && !w.unread;
     const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread ? 'unread' : ''} ${lvl ? 'sub' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
-      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${threadStatusHTML(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
-      <b>${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira ? `<span class="tsrc jira" title="Linked Jira issue ${esc(w.jira)}">JIRA</span> ${w.title.toUpperCase().includes(w.jira) ? '' : esc(w.jira) + ' · '}` : w.ado ? `<span class="tsrc ado" title="Linked Azure DevOps work item #${w.ado}">ADO</span> ${w.title.includes('#' + w.ado) ? '' : '#' + w.ado + ' · '}` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
+      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${chipOf(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
+      <b title="${esc(w.title)}">${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira ? `<span class="tsrc jira" title="Linked Jira issue ${esc(w.jira)}">JIRA</span> ${w.title.toUpperCase().includes(w.jira) ? '' : esc(w.jira) + ' · '}` : w.ado ? `<span class="tsrc ado" title="Linked Azure DevOps work item #${w.ado}">ADO</span> ${w.title.includes('#' + w.ado) ? '' : '#' + w.ado + ' · '}` : ''}${this.ticketDone(w) ? `<span class="tdone" title="The ticket is ${esc(this.ticketState(w))} — mark this thread Done?">✓ ticket ${esc(this.ticketState(w).toLowerCase())}</span> ` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
     // sub-threads under their thread (a thread whose parent isn't in this section starts its own branch)
     const tree = list => {
       const ids = new Set(list.map(w => w.id)), kids = {};
@@ -172,7 +175,7 @@ const Work = {
     };
     // Sections by state: ⭐ Starred · In progress · Blocked · To do · Done (folded until opened); ▸ / ▾ fold each
     this.collapsed ||= new Set((() => { try { return JSON.parse(localStorage.getItem('threadSecs') || '["done"]'); } catch { return ['done']; } })());
-    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${this.collapsed.has(key) ? '▸' : '▾'} ${title}</span><span class="muted tiny">${list.length}</span></div>${this.collapsed.has(key) ? '' : tree(list)}` : '';
+    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${this.collapsed.has(key) ? '▸' : '▾'} ${title}</span><span class="muted tiny">${list.length}</span></div>${this.collapsed.has(key) ? '' : (secSt = { open: 'doing', blocked: 'blocked', todo: 'todo' }[key] || '', tree(list))}` : '';
     const shown = new Map(items.map(w => [w.id, w]));
     const rootOf = w => { const seen = new Set(); while (w.parent && shown.has(w.parent) && !seen.has(w.id)) { seen.add(w.id); w = shown.get(w.parent); } return w; }; // a sub-thread goes where its top thread is
     const starred = items.filter(w => rootOf(w).starred), rest = items.filter(w => !rootOf(w).starred);
@@ -264,6 +267,27 @@ const Work = {
     toast(on ? `Captures now also go to “${w.title}”` : w.general || !g ? 'Captures no longer go to a thread' : `Captures go to “${g.title}” again`);
   },
 
+  // The linked ticket's state ('' when not linked or not tracked); finished = Done, Closed, Resolved…
+  ticketState(w) {
+    if (w.ado) return ((typeof Ado !== 'undefined' ? Ado.items : []).find(x => x.id === w.ado) || {}).state || '';
+    if (w.jira) return ((typeof Jira !== 'undefined' ? Jira.issues : []).find(x => x.key === w.jira) || {}).status || '';
+    return '';
+  },
+  ticketDone(w) { return w.status !== 'done' && stCls(this.ticketState(w)) === 'st-done'; },
+  // the ticket is finished but the thread isn't: say so, one click to catch up
+  ticketDoneHTML(w) {
+    if (!this.ticketDone(w)) return '';
+    return `<div class="tsync">🎫 ${w.ado ? '#' + w.ado : esc(w.jira)} is <b>${esc(this.ticketState(w))}</b> in ${w.ado ? 'Azure DevOps' : 'Jira'}, this thread is still ${esc((STATUSES.find(s => s[0] === (w.status || 'todo')) || STATUSES[0])[1])}. <button data-tact="markdone">✓ Mark this thread Done</button></div>`;
+  },
+
+  // the linked ticket's pull requests, with their state (from the Jira / Azure DevOps page)
+  ticketPRsHTML(w) {
+    const prs = w.ado ? ((typeof Ado !== 'undefined' ? Ado.items : []).find(x => x.id === w.ado) || {}).prs : w.jira ? ((typeof Jira !== 'undefined' ? Jira.issues : []).find(x => x.key === w.jira) || {}).prs : null;
+    if (!prs?.length) return '';
+    const badge = p => { const s = (p.status || 'open').toLowerCase(); return `<span class="prs ${esc(s === 'draft' ? '' : s)}">${esc(s)}</span>`; };
+    return `<div class="tprs"><span class="muted tiny">Pull requests</span>${prs.map(p => `<a href="#" class="tpr" ${w.ado ? `data-adolink="${esc(p.url)}"` : `data-jlink="${esc(p.url)}"`} title="${esc(p.url)}">${badge(p)} ${esc(p.name)}${p.repo ? ` <span class="muted tiny">${esc(p.repo)}</span>` : ''}</a>`).join('')}</div>`;
+  },
+
   // The linked Jira issue: key, status and summary when it's tracked on the Jira page.
   // the thread's ticket: a Jira issue (◆) or an Azure DevOps work item (🔷), with its status
   jiraChip(w) {
@@ -329,6 +353,8 @@ const Work = {
         </div>
       </div>
       ${w.archived ? `<div class="tarch-bar">🗄 This thread is archived (hidden from the list). <button class="icon" data-tact="unarchive">Unarchive</button></div>` : ''}
+      ${this.ticketDoneHTML(w)}
+      ${this.ticketPRsHTML(w)}
       ${this.pinsHTML(w)}
       <div id="tfindSub" class="tfind-sub" hidden></div>
       <div class="twrap">
@@ -855,6 +881,7 @@ page.addEventListener('click', async e => {
   if (act === 'unarchive') return Work.archive(w, false);
   if (act === 'jiralink') return Work.linkJira();
   if (act === 'jiraopen') return Work.openJira();
+  if (act === 'markdone') { $('#workStatus').value = 'done'; Work.saveHeader(); Work.render(); return toast('Thread marked Done'); }
   if (act === 'adoopen') { show('ado'); Ado.sel = 'i:' + Work.current.ado; if (!Ado.items.some(x => x.id === Work.current.ado)) Ado.add(String(Work.current.ado)); return Ado.render(); }
   if (act === 'word' || act === 'folder') {
     try { const r = await api('POST', `/api/work/${w.id}/word${act === 'folder' ? '?what=folder' : ''}`); toast(r.warning ? r.warning : act === 'word' ? 'Opening in Word: ' + r.path.split(/[\\/]/).pop() : 'Opened the work-items folder'); }
