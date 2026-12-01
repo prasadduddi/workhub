@@ -78,6 +78,8 @@ Work items as documents + Word copies
   [ ] Release 1.26.0 files are QuietSignal-Desktop-1.26.0.exe / QuietSignal-web-1.26.0.exe; double-click works; ⚙ Install copies it as QuietSignal-Desktop.exe (shortcuts work); a later update finds the versioned file
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
+  [ ] SSH / Files / Database trees show each connection's Name in full; right-click -> ✏️ Rename… and F2 change only the Name
+  [ ] Windows (Edge and Desktop): double-click a connection (one that asks for a password too) -> the "Filter servers…" box stays empty, all servers stay in the tree
   [ ] Release 1.26.3 has QuietSignal-web-1.26.3-win7.exe; on the Windows 7 VM it starts (title "QuietSignal 1.26.3-win7"); ⟳ Check for updates says to download the -win7 file; the normal web version still updates to QuietSignal-web-<version>.exe (not the -win7 one)
   [ ] Windows 7 VM: QuietSignal-web-1.26.0-win7.exe (made with the Windows 7 Go, not a release) starts, opens in Chrome 109 / Firefox ESR 115; SSH, SFTP, threads work; the local Windows terminal says "no pseudo console"; Settings -> no Install-update offered
   [ ] Jira (real, with a token): an issue -> status list moves it (check in Jira), 🙋 Assign to me / 🙅 Unassign, Post comment; Server/DC and Cloud

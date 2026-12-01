@@ -702,7 +702,7 @@ with sync_playwright() as p:
         expect(ev("!!document.querySelector('dialog[open]')"), "New → Connection didn't open the dialog")
         close_dialogs()
 
-    @check("server trees: the name first; host and user on the row (user@host under a friendly name, else host-username-sid)")
+    @check("server trees: the name first; host and user on the row (user@host under the Name, else host-username-sid)")
     def _():
         ev("show('terminal')"); pg.wait_for_timeout(300)
         e = ev("S.entries.find(x => canSSH(x) && !canDB(x) && x.username && x.host && !x.host.startsWith('127.'))")
@@ -717,7 +717,7 @@ with sync_playwright() as p:
         ev("show('sql')"); pg.wait_for_timeout(300)
         d = ev("S.entries.find(x => canDB(x) && x.username && dbService(x))")
         if d:
-            want = f"{d['host']}-{d['username']}-" + ev(f"dbService(byId('{d['id']}')).name")
+            want = d['name'] if ev(f"!!givenName(byId('{d['id']}'))") else f"{d['host']}-{d['username']}-" + ev(f"dbService(byId('{d['id']}')).name") # the Name from Edit connection, in full
             row = pg.locator(f"#view-sql .tnode.item[data-id='{d['id']}'] .nm").first
             expect(row.inner_text().strip().startswith(want), f"DB row: {row.inner_text()!r}, want {want}")
         ev("show('dashboard')")
@@ -1776,12 +1776,50 @@ with sync_playwright() as p:
         expect(pg.is_visible("#taskMain .thead-r1 #workTitle") and pg.is_visible("#taskMain .thead-r2 #tfindIn") and not pg.locator("#taskMain .thead [data-tact=word]").count(), "thread header rows")
         ev("show('dashboard')")
 
+    @check("the tree shows the full Name from Edit connection (SSH, FTP, database)")
+    def _():
+        row = lambda pick, name, host: ev(f"""(() => {{ const e = {{ ...S.entries.find(x => {pick}), name: {name!r}, host: {host!r} }};
+            const d = document.createElement('div'); d.innerHTML = Tree.itemHTML(e, 0, {{}}, ''); return d.querySelector('.nm').textContent; }})()""")
+        n = row("canSSH(x) && !canDB(x) && !isFTP(x)", "acme-app-01.uat.example.com PAY UAT node 1", "acme-app-01.uat.example.com")
+        expect(n.startswith("acme-app-01.uat.example.com PAY UAT node 1"), f"SSH row: {n!r}")
+        n = row("isFTP(x)", "Partner drop – PAY files", "ftp.partner.example.com")
+        expect(n.startswith("Partner drop – PAY files"), f"FTP row: {n!r}")
+        n = row("canDB(x)", "Payments DB UAT (read only)", "acme-ora-01.uat.example.com")
+        expect(n.startswith("Payments DB UAT (read only)"), f"database row: {n!r}")
+        n = row("canSSH(x) && !canDB(x)", "acme-jump-01.example.com", "acme-jump-01.example.com")
+        expect(n.startswith("acme-jump-01"), f"no name of its own: {n!r}")
+
+    @check("✏️ Rename a connection (menu and F2); double-click doesn't touch the tree filter")
+    def _():
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(400)
+        e = ev("S.entries.find(x => x.port === 2222)")
+        old = e["name"]
+        row = pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}']").first
+        row.click(button="right"); pg.wait_for_timeout(300)
+        expect("Rename" in pg.inner_text("#ctxMenu"), "no Rename in the menu")
+        pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
+        row.click(); pg.keyboard.press("F2"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.fill("dialog.askbox[open] input", "LAB app server – renamed by smoke"); pg.click("dialog.askbox[open] [data-ask=ok]"); pg.wait_for_timeout(1500)
+        expect(ev(f"byId('{e['id']}').name") == "LAB app server – renamed by smoke", "not renamed")
+        expect(ev(f"byId('{e['id']}').host") == e["host"] and ev(f"byId('{e['id']}').port") == 2222, "rename changed more than the name")
+        expect("renamed by smoke" in pg.inner_text(f"#view-terminal .tnode.item[data-id='{e['id']}'] .nm"), "the tree doesn't show the new name")
+        ev(f"Tree.rename(byId('{e['id']}')); 0"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.fill("dialog.askbox[open] input", old); pg.click("dialog.askbox[open] [data-ask=ok]"); pg.wait_for_timeout(1200)
+        expect(ev(f"byId('{e['id']}').name") == old, "couldn't rename it back")
+        # double-click connects; the filter stays empty and every server stays in the tree
+        n = ev("document.querySelectorAll('#view-terminal .tnode.item').length")
+        pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}']").first.dblclick(); pg.wait_for_timeout(1500)
+        expect(ev("document.querySelector('#view-terminal .tree-tools input').value") == "", "the filter got text")
+        expect(ev("document.querySelectorAll('#view-terminal .tnode.item').length") == n, "rows disappeared from the tree")
+        ev("Term.tabs.filter(t => !t.closed).forEach(t => Term.close(t)); EnvSwitch.set('')")
+
     @check("the version in the title bar")
     def _():
-        ev("S.appVer = 'v1.26.1-2026-12-01-1712'; setTitle(); 0")
-        expect(ev("document.title").startswith("QuietSignal 1.26.1 — "), f"title: {ev('document.title')!r}")
-        ev("S.appVer = 'v1.26.1-win7'; setTitle(); 0")
-        expect(ev("document.title").startswith("QuietSignal 1.26.1-win7 — "), f"title: {ev('document.title')!r}")
+        # set and read at once: the 2.5 s refresh puts the real version ("dev") back
+        t = ev("(() => { S.appVer = 'v1.26.1-2026-12-01-1712'; setTitle(); return document.title; })()")
+        expect(t.startswith("QuietSignal 1.26.1 — "), f"title: {t!r}")
+        t = ev("(() => { S.appVer = 'v1.26.1-win7'; setTitle(); return document.title; })()")
+        expect(t.startswith("QuietSignal 1.26.1-win7 — "), f"title: {t!r}")
         ev("S.appVer = ''; poll(); 0"); pg.wait_for_timeout(800)
         expect(ev("document.title").startswith("QuietSignal dev — "), f"demo title: {ev('document.title')!r}")
 
@@ -1941,9 +1979,9 @@ with sync_playwright() as p:
         t = ev("[...document.querySelectorAll('#view-sql .tnode.item small.tgt')].map(x => x.textContent)")
         expect(t and not any("jdbc:" in x for x in t), f"SQL rows: {t}")
         ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(500)
-        jump = ev("(() => { const e = S.entries.find(x => /^acme-jump/.test(x.host || '') && canSSH(x)); const r = e && document.querySelector(`#view-terminal .tnode.item[data-id='${e.id}']`); return r ? [r.querySelector('.nm').textContent, r.querySelector('small.tgt')?.textContent || ''] : null })()")
-        if jump:
-            expect(jump[0].strip() == "acme-jump-01" and "@acme-jump-01" in jump[1], f"jump host row: {jump}")
+        jump = ev("(() => { const e = S.entries.find(x => /^acme-jump/.test(x.host || '') && canSSH(x)); const r = e && document.querySelector(`#view-terminal .tnode.item[data-id='${e.id}']`); return r ? [r.querySelector('.nm').textContent, r.querySelector('small.tgt')?.textContent || '', givenName(e) || 'acme-jump-01'] : null })()")
+        if jump: # its Name in full (the host's first part when it has none); user@host under it
+            expect(jump[0].strip() == jump[2] and "@acme-jump-01" in jump[1], f"jump host row: {jump}")
         ev("EnvSwitch.set('')")
         # Calendar: an empty day lists what comes next
         nxt = ev("(() => { const o = Cal.occurrences(new Date(), new Date(Date.now() + 50 * 864e5))[0]; if (!o) return null; const d = new Date(o.start); d.setDate(d.getDate() - 1); Cal.sel = Cal.ymd(d); return [o.title, Cal.nextHTML()] })()")

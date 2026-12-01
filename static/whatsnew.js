@@ -4,6 +4,11 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.4', title: 'Your connection names in the trees; Rename', items: [
+    ['🏷', 'The Name you gave a connection, in full', 'The SSH, Files and Database trees show each connection’s Name from Edit connection in full (user@host under it). Without a name of its own, a row shows the host as before.', 'terminal'],
+    ['✏️', 'Rename a connection', 'Right-click a connection → ✏️ Rename… (or select it and press F2): changes only its Name.', 'terminal'],
+    ['🔎', 'The tree filter stays yours', 'The “Filter servers…” box changes only when you type in it — double-clicking a connection to open it leaves every server in the tree.', 'terminal'],
+  ] },
   { v: '1.26.3', title: 'A Windows 7 version on the releases page', items: [
     ['🪟', 'Windows 7', 'Each release now also has QuietSignal-web-<version>-win7.exe, the web version for Windows 7 / 8.1 (open it in Chrome 109 or Firefox ESR 115). It doesn’t update itself: download the next …-win7.exe from the releases page. The normal versions never pick it up as their update.', ''],
   ] },

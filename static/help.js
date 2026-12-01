@@ -371,6 +371,9 @@ const HELP_TOPICS = [
     'Left menu → Notes → + New note. Notes are saved as you type; 📝 Notes lists them newest first (Find a note searches the text), 📄 Files opens text files on this PC.',
     'The bar under the editor: Ctrl+F find, Ctrl+H replace, Ctrl+G go to a line; Wrap; the language for colours (JSON, XML, SQL, YAML…); text size A– / A+.',
     'Extract info pulls hosts, URLs and logins out of the note into connections; ✏️ Sketch adds a drawing to it.'] },
+  { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
+    'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2.',
+    'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
   { t: 'Tickets as a board', k: 'board kanban columns sprint iteration drag drop state status jira azure devops', v: 'jira', s: [
     'Tickets → ▦ Board (on the Jira or the Azure DevOps tab): the open ones as columns by state.',
     'Drag a card to another column to change its state there (sent when you drop it). Jira only allows the moves its workflow has — if one isn’t allowed, open the issue and pick a status.',

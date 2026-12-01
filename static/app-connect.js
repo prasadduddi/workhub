@@ -592,7 +592,7 @@ const Tree = {
       const okAt = grp.map(lastOKAt).filter(Boolean).sort().at(-1);
       out += `<div class="tnode folder srvnode" style="padding-left:${8 + depth * 14}px" data-key="${esc(key)}" data-gmode="server" data-srvhost="${esc(e.host)}" data-srvport="${e.port || ''}" title="${esc(e.host)} — ${grp.length} logins: ${esc(grp.map(x => x.username || '?').join(', '))}">
         <span class="tw">${pm(open)}</span>${STATE_DOT[now]} 🖥 <span class="nm">${ruleName({ ...e, name: (ruleLabel(e.host) ? ruleLabel(e.host) + ' – ' : '') + e.host })}</span><span class="n" title="logins">👤 ${grp.length}</span>${now === 'dropped' ? '<span class="droptag">disconnected</span>' : ''}${okAt ? lastSeen({ last_ok: okAt }) : ''}</div>`;
-      if (open) for (const x of grp) out += this.itemHTML(x, depth + 1, node, withCopyTag(`👤 ${esc(x.username || '(no user)')}`, x));
+      if (open) for (const x of grp) out += this.itemHTML(x, depth + 1, node, givenName(x) ? `${withCopyTag(ruleName(x), x)} <small class="muted">👤 ${esc(x.username || '(no user)')}</small>` : withCopyTag(`👤 ${esc(x.username || '(no user)')}`, x));
     }
     return out;
   },
@@ -606,13 +606,14 @@ const Tree = {
     // Database connections expand like SQL Developer: ▸ connects, ▾ shows the objects.
     const isDb = canDB(e) && !node.flat, dbt = isDb && SQL.tabs.find(t => t.entry.id === e.id);
     const dbOpen = isDb && SQL.expanded.has(e.id);
-    // a name people gave it (or its app from the naming rules) first; user@host:port under it, in grey
-    // no given name: the host's first part ("acme-jump-01"), so every row reads the same way (an IP stays as it was)
-    const friendly = label || canDB(e) ? '' : (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host);
+    // the Name from Edit connection, in full, first (SSH, FTP and databases); user@host:port under it, in grey
+    // no name of its own: the host's first part ("acme-jump-01"), so every row reads the same way (an IP stays as it was)
+    const given = !label && givenName(e);
+    const friendly = label ? '' : given ? 'name' : canDB(e) ? '' : (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host);
     // two-line rows: ✓ 1h and ⇄ tunnel go on the second line, so long names keep their room (⚠ failed stays by the name)
     const twoLine = !label && (canDB(e) || !!friendly), tags = lastSeen(e) + Tunnels.chip(e), late = twoLine && e.status !== 'fail';
     out += `<div class="tnode item ${this.selected === e.id ? 'sel' : ''} ${e.extra?.color ? 'tinted' : ''}" draggable="true" style="padding-left:${8 + depth * 14}px${/^#[0-9a-f]{6}$/i.test(e.extra?.color || '') ? `;--rowbg:${e.extra.color}` : ''}" data-id="${e.id}" title="${esc((e.name && e.name !== e.host ? e.name + '\n' : '') + target)}">
-      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || (friendly ? withCopyTag(esc(friendly), e) : withCopyTag(esc(treeName(e)), e))}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${late ? '' : tags}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<div class="t2"><small class="tgt dbaddr" title="${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : target)}">${esc(target)}</small>${late ? tags : ''}</div>` : friendly ? `<div class="t2"><small class="tgt" title="Copy with right-click → Copy host">${esc(target)}</small>${late ? tags : ''}</div>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
+      <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || (given ? withCopyTag(ruleName(e), e) : friendly ? withCopyTag(esc(friendly), e) : withCopyTag(esc(treeName(e)), e))}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${late ? '' : tags}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<div class="t2"><small class="tgt dbaddr" title="${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : target)}">${esc(target)}</small>${late ? tags : ''}</div>` : friendly ? `<div class="t2"><small class="tgt" title="Copy with right-click → Copy host">${esc(target)}</small>${late ? tags : ''}</div>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
     if (dbOpen) {
       const pad = `style="padding-left:${8 + (depth + 1) * 14}px"`;
       if (dbt) out += SQL.treeHTML(dbt, depth + 1);
@@ -625,7 +626,7 @@ const Tree = {
   render() {
     for (const host of $$('.tree-host')) {
       if (!host.firstChild) {
-        host.innerHTML = `<div class="tree-tools"><input type="search" placeholder="Filter servers…"><select data-tool="groupby" title="Group servers by">${Object.entries(TREE_GROUPS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button data-tool="new" title="New connection">+ New</button>${typeof Popout !== 'undefined' && !Popout.me ? `<button data-tool="popout" class="icon winbtn" aria-label="Open in a new window" title="Open the whole ${esc(Menubar?.label?.(host.closest('.view')?.id.replace('view-', '')) || 'page')} page in a new window (Dock back puts it back)">${ICON_NEWWIN}</button>` : ''}${host.dataset.mode === 'ssh' ? ('<button data-tool="sshkeys" ' + (S.sshKeysOff ? 'hidden ' : '') + 'title="My SSH keys: copy your public key for GitHub (read-only — nothing in .ssh is changed)">🔑 Keys</button>') : ''}</div><div class="tree" tabindex="0" title="↑ ↓ move · Enter connects · → ← open / fold"></div>`;
+        host.innerHTML = `<div class="tree-tools"><input type="search" placeholder="Filter servers…" autocomplete="off" spellcheck="false"><select data-tool="groupby" title="Group servers by">${Object.entries(TREE_GROUPS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button data-tool="new" title="New connection">+ New</button>${typeof Popout !== 'undefined' && !Popout.me ? `<button data-tool="popout" class="icon winbtn" aria-label="Open in a new window" title="Open the whole ${esc(Menubar?.label?.(host.closest('.view')?.id.replace('view-', '')) || 'page')} page in a new window (Dock back puts it back)">${ICON_NEWWIN}</button>` : ''}${host.dataset.mode === 'ssh' ? ('<button data-tool="sshkeys" ' + (S.sshKeysOff ? 'hidden ' : '') + 'title="My SSH keys: copy your public key for GitHub (read-only — nothing in .ssh is changed)">🔑 Keys</button>') : ''}</div><div class="tree" tabindex="0" title="↑ ↓ move · Enter connects · → ← open / fold"></div>`;
         this.wire(host);
       }
       $('select[data-tool=groupby]', host).value = this.groupMode(host.dataset.mode);
@@ -674,6 +675,8 @@ const Tree = {
   wire(host) {
     const mode = host.dataset.mode;
     $('input', host).addEventListener('input', () => this.render());
+    // the filter changes only by typing in it: a row dragged or dropped onto it doesn't fill it in
+    $('input', host).addEventListener('drop', ev => ev.preventDefault());
     $('select[data-tool=groupby]', host).addEventListener('change', ev => this.setGroupMode(mode, ev.target.value));
     host.addEventListener('click', ev => {
       const tool = ev.target.closest('button[data-tool]')?.dataset.tool;
@@ -694,6 +697,8 @@ const Tree = {
       $$('.tnode.item').forEach(x => x.classList.toggle('sel', x.dataset.id === this.selected));
     });
     host.addEventListener('dblclick', ev => {
+      if (ev.target.closest('.tree-tools')) return;
+      getSelection()?.removeAllRanges(); // a double-click selects a word: it mustn't end up anywhere
       const dn = ev.target.closest('.tnode.dbn');
       if (dn) return SQL.treeOpen(dn);
       const n = ev.target.closest('.tnode.item');
@@ -705,6 +710,7 @@ const Tree = {
       const f = $('.tnode.kbfocus', host);
       if (ev.key === 'Enter' && f?.dataset.key) return f.click();
       if (ev.key === 'Enter' && this.selected) this.activate(byId(this.selected), mode);
+      if (ev.key === 'F2' && this.selected && byId(this.selected)) { ev.preventDefault(); this.rename(byId(this.selected)); }
     });
     host.addEventListener('contextmenu', ev => {
       ev.preventDefault();
@@ -734,6 +740,14 @@ const Tree = {
       if (f.dataset.gmode === 'env') return this.move(e, e.project, f.dataset.env);
       await this.move(e, f.dataset.project, f.dataset.env || e.env);
     });
+  },
+
+  // ✏️ Rename: only the Name (what the tree shows); everything else stays.
+  async rename(e) {
+    const name = (await askText('Name', e.name || '', 'Rename'))?.trim();
+    if (!name || name === e.name) return;
+    try { await api('POST', '/api/entries', { ...entryInput(e), name, password: e.password }); await poll(); toast('Renamed'); }
+    catch (err) { toast(err.message, true); }
   },
 
   async move(e, project, env) {
@@ -896,6 +910,7 @@ const Tree = {
       items.push('-',
         ['🎨 Background colour…', () => pickEntryColor(e)],
         ...(e.extra?.color ? [['Remove the colour', () => setEntryColor(e, '')]] : []),
+        ['✏️ Rename… (F2)', () => this.rename(e)],
         ['Edit…', () => openEntryDialog(e)],
         ['Duplicate', async () => {
           try { const c = await api('POST', '/api/entries', { ...entryInput(e), id: '', name: copyName(e.name, new Set(S.entries.map(x => x.name))), password: e.password }); await poll(); toast('Copy made — change what differs and Save'); openEntryDialog(byId(c.id) || c); }

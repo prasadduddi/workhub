@@ -817,6 +817,8 @@ function shortHost(h) {
   const i = parts.findIndex((p, n) => n < parts.length - 2 && !/^(s?ftps?|www\d*|mail|smtp|imap|api|app|web|portal|host|srv|server)$/i.test(p));
   return i < 0 ? parts.slice(0, -1).join('.') : parts[i];
 }
+// the Name typed in Edit connection, when it is more than the host itself
+function givenName(e) { const n = (e.name || '').replace(COPY_RE, '').trim(); return n && n.toLowerCase() !== (e.host || '').toLowerCase() ? e.name : ''; }
 // a server's name for lists: the name people gave it (or its app), else the host's first part, else as saved
 function rowName(e) { return (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host) || e.name || e.host || ''; }
 
