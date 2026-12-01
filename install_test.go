@@ -21,7 +21,7 @@ func TestNewExeName(t *testing.T) {
 			t.Errorf("newExeName(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if !isOurAsset("QuietSignal-web-1.26.0.exe") || !isOurAsset("QuietSignal-web.exe") || isOurAsset("QuietSignal-Desktop-1.26.0.exe") {
+	if !isOurAsset("QuietSignal-web-1.26.0.exe") || !isOurAsset("QuietSignal-web.exe") || isOurAsset("QuietSignal-Desktop-1.26.0.exe") || isOurAsset("QuietSignal-web-1.26.3-win7.exe") {
 		t.Fatal("the web version should pick its own release file, with or without the version")
 	}
 }

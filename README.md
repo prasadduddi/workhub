@@ -16,8 +16,12 @@ Both use the same data, so you can switch between them. Run one at a time per wo
 The downloads carry their version (e.g. `QuietSignal-Desktop-1.26.0.exe`); **⚙ Settings → Install** copies it as
 `QuietSignal-Desktop.exe`, so shortcuts and updates keep working.
 
-Needs **64-bit Windows 10 or 11** (Windows 7 and 8.1 are not supported: the Go version it is built with
-needs Windows 10).
+Needs **64-bit Windows 10 or 11**. For **Windows 7 / 8.1** each release also has
+`QuietSignal-web-<version>-win7.exe`: the web version built with
+[go-legacy-win7](https://github.com/thongtech/go-legacy-win7) (Go with Windows 7 support put back; the normal Go
+needs Windows 10). Open it in Chrome 109 or Firefox ESR 115. It doesn't update itself — download the next one from
+the releases page — and the local Windows terminal isn't available there (SSH is). Build it yourself with
+`./build.sh win7` or `tools/win7build.sh`.
 
 ## Get it onto a Windows laptop
 

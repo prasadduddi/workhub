@@ -171,8 +171,9 @@ func exeName() string {
 
 // isOurAsset: the release file for this kind (web / Desktop). Releases name
 // them with their version (QuietSignal-Desktop-1.26.0.exe); older ones didn't.
+// The Windows 7 build (…-win7.exe) is never one: it is for Windows 7 only.
 func isOurAsset(name string) bool {
-	return strings.EqualFold(newExeName(name), exeName())
+	return !strings.Contains(strings.ToLower(name), "-win7") && strings.EqualFold(newExeName(name), exeName())
 }
 
 func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
@@ -207,7 +208,7 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if win7Build() {
-		writeErr(w, 400, errors.New("this is the Windows 7 build: the releases need Windows 10 and wouldn't start here — get a new Windows 7 build instead"))
+		writeErr(w, 400, errors.New("this is the Windows 7 build: download the new QuietSignal-web-<version>-win7.exe from the releases page (the other files need Windows 10)"))
 		return
 	}
 	rel, err := latestRelease(false)

@@ -70,12 +70,17 @@ jobs:
           cp README.md TESTING.txt dist/
           (cd dist && zip -q "QuietSignal-${ver}.zip" QuietSignal-web-*.exe QuietSignal-Desktop-*.exe README.md TESTING.txt)
 
+      - name: Build QuietSignal-web-<version>-win7.exe (Windows 7, Go with Windows 7 support)
+        continue-on-error: true # a problem here doesn't stop the normal release
+        run: tools/win7build.sh "${GITHUB_REF_NAME#v}" "dist/win7/QuietSignal-web-${GITHUB_REF_NAME#v}-win7.exe"
+
       - uses: actions/upload-artifact@v4
         with:
           name: QuietSignal
           path: |
             dist/QuietSignal-web-*.exe
             dist/QuietSignal-Desktop-*.exe
+            dist/win7/*.exe
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -85,4 +90,5 @@ jobs:
           files: |
             dist/QuietSignal-web-*.exe
             dist/QuietSignal-Desktop-*.exe
+            dist/win7/*.exe
             dist/QuietSignal-*.zip

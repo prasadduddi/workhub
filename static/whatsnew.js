@@ -4,6 +4,9 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.3', title: 'A Windows 7 version on the releases page', items: [
+    ['🪟', 'Windows 7', 'Each release now also has QuietSignal-web-<version>-win7.exe, the web version for Windows 7 / 8.1 (open it in Chrome 109 or Firefox ESR 115). It doesn’t update itself: download the next …-win7.exe from the releases page. The normal versions never pick it up as their update.', ''],
+  ] },
   { v: '1.26.2', title: 'The version in the title bar', items: [
     ['🏷', 'Version in the title bar', 'The window title shows which version you run, e.g. “QuietSignal 1.26.2 — Default” (also in the taskbar and Alt+Tab).', ''],
   ] },
