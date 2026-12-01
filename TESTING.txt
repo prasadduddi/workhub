@@ -77,6 +77,7 @@ Work items as documents + Word copies
   [ ] ⑂ Branch -> Create it in <repo> -> the branch is in git branch, from origin/main (or develop); your branch and files unchanged
   [ ] Release 1.26.0 files are QuietSignal-Desktop-1.26.0.exe / QuietSignal-web-1.26.0.exe; double-click works; ⚙ Install copies it as QuietSignal-Desktop.exe (shortcuts work); a later update finds the versioned file
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
+  [ ] Windows 7 VM: QuietSignal-web-1.26.0-win7.exe (made with the Windows 7 Go, not a release) starts, opens in Chrome 109 / Firefox ESR 115; SSH, SFTP, threads work; the local Windows terminal says "no pseudo console"; Settings -> no Install-update offered
   [ ] Jira (real, with a token): an issue -> status list moves it (check in Jira), 🙋 Assign to me / 🙅 Unassign, Post comment; Server/DC and Cloud
   [ ] ▦ Board on Jira and Azure DevOps: drag a card to another column -> changed there; a move the Jira workflow doesn't allow says so
   [ ] 🔎 Find in logs on real servers (DEV/UAT): an ID from a real log is found, by server; /opt/*/logs works; PROD asks first

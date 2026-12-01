@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -96,5 +97,24 @@ func TestBackgroundDownload(t *testing.T) {
 	}
 	if exe, _ := os.Executable(); fileExists(exe+".old") || !fileExists(exe) {
 		t.Fatal("the running exe must not be touched")
+	}
+}
+
+// The Windows 7 build never offers to replace itself with a release (they need Windows 10).
+func TestWin7BuildNoUpdate(t *testing.T) {
+	old := version
+	defer func() { version = old }()
+	version = "v1.26.0-win7"
+	if !win7Build() {
+		t.Fatal("not seen as the Windows 7 build")
+	}
+	w := httptest.NewRecorder()
+	(&App{}).handleUpdateApply(w, httptest.NewRequest("POST", "/api/update/apply", nil))
+	if runtime.GOOS == "windows" && w.Code != 400 {
+		t.Fatalf("apply on the Windows 7 build: %d", w.Code)
+	}
+	version = "v1.26.0-2026-12-01-1200"
+	if win7Build() {
+		t.Fatal("a normal build seen as the Windows 7 one")
 	}
 }

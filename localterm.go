@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -96,7 +97,7 @@ func (a *App) handleLocalTerm(w http.ResponseWriter, r *http.Request) {
 	if err := conn.ReadJSON(&start); err != nil || start.T != "start" {
 		return
 	}
-	p, err := pty.New()
+	p, err := newPty()
 	if err != nil {
 		send([]byte("\x1b[31mCannot create a console: " + err.Error() + "\x1b[0m\r\n"))
 		return
@@ -148,4 +149,15 @@ func (a *App) handleLocalTerm(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// newPty: a console for the shell. Windows before 10 (1809) has no pseudo
+// console; the library then panics instead of returning an error.
+func newPty() (p pty.Pty, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			p, err = nil, fmt.Errorf("this Windows has no pseudo console (needs Windows 10 1809 or later): %v", r)
+		}
+	}()
+	return pty.New()
 }

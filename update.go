@@ -157,6 +157,10 @@ func isNewer(tag string, published time.Time, cur string) bool {
 	return false
 }
 
+// win7Build: made with the Windows 7 Go (version …-win7). The releases need
+// Windows 10, so it never replaces itself with one.
+func win7Build() bool { return strings.HasSuffix(version, "-win7") }
+
 // exeName is the file to replace: QuietSignal-web.exe or QuietSignal-Desktop.exe.
 func exeName() string {
 	if isDesktop {
@@ -184,7 +188,7 @@ func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{"current": version, "latest": rel.Tag, "name": rel.Name, "notes": rel.Notes,
 		"published": rel.Published, "page": orDefault(rel.URL, releasesPage), "newer": isNewer(rel.Tag, rel.Published, version),
-		"can_apply": runtime.GOOS == "windows", "pending": updPending, "downloaded": stagedTag(rel.Tag)}
+		"can_apply": runtime.GOOS == "windows" && !win7Build(), "pending": updPending, "downloaded": stagedTag(rel.Tag)}
 	for _, as := range rel.Assets {
 		if isOurAsset(as.Name) {
 			out["size"] = as.Size
@@ -200,6 +204,10 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	later := r.URL.Query().Get("later") == "1"
 	if runtime.GOOS != "windows" {
 		writeErr(w, 400, errors.New("automatic updating works on Windows — download the new version from the releases page"))
+		return
+	}
+	if win7Build() {
+		writeErr(w, 400, errors.New("this is the Windows 7 build: the releases need Windows 10 and wouldn't start here — get a new Windows 7 build instead"))
 		return
 	}
 	rel, err := latestRelease(false)
@@ -386,7 +394,7 @@ func stagedTag(tag string) string {
 
 // fetchUpdate downloads the latest release if it is newer and not there yet.
 func (a *App) fetchUpdate() {
-	if !canSelfUpdate || a.store.Settings().NoUpdateFetch || a.store.Settings().NoUpdateCheck {
+	if !canSelfUpdate || win7Build() || a.store.Settings().NoUpdateFetch || a.store.Settings().NoUpdateCheck {
 		return
 	}
 	rel, err := latestRelease(false)

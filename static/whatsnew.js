@@ -4,6 +4,9 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.1', title: 'A build for Windows 7', items: [
+    ['🪟', 'Windows 7', 'QuietSignal needs Windows 10 or 11. For an old Windows 7 PC there can be a separate web build (…-win7.exe, made on request): it doesn’t update itself (the normal versions wouldn’t start there), and the local Windows terminal isn’t available on Windows 7 — SSH tabs work.', ''],
+  ] },
   { v: '1.26.0', title: 'Manage Jira, boards, incidents, runbooks you can run, find in logs', items: [
     ['◆', 'Manage Jira issues', 'Jira page → an issue: the status list moves it, 🙋 Assign to me / 🙅 Unassign me, and comments (read and add) — each sent only when you press it. Refresh and everything else still only reads. Needs a Jira token (the browser sign-in only reads).', 'jira'],
     ['▦', 'Boards', 'Tickets → ▦ Board: open issues / work items as columns by state; drag a card to another column to change it (Azure DevOps: pick the iteration). Click a card for its details.', 'tickets'],
