@@ -2425,3 +2425,9 @@ dialog.runbook-dlg { position: fixed; inset: 70px 16px auto auto; margin: 0; wid
 .rb-text b { color: var(--text); }
 .findlogs-dlg .fl-srv input { flex: none; margin: 0; }
 .bcol-h .jstat { margin-left: 0; }
+/* ⏏ Disconnect all: small, and always in view at the right end of the SSH tabs (they scroll sideways) */
+#termTabs .xall { position: sticky; right: 0; flex: none; padding: 1px 7px; font-size: calc(14px * var(--ui-scale)); line-height: 1.4; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: -6px 0 6px var(--panel); }
+#termTabs .xall:hover { color: var(--bad, #c0392b); border-color: currentColor; }
+/* ✏️ Rename in the row itself */
+.tnode .tree-rename { font: inherit; padding: 0 4px; margin: -1px 0; min-width: 12em; width: calc(100% - 60px); border: 1px solid var(--accent, #2563eb); border-radius: 4px; background: var(--bg); color: var(--fg); }
+

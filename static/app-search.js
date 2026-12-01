@@ -817,8 +817,8 @@ function shortHost(h) {
   const i = parts.findIndex((p, n) => n < parts.length - 2 && !/^(s?ftps?|www\d*|mail|smtp|imap|api|app|web|portal|host|srv|server)$/i.test(p));
   return i < 0 ? parts.slice(0, -1).join('.') : parts[i];
 }
-// the Name typed in Edit connection, when it is more than the host itself
-function givenName(e) { const n = (e.name || '').replace(COPY_RE, '').trim(); return n && n.toLowerCase() !== (e.host || '').toLowerCase() ? e.name : ''; }
+// the Name from Edit connection: shown as it is whenever there is one (even when it is just the host)
+function givenName(e) { return (e.name || '').trim() ? e.name : ''; }
 // a server's name for lists: the name people gave it (or its app), else the host's first part, else as saved
 function rowName(e) { return (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host) || e.name || e.host || ''; }
 
@@ -1434,6 +1434,9 @@ $('#entryDlg').addEventListener('close', async () => {
     const body = entryFormBody(), r = await api('POST', '/api/entries', body);
     const id = r?.id || body.id;
     if (id && body.extra.tunnels && body.extra.tunnels_off) await api('POST', `/api/tunnels/${id}/enabled`, { on: false }); // stop any running
+    // shown at once (like Rename), not at the next refresh — the password stays out of the page
+    const x = id && S.allEntries.find(y => y.id === id);
+    if (x) { for (const k of ['name', 'project', 'env', 'host', 'port', 'protocol', 'url', 'username', 'notes', 'tags', 'extra', 'key_file']) if (k in body) x[k] = body[k]; await redrawAll(); }
     toast('Saved'); poll();
   } catch (err) { toast(err.message, true); }
 });

@@ -142,7 +142,7 @@ const Term = {
     $('#termTabs').innerHTML = this.tabs.map(t => `<div class="tab ${t === this.active ? 'active' : ''} ${!t.local && t.entry.env === 'PROD' ? 'prod' : ''}" data-t="${t.id}" ${!t.local && t.entry.env === 'PROD' ? 'title="PRODUCTION server"' : ''}>
       <span style="color:${t.closed ? 'var(--muted)' : 'var(--ok)'}">●</span>${!t.local && t.entry.env === 'PROD' ? '<span class="badge PROD">PROD</span>' : ''}${typeof Groups !== 'undefined' ? Groups.chip(t.local ? t.local.label + ' ' + t.local.dir : Groups.entryText(t.entry)) : ''}${t.local ? '⌨ ' + esc(t.local.label) : esc((t.creds.username || t.entry.username || '') + '@' + t.entry.host)}
       <span class="x" data-x="${t.id}">✕</span></div>`).join('')
-      + (this.tabs.filter(t => !t.local && !t.closed).length > 1 ? '<button class="icon tabs-end" data-xall title="Close every SSH terminal (command prompts on this PC stay)">⏏ Disconnect all</button>' : '');
+      + (this.tabs.filter(t => !t.local && !t.closed).length > 1 ? '<button class="icon tabs-end xall" data-xall title="Disconnect all — close every SSH terminal (command prompts on this PC stay)" aria-label="Disconnect all">⏏</button>' : '');
     $('#termCount').textContent = this.tabs.filter(t => !t.closed).length || '';
   },
 };
@@ -612,7 +612,7 @@ const Tree = {
     const friendly = label ? '' : given ? 'name' : canDB(e) ? '' : (cardName(e) || '').replace(/<[^>]*>/g, '').trim() || shortHost(e.host);
     // two-line rows: ✓ 1h and ⇄ tunnel go on the second line, so long names keep their room (⚠ failed stays by the name)
     const twoLine = !label && (canDB(e) || !!friendly), tags = lastSeen(e) + Tunnels.chip(e), late = twoLine && e.status !== 'fail';
-    out += `<div class="tnode item ${this.selected === e.id ? 'sel' : ''} ${e.extra?.color ? 'tinted' : ''}" draggable="true" style="padding-left:${8 + depth * 14}px${/^#[0-9a-f]{6}$/i.test(e.extra?.color || '') ? `;--rowbg:${e.extra.color}` : ''}" data-id="${e.id}" title="${esc((e.name && e.name !== e.host ? e.name + '\n' : '') + target)}">
+    out += `<div class="tnode item ${this.isSel(e.id) ? 'sel' : ''} ${e.extra?.color ? 'tinted' : ''}" draggable="true" style="padding-left:${8 + depth * 14}px${/^#[0-9a-f]{6}$/i.test(e.extra?.color || '') ? `;--rowbg:${e.extra.color}` : ''}" data-id="${e.id}" title="${esc((e.name && e.name !== e.host ? e.name + '\n' : '') + target)}">
       <span class="tw" ${isDb ? `data-dbexp="${e.id}" title="${dbOpen ? 'Collapse' : 'Connect and show tables'}"` : ''}>${isDb ? pm(dbOpen) : ''}</span>${STATE_DOT[connState(e)]} ${canDB(e) ? dbIcon(e) : ''}<span class="nm">${label || (given ? withCopyTag(ruleName(e), e) : friendly ? withCopyTag(esc(friendly), e) : withCopyTag(esc(treeName(e)), e))}</span>${connState(e) === 'dropped' ? '<span class="droptag" title="The session dropped — press Enter in its terminal tab, or double-click here, to reconnect">disconnected</span>' : ''}${late ? '' : tags}${(rl => rl && !e.name.includes(rl) ? `<span class="rlabel"${ruleStyle(e.host)}>${esc(rl)}</span>` : '')(ruleLabel(e.host))}${label ? '' : canDB(e) ? `<div class="t2"><small class="tgt dbaddr" title="${esc(dbKindOf(e) === 'oracle' ? jdbcURL(e) : target)}">${esc(target)}</small>${late ? tags : ''}</div>` : friendly ? `<div class="t2"><small class="tgt" title="Copy with right-click → Copy host">${esc(target)}</small>${late ? tags : ''}</div>` : port !== def ? `<small>:${port}</small>` : ''}</div>`;
     if (dbOpen) {
       const pad = `style="padding-left:${8 + (depth + 1) * 14}px"`;
@@ -624,6 +624,8 @@ const Tree = {
   },
 
   render() {
+    if (this.editing && document.querySelector('.tree-rename')) { this.renderLater = true; return; } // a name is being typed in a row: redraw when it's done
+    this.editing = false;
     for (const host of $$('.tree-host')) {
       if (!host.firstChild) {
         host.innerHTML = `<div class="tree-tools"><input type="search" placeholder="Filter servers…" autocomplete="off" spellcheck="false"><select data-tool="groupby" title="Group servers by">${Object.entries(TREE_GROUPS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button data-tool="new" title="New connection">+ New</button>${typeof Popout !== 'undefined' && !Popout.me ? `<button data-tool="popout" class="icon winbtn" aria-label="Open in a new window" title="Open the whole ${esc(Menubar?.label?.(host.closest('.view')?.id.replace('view-', '')) || 'page')} page in a new window (Dock back puts it back)">${ICON_NEWWIN}</button>` : ''}${host.dataset.mode === 'ssh' ? ('<button data-tool="sshkeys" ' + (S.sshKeysOff ? 'hidden ' : '') + 'title="My SSH keys: copy your public key for GitHub (read-only — nothing in .ssh is changed)">🔑 Keys</button>') : ''}</div><div class="tree" tabindex="0" title="↑ ↓ move · Enter connects · → ← open / fold"></div>`;
@@ -666,7 +668,7 @@ const Tree = {
     $$('.tnode.kbfocus', host).forEach(x => x.classList.remove('kbfocus'));
     n.classList.add('kbfocus');
     this.kbKey = n.dataset.key || '';
-    if (n.dataset.id) { this.selected = n.dataset.id; $$('.tnode.item').forEach(x => x.classList.toggle('sel', x.dataset.id === this.selected)); }
+    if (n.dataset.id) { this.selected = this.anchor = n.dataset.id; this.multi.clear(); this.paintSel(); }
     n.scrollIntoView({ block: 'nearest' });
   },
 
@@ -693,11 +695,10 @@ const Tree = {
         this.collapsed.has(n.dataset.key) ? this.collapsed.delete(n.dataset.key) : this.collapsed.add(n.dataset.key);
         return this.saveCollapsed();
       }
-      this.selected = n.dataset.id;
-      $$('.tnode.item').forEach(x => x.classList.toggle('sel', x.dataset.id === this.selected));
+      this.pick(host, n.dataset.id, ev);
     });
     host.addEventListener('dblclick', ev => {
-      if (ev.target.closest('.tree-tools')) return;
+      if (ev.target.closest('.tree-tools, .tree-rename')) return;
       getSelection()?.removeAllRanges(); // a double-click selects a word: it mustn't end up anywhere
       const dn = ev.target.closest('.tnode.dbn');
       if (dn) return SQL.treeOpen(dn);
@@ -711,18 +712,24 @@ const Tree = {
       if (ev.key === 'Enter' && f?.dataset.key) return f.click();
       if (ev.key === 'Enter' && this.selected) this.activate(byId(this.selected), mode);
       if (ev.key === 'F2' && this.selected && byId(this.selected)) { ev.preventDefault(); this.rename(byId(this.selected)); }
+      if (ev.key === 'Delete' && this.selection().length) { ev.preventDefault(); this.deleteAsk(this.selection()); }
+      if (ev.key === 'Escape' && this.multi.size) { this.multi.clear(); this.paintSel(); }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a') { ev.preventDefault(); this.multi = new Set($$('.tree > .tnode.item', host).map(x => x.dataset.id)); this.paintSel(); return; }
+      // type the first letters of a name to jump to it, like any tree
+      if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key !== ' ') this.typeAhead(host, ev.key);
     });
     host.addEventListener('contextmenu', ev => {
       ev.preventDefault();
       const dn = ev.target.closest('.tnode.dbn');
       if (dn) return SQL.treeMenu(ev, dn);
       const n = ev.target.closest('.tnode');
-      if (n?.dataset.id) { this.selected = n.dataset.id; this.render(); }
+      if (n?.dataset.id && this.multi.size > 1 && this.multi.has(n.dataset.id)) return this.multiMenu(ev, mode);
+      if (n?.dataset.id) { this.selected = this.anchor = n.dataset.id; this.multi.clear(); this.render(); }
       this.menu(ev, n, mode);
     });
     host.addEventListener('dragstart', ev => {
       const n = ev.target.closest('.tnode.item');
-      if (n) ev.dataTransfer.setData('text/x-entry', n.dataset.id);
+      if (n) ev.dataTransfer.setData('text/x-entry', this.multi.has(n.dataset.id) && this.multi.size > 1 ? [...this.multi].join(',') : n.dataset.id);
     });
     host.addEventListener('dragover', ev => {
       const f = ev.target.closest('.tnode.folder');
@@ -734,19 +741,100 @@ const Tree = {
     host.addEventListener('dragleave', ev => ev.target.closest?.('.tnode.folder')?.classList.remove('drop'));
     host.addEventListener('drop', async ev => {
       const f = ev.target.closest('.tnode.folder');
-      const e = byId(ev.dataTransfer.getData('text/x-entry'));
-      if (!f || !e || !['folder', 'env'].includes(f.dataset.gmode)) return;
+      const list = ev.dataTransfer.getData('text/x-entry').split(',').map(byId).filter(Boolean);
+      if (!f || !list.length || !['folder', 'env'].includes(f.dataset.gmode)) return;
       ev.preventDefault();
-      if (f.dataset.gmode === 'env') return this.move(e, e.project, f.dataset.env);
-      await this.move(e, f.dataset.project, f.dataset.env || e.env);
+      for (const e of list) await (f.dataset.gmode === 'env' ? this.move(e, e.project, f.dataset.env) : this.move(e, f.dataset.project, f.dataset.env || e.env));
+      if (list.length > 1) toast(`Moved ${list.length} connections`);
     });
   },
 
-  // ✏️ Rename: only the Name (what the tree shows); everything else stays.
-  async rename(e) {
+  // Del in the tree: asks first (a key is easy to hit); it goes to the 🗑 Recycle bin, with Undo
+  async deleteAsk(e) {
+    const list = Array.isArray(e) ? e : [e], one = list.length === 1;
+    if (await askYes(`Delete ${one ? `“${list[0].name || list[0].host}”` : `${list.length} connections`}?\n\n${one ? 'It goes' : 'They go'} to the 🗑 Recycle bin for 30 days.`)) { this.multi.clear(); deleteEntries(list); }
+  },
+
+  // ---- selecting several: Ctrl+click adds / removes one, Shift+click a range, a plain click one ----
+  multi: new Set(),
+  isSel(id) { return id === this.selected || this.multi.has(id); },
+  selection() { return (this.multi.size ? [...this.multi] : this.selected ? [this.selected] : []).map(byId).filter(Boolean); },
+  paintSel() { $$('.tnode.item').forEach(x => x.classList.toggle('sel', this.isSel(x.dataset.id))); },
+  pick(host, id, ev) {
+    if (ev.ctrlKey || ev.metaKey) {
+      if (!this.multi.size && this.selected && this.selected !== id) this.multi.add(this.selected);
+      this.multi.has(id) ? this.multi.delete(id) : this.multi.add(id);
+      this.selected = this.anchor = id;
+    } else if (ev.shiftKey && (this.anchor || this.selected)) {
+      const ids = $$('.tree > .tnode.item', host).map(x => x.dataset.id);
+      let a = ids.indexOf(this.anchor || this.selected);
+      const b = ids.indexOf(id);
+      if (a < 0) a = b;
+      this.multi = new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1));
+      this.selected = id;
+      getSelection()?.removeAllRanges();
+    } else { this.multi.clear(); this.selected = this.anchor = id; }
+    this.paintSel();
+  },
+  // right-click on one of several selected: what can be done to all of them at once
+  multiMenu(ev, mode) {
+    const list = this.selection(), n = list.length, ssh = list.filter(canSSH);
+    const items = [[`${n} selected — Esc clears`, null]];
+    if (ssh.length) items.push(['▶ Run a command on all…', () => MultiRun.open(ssh)], ['🔎 Find in logs on these…', () => FindLogs.open(ssh)]);
+    if (mode === 'ssh' && ssh.length && ssh.length <= 10) items.push([`Open ${ssh.length} SSH terminals`, () => ssh.forEach(e => Term.open(e))]);
+    const live = list.filter(e => e.host && this.hostSessionCount(e.host));
+    items.push(['⏏ Disconnect these', live.length ? () => live.forEach(e => this.disconnectHost(e.host)) : null], '-',
+      ['Move to folder…', async () => { const p = await askText(`Move ${n} connections to folder (use / for subfolders)`, list[0].project || ''); if (p?.trim()) { for (const e of list) await this.move(e, p.trim(), e.env); toast(`Moved ${n} connections`); } }],
+      ['Copy details', () => copyText(list.map(e => `${e.name}\t${e.username ? e.username + '@' : ''}${e.host || e.url || ''}${e.port ? ':' + e.port : ''}`).join('\n'), `${n} connections copied`)]);
+    if (typeof Workspaces !== 'undefined' && Workspaces.list.length > 1) items.push(['📤 Copy to another workspace…', () => Workspaces.copyEntries(list)]);
+    items.push('-', [`🗑 Delete ${n} connections (Del)`, () => this.deleteAsk(list)]);
+    this.showMenu(ev, items);
+  },
+
+  // type-ahead: letters typed within a moment build a prefix; the next row whose name starts with it gets focus
+  typeAhead(host, ch) {
+    const now = Date.now();
+    this.ta = (now - (this.taAt || 0) < 800 ? this.ta || '' : '') + ch.toLowerCase(); this.taAt = now;
+    const rows = $$('.tree > .tnode', host).filter(n => n.dataset.id || n.dataset.key);
+    const name = n => ($('.nm', n)?.textContent || '').trim().toLowerCase();
+    const i = rows.findIndex(n => n.classList.contains('kbfocus') || (n.dataset.id && n.dataset.id === this.selected));
+    const order = [...rows.slice(i + (this.ta.length === 1 ? 1 : 0)), ...rows.slice(0, i + (this.ta.length === 1 ? 1 : 0))];
+    const hit = order.find(n => name(n).startsWith(this.ta));
+    if (hit) this.focusRow(host, hit);
+  },
+
+  // ✏️ Rename: only the Name (what the tree shows); everything else stays. Typed in
+  // the row itself, like Explorer: Enter (or clicking away) keeps it, Esc goes back.
+  rename(e) {
+    setTimeout(() => { // after the right-click menu has closed
+      const row = $$(`.tnode.item[data-id="${e.id}"]`).find(x => x.offsetParent), nm = row && $('.nm', row);
+      if (!nm) return this.renameAsk(e);
+      this.editing = true; row.draggable = false;
+      const inp = Object.assign(document.createElement('input'), { className: 'tree-rename', value: e.name || '', spellcheck: false, title: 'Enter keeps the new name · Esc goes back' });
+      nm.replaceWith(inp); inp.focus(); inp.select();
+      let over = false;
+      const finish = async keep => {
+        if (over) return;
+        over = true; this.editing = false;
+        const name = inp.value.trim(), tree = row.closest('.tree');
+        if (keep && name && name !== e.name) await this.saveName(e, name); else this.render();
+        this.renderLater = false; tree?.focus();
+      };
+      inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } });
+      inp.addEventListener('blur', () => finish(true));
+      for (const t of ['click', 'dblclick', 'mousedown']) inp.addEventListener(t, ev => ev.stopPropagation());
+    });
+  },
+  async renameAsk(e) {
     const name = (await askText('Name', e.name || '', 'Rename'))?.trim();
-    if (!name || name === e.name) return;
-    try { await api('POST', '/api/entries', { ...entryInput(e), name, password: e.password }); await poll(); toast('Renamed'); }
+    if (name && name !== e.name) await this.saveName(e, name);
+  },
+  async saveName(e, name) {
+    try {
+      await api('POST', '/api/entries', { ...entryInput(e), name, password: e.password });
+      const x = S.allEntries.find(y => y.id === e.id); if (x) x.name = name; // shown at once, not at the next refresh
+      await redrawAll(); toast('Renamed'); poll();
+    }
     catch (err) { toast(err.message, true); }
   },
 
@@ -865,6 +953,7 @@ const Tree = {
     const e = node?.dataset.id && byId(node.dataset.id);
     const items = [];
     if (e) {
+      items.push(['✏️ Rename… (F2)', () => this.rename(e)], ['Edit…', () => openEntryDialog(e)], '-'); // first, like in any tree
       if (e.url && !canDB(e)) items.push(['↗ Open link', () => openURL(e)], ['Copy URL', () => copyText(e.url)]);
       if (canDB(e)) {
         const t = SQL.tabs.find(x => x.entry.id === e.id);
@@ -910,14 +999,12 @@ const Tree = {
       items.push('-',
         ['🎨 Background colour…', () => pickEntryColor(e)],
         ...(e.extra?.color ? [['Remove the colour', () => setEntryColor(e, '')]] : []),
-        ['✏️ Rename… (F2)', () => this.rename(e)],
-        ['Edit…', () => openEntryDialog(e)],
         ['Duplicate', async () => {
           try { const c = await api('POST', '/api/entries', { ...entryInput(e), id: '', name: copyName(e.name, new Set(S.entries.map(x => x.name))), password: e.password }); await poll(); toast('Copy made — change what differs and Save'); openEntryDialog(byId(c.id) || c); }
           catch (err) { toast(err.message, true); }
         }],
         ['Move to folder…', async () => { const p = await askText('Folder (use / for subfolders)', e.project); if (p) this.move(e, p.trim(), e.env); }],
-        ['Delete', () => deleteEntries([e])]);
+        ['Delete (Del)', () => deleteEntries([e])]);
     } else if (node?.dataset.srvhost) { // a server with several logins
       const h = node.dataset.srvhost, port = +node.dataset.srvport || 0, sib = S.entries.find(x => x.host === h && (x.port || 0) === port);
       const logins = S.entries.filter(x => x.host === h && (x.port || 0) === port && !canDB(x));

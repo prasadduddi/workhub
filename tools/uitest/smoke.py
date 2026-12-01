@@ -1787,7 +1787,11 @@ with sync_playwright() as p:
         n = row("canDB(x)", "Payments DB UAT (read only)", "acme-ora-01.uat.example.com")
         expect(n.startswith("Payments DB UAT (read only)"), f"database row: {n!r}")
         n = row("canSSH(x) && !canDB(x)", "acme-jump-01.example.com", "acme-jump-01.example.com")
-        expect(n.startswith("acme-jump-01"), f"no name of its own: {n!r}")
+        expect(n.startswith("acme-jump-01.example.com"), f"a Name that is the host: {n!r}")
+        n = row("canDB(x)", "acme-ora-01.uat.example.com", "acme-ora-01.uat.example.com")
+        expect(n.startswith("acme-ora-01.uat.example.com") and "-" + "x" not in n, f"database Name that is the host: {n!r}")
+        n = row("canSSH(x) && !canDB(x)", "", "acme-jump-02.example.com")
+        expect(n.startswith("acme-jump-02"), f"no Name: {n!r}")
 
     @check("✏️ Rename a connection (menu and F2); double-click doesn't touch the tree filter")
     def _():
@@ -1798,13 +1802,24 @@ with sync_playwright() as p:
         row.click(button="right"); pg.wait_for_timeout(300)
         expect("Rename" in pg.inner_text("#ctxMenu"), "no Rename in the menu")
         pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
-        row.click(); pg.keyboard.press("F2"); pg.wait_for_selector("dialog.askbox[open]")
-        pg.fill("dialog.askbox[open] input", "LAB app server – renamed by smoke"); pg.click("dialog.askbox[open] [data-ask=ok]"); pg.wait_for_timeout(1500)
+        # F2: the name turns into a box in the row itself; Enter keeps it — shown at once
+        row.click(); pg.keyboard.press("F2"); pg.wait_for_selector("#view-terminal .tnode.item .tree-rename")
+        pg.wait_for_timeout(3000)  # the tree's refresh mustn't take the box away while typing
+        expect(pg.locator("#view-terminal .tree-rename").count() == 1, "the rename box went away by itself")
+        pg.fill("#view-terminal .tree-rename", "LAB app server – renamed by smoke"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
         expect(ev(f"byId('{e['id']}').name") == "LAB app server – renamed by smoke", "not renamed")
         expect(ev(f"byId('{e['id']}').host") == e["host"] and ev(f"byId('{e['id']}').port") == 2222, "rename changed more than the name")
         expect("renamed by smoke" in pg.inner_text(f"#view-terminal .tnode.item[data-id='{e['id']}'] .nm"), "the tree doesn't show the new name")
-        ev(f"Tree.rename(byId('{e['id']}')); 0"); pg.wait_for_selector("dialog.askbox[open]")
-        pg.fill("dialog.askbox[open] input", old); pg.click("dialog.askbox[open] [data-ask=ok]"); pg.wait_for_timeout(1200)
+        # Edit connection → Save: the new name is in the tree at once too
+        ev(f"openEntryDialog(byId('{e['id']}'))"); pg.wait_for_timeout(300)
+        pg.fill("#entryForm [name=name]", "LAB app server – edited by smoke"); pg.click("#entryDlg button[value=save]"); pg.wait_for_timeout(400)
+        expect("edited by smoke" in pg.inner_text(f"#view-terminal .tnode.item[data-id='{e['id']}'] .nm"), "Edit → Save didn't show the new name at once")
+        # Esc goes back; then the menu's Rename… puts it back
+        ev(f"Tree.rename(byId('{e['id']}')); 0"); pg.wait_for_selector("#view-terminal .tree-rename")
+        pg.fill("#view-terminal .tree-rename", "never saved"); pg.keyboard.press("Escape"); pg.wait_for_timeout(500)
+        expect(ev(f"byId('{e['id']}').name") == "LAB app server – edited by smoke", "Esc saved it")
+        ev(f"Tree.rename(byId('{e['id']}')); 0"); pg.wait_for_selector("#view-terminal .tree-rename")
+        pg.fill("#view-terminal .tree-rename", old); pg.keyboard.press("Enter"); pg.wait_for_timeout(1200)
         expect(ev(f"byId('{e['id']}').name") == old, "couldn't rename it back")
         # double-click connects; the filter stays empty and every server stays in the tree
         n = ev("document.querySelectorAll('#view-terminal .tnode.item').length")
@@ -1812,6 +1827,78 @@ with sync_playwright() as p:
         expect(ev("document.querySelector('#view-terminal .tree-tools input').value") == "", "the filter got text")
         expect(ev("document.querySelectorAll('#view-terminal .tnode.item').length") == n, "rows disappeared from the tree")
         ev("Term.tabs.filter(t => !t.closed).forEach(t => Term.close(t)); EnvSwitch.set('')")
+
+    @check("tree like any tree: Rename / Edit first in the menu, Del asks, typing jumps to a name")
+    def _():
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(400)
+        e = ev("S.entries.find(x => x.port === 2222)")
+        row = pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}']").first
+        row.click(button="right"); pg.wait_for_timeout(300)
+        first = ev("[...document.querySelectorAll('#ctxMenu > button')].slice(0, 2).map(b => b.textContent)")
+        expect(first[0].startswith("✏️ Rename") and first[1].startswith("Edit"), f"menu starts with: {first}")
+        pg.keyboard.press("Escape"); ev("document.querySelector('#ctxMenu').hidden = true")
+        ev("window.__askManual = true")  # answer the yes/no box here (the harness would OK it)
+        try:
+            row.click(); pg.keyboard.press("Delete"); pg.wait_for_selector("dialog.askyes[open]", timeout=5000)
+            expect("Recycle bin" in pg.inner_text("dialog.askyes[open]"), "Del didn't ask")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_timeout(300)
+        finally:
+            ev("window.__askManual = false")
+        expect(ev(f"!!byId('{e['id']}')"), "Del deleted without asking")
+        # type the first letters of another row's name: it gets the focus
+        target = ev("""(() => { const rows = [...document.querySelectorAll('#view-terminal .tree > .tnode.item')];
+            const r = rows.find(n => n.dataset.id !== '%s' && /^[a-z]{3}/i.test(n.querySelector('.nm').textContent.trim())); return r && [r.dataset.id, r.querySelector('.nm').textContent.trim().slice(0, 3)]; })()""" % e['id'])
+        if target:
+            row.click(); pg.keyboard.type(target[1].lower()); pg.wait_for_timeout(200)
+            got = ev("document.querySelector('#view-terminal .tnode.kbfocus .nm')?.textContent.trim() || ''")
+            expect(got.lower().startswith(target[1].lower()), f"typing {target[1]!r} went to {got!r}")
+        ev("EnvSwitch.set('')")
+
+    @check("tree: Ctrl+click / Shift+click select several; their menu; Del asks for all of them")
+    def _():
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(400)
+        ids = ev("[...document.querySelectorAll('#view-terminal .tree > .tnode.item')].map(r => r.dataset.id).slice(0, 4)")
+        expect(len(ids) >= 4, f"need 4 rows: {ids}")
+        rows = lambda i: pg.locator(f"#view-terminal .tnode.item[data-id='{ids[i]}']").first
+        rows(0).click(); rows(2).click(modifiers=["ControlOrMeta"])  # Ctrl on Windows (Ctrl+click is a right-click on a Mac)
+        sel = ev("Tree.selection().map(e => e.id)")
+        expect(sorted(sel) == sorted([ids[0], ids[2]]), f"Ctrl+click: {sel}")
+        rows(0).click(); rows(3).click(modifiers=["Shift"])
+        sel = ev("Tree.selection().map(e => e.id)")
+        expect(sorted(sel) == sorted(ids[:4]), f"Shift+click: {sel}")
+        n_sel = ev("new Set([...document.querySelectorAll('#view-terminal .tnode.item.sel')].map(r => r.dataset.id)).size")
+        expect(n_sel == 4, f"{n_sel} shown selected, want 4")
+        rows(1).click(button="right"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect("4 selected" in m and "Delete 4 connections" in m and "Move to folder" in m, f"menu for several: {m!r}")
+        ev("document.querySelector('#ctxMenu').hidden = true")  # (Esc in the tree would clear the selection)
+        ev("window.__askManual = true")
+        try:
+            pg.locator("#view-terminal .tree").first.focus(); pg.keyboard.press("Delete"); pg.wait_for_selector("dialog.askyes[open]", timeout=5000)
+            expect("4 connections" in pg.inner_text("dialog.askyes[open]"), "Del didn't ask for all 4")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_timeout(300)
+        finally:
+            ev("window.__askManual = false")
+        expect(all(ev(f"!!byId('{i}')") for i in ids), "something was deleted")
+        pg.locator("#view-terminal .tree").first.focus(); pg.keyboard.press("Escape")
+        expect(ev("Tree.multi.size") == 0, "Esc didn't clear the selection")
+        rows(1).click()
+        expect(ev("Tree.selection().length") == 1, "a plain click didn't select just one")
+        ev("EnvSwitch.set('')")
+
+    @check("⏏ Disconnect all: small and in view with many SSH tabs")
+    def _():
+        if ssh_off():
+            raise Skip("SSH is switched off")
+        ev("(() => { show('terminal'); EnvSwitch.set('ALL'); const e = S.entries.find(x => x.port === 2222); for (let i = 0; i < 6; i++) Term.open(e); })()")
+        pg.wait_for_function("Term.tabs.filter(t => !t.closed).length >= 6", timeout=20000); pg.wait_for_timeout(800)
+        b = ev("""(() => { const b = document.querySelector('#termTabs .xall'), t = document.querySelector('#termTabs');
+            if (!b) return null; const r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return [r.left >= q.left - 1 && r.right <= q.right + 1 && r.width > 0, Math.round(r.width), b.textContent.trim()]; })()""")
+        expect(b and b[0], f"⏏ not in view: {b}")
+        expect(b[1] <= 40 and b[2] == "⏏", f"not small: {b}")
+        pg.click("#termTabs .xall"); pg.wait_for_timeout(800)
+        expect(ev("Term.tabs.filter(t => !t.local && !t.closed).length") == 0, "SSH tabs left open")
+        ev("EnvSwitch.set('')")
 
     @check("the version in the title bar")
     def _():

@@ -372,8 +372,13 @@ const HELP_TOPICS = [
     'The bar under the editor: Ctrl+F find, Ctrl+H replace, Ctrl+G go to a line; Wrap; the language for colours (JSON, XML, SQL, YAML…); text size A– / A+.',
     'Extract info pulls hosts, URLs and logins out of the note into connections; ✏️ Sketch adds a drawing to it.'] },
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
-    'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2.',
+    'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'Keys in the connection trees', k: 'tree keyboard keys f2 delete del enter arrows type jump find rename', v: 'terminal', s: [
+    'Click a connection to select it; double-click or Enter connects. ↑ ↓ move, → ← open and fold folders, Home / End.',
+    'F2 renames in the row itself (Enter keeps it, Esc goes back). Del deletes (it asks; deleted connections go to the 🗑 Recycle bin). Type the first letters of a name to jump to it.',
+    'Several at once: Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A all, Esc clears. Right-click one of them for what can be done to all (run a command, find in logs, open terminals, disconnect, move, copy, delete), or drag them onto a folder.',
+    'Right-click: ✏️ Rename… and Edit… first, then connect, copy, move and the rest.'] },
   { t: 'Tickets as a board', k: 'board kanban columns sprint iteration drag drop state status jira azure devops', v: 'jira', s: [
     'Tickets → ▦ Board (on the Jira or the Azure DevOps tab): the open ones as columns by state.',
     'Drag a card to another column to change its state there (sent when you drop it). Jira only allows the moves its workflow has — if one isn’t allowed, open the issue and pick a status.',

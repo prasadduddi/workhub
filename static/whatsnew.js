@@ -4,6 +4,13 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.5', title: 'Every connection shows its Name; the tree works like a tree', items: [
+    ['🌳', 'The tree works like other trees', 'Right-click → ✏️ Rename… and Edit… come first. F2 renames, Del deletes (asks first; Undo and the 🗑 Recycle bin as usual), Enter connects, arrows move, and typing the first letters of a name jumps to it.', 'terminal'],
+    ['✏️', 'Rename in the row', 'F2 (or right-click → Rename…) turns the name into a box in the row itself, like Explorer: Enter keeps it, Esc goes back. The new name shows at once — also after Edit connection → Save.', 'terminal'],
+    ['☑', 'Select several connections', 'Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A all, Esc clears. Right-click them: run a command on all, find in logs, open their terminals, disconnect, move to a folder, copy, delete (Del) — or drag them onto a folder together.', 'terminal'],
+    ['⏏', 'Disconnect all, always in view', 'With many SSH tabs, the small ⏏ (Disconnect all) stays at the right end of the tabs.', 'terminal'],
+    ['🏷', 'The Name, always', 'A connection whose Name is just its host (e.g. acme-app-01.example.com) now shows that Name too — before, the tree showed the user or a shortened host instead. A connection without a Name still shows its host.', 'terminal'],
+  ] },
   { v: '1.26.4', title: 'Your connection names in the trees; Rename', items: [
     ['🏷', 'The Name you gave a connection, in full', 'The SSH, Files and Database trees show each connection’s Name from Edit connection in full (user@host under it). Without a name of its own, a row shows the host as before.', 'terminal'],
     ['✏️', 'Rename a connection', 'Right-click a connection → ✏️ Rename… (or select it and press F2): changes only its Name.', 'terminal'],
