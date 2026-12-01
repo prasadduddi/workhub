@@ -1776,6 +1776,15 @@ with sync_playwright() as p:
         expect(pg.is_visible("#taskMain .thead-r1 #workTitle") and pg.is_visible("#taskMain .thead-r2 #tfindIn") and not pg.locator("#taskMain .thead [data-tact=word]").count(), "thread header rows")
         ev("show('dashboard')")
 
+    @check("the version in the title bar")
+    def _():
+        ev("S.appVer = 'v1.26.1-2026-12-01-1712'; setTitle(); 0")
+        expect(ev("document.title").startswith("QuietSignal 1.26.1 — "), f"title: {ev('document.title')!r}")
+        ev("S.appVer = 'v1.26.1-win7'; setTitle(); 0")
+        expect(ev("document.title").startswith("QuietSignal 1.26.1-win7 — "), f"title: {ev('document.title')!r}")
+        ev("S.appVer = ''; poll(); 0"); pg.wait_for_timeout(800)
+        expect(ev("document.title").startswith("QuietSignal dev — "), f"demo title: {ev('document.title')!r}")
+
     @check("improvements 14: Ask name, API help, Git chips / mentions / branches, Jira status-comment-assign, board, find in logs, incident, runbook, compare between servers")
     def _():
         # Ask is just Ask; Help on the API page has its own topics

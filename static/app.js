@@ -646,6 +646,7 @@ async function poll() {
     if (restarted) S.restarted = true; // QuietSignal restarted itself (update / install): reopen the last session
     $('#dataDir').textContent = 'Data: ' + data_dir; S.dataDir = data_dir;
     $('#appVersion').textContent = 'Version ' + app_version;
+    if (S.appVer !== app_version) { S.appVer = app_version; setTitle(); } // the version in the title bar
     $('#appVersion').title = 'Data: ' + data_dir + ' — ☰ › ⚙ Settings › Data folder';
     if (v !== S.version) { S.version = v; await refreshAll(); }
   } catch (e) { if (e.message !== 'unauthorized') console.error('QuietSignal refresh failed:', e); }
@@ -653,10 +654,17 @@ async function poll() {
 setInterval(poll, 2500);
 
 // ---------- settings / capture ----------
+// The window title: "QuietSignal 1.26.1 — Default" (the release number without
+// its build time: v1.26.1-2026-12-01-1712 → 1.26.1; a local build shows its date).
+function setTitle() {
+  if (new URLSearchParams(location.search).has('popout')) return; // a pop-out window keeps its own title (what it shows)
+  const v = (S.appVer || '').replace(/^v/, '').replace(/-\d{4}-\d{2}-\d{2}-\d{4}$/, '');
+  document.title = `QuietSignal${v ? ' ' + v : ''} — ${S.settings.workspace || 'Default'}`;
+  if (window.whSetTitle && document.title !== window.lastTitle) { window.lastTitle = document.title; window.whSetTitle(document.title); }
+}
 function renderSettings() {
   $('#wsName').textContent = S.settings.workspace || 'Default';
-  if (!new URLSearchParams(location.search).has('popout')) document.title = `QuietSignal — ${S.settings.workspace || 'Default'}`; // a pop-out window keeps its own title (what it shows)
-  if (window.whSetTitle && document.title !== window.lastTitle) { window.lastTitle = document.title; window.whSetTitle(document.title); }
+  setTitle();
   $('#watchToggle').checked = !!S.settings.watch;
   const cap = $('#capBtn'), on = !!S.settings.watch;
   cap.classList.toggle('on', on);

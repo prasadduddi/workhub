@@ -4,6 +4,9 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.2', title: 'The version in the title bar', items: [
+    ['🏷', 'Version in the title bar', 'The window title shows which version you run, e.g. “QuietSignal 1.26.2 — Default” (also in the taskbar and Alt+Tab).', ''],
+  ] },
   { v: '1.26.1', title: 'A build for Windows 7', items: [
     ['🪟', 'Windows 7', 'QuietSignal needs Windows 10 or 11. For an old Windows 7 PC there can be a separate web build (…-win7.exe, made on request): it doesn’t update itself (the normal versions wouldn’t start there), and the local Windows terminal isn’t available on Windows 7 — SSH tabs work.', ''],
   ] },
