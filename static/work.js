@@ -353,6 +353,7 @@ const Work = {
         </div>
       </div>
       ${w.archived ? `<div class="tarch-bar">🗄 This thread is archived (hidden from the list). <button class="icon" data-tact="unarchive">Unarchive</button></div>` : ''}
+      ${typeof Incident !== 'undefined' ? Incident.barHTML(w) : ''}
       ${this.ticketDoneHTML(w)}
       ${this.ticketPRsHTML(w)}
       ${this.pinsHTML(w)}

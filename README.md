@@ -8,16 +8,21 @@ One file, no install, no admin rights, no Python, Java or Oracle client needed.
 ## Two versions (same app, same data)
 | File | What it is |
 |---|---|
-| `QuietSignal-web.exe` | **Web version** – opens in your browser; a small console window shows it's running. |
-| `QuietSignal-Desktop.exe` | **Desktop version** – its own window (Microsoft Edge WebView2, built into Windows 10/11), no console. Closing the window stops it. Links open in your normal browser. If WebView2 is missing it falls back to the browser. |
+| `QuietSignal-web-<version>.exe` | **Web version** – opens in your browser; a small console window shows it's running. |
+| `QuietSignal-Desktop-<version>.exe` | **Desktop version** – its own window (Microsoft Edge WebView2, built into Windows 10/11), no console. Closing the window stops it. Links open in your normal browser. If WebView2 is missing it falls back to the browser. |
 
 Both use the same data, so you can switch between them. Run one at a time per workspace
 (starting the other just opens a window onto the one already running).
+The downloads carry their version (e.g. `QuietSignal-Desktop-1.26.0.exe`); **⚙ Settings → Install** copies it as
+`QuietSignal-Desktop.exe`, so shortcuts and updates keep working.
+
+Needs **64-bit Windows 10 or 11** (Windows 7 and 8.1 are not supported: the Go version it is built with
+needs Windows 10).
 
 ## Get it onto a Windows laptop
 
 **Easiest (no Git or Go needed):** open this repository's **Releases** page in the
-browser, download `QuietSignal-Desktop.exe` and/or `QuietSignal-web.exe` (or the zip with both), save it
+browser, download `QuietSignal-Desktop-<version>.exe` and/or `QuietSignal-web-<version>.exe` (or the zip with both), save it
 in a folder you own such as `Documents\QuietSignal`, and double-click it.
 
 **Build it yourself on the laptop (no admin needed):**

@@ -6,11 +6,14 @@ package main
 
 import (
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var attachLine = regexp.MustCompile(`<p>📎[\s\S]*?</p>`)
 
 type standupLine struct {
 	Thread string   `json:"thread"`
@@ -45,9 +48,12 @@ func (s *Store) standup(since time.Time) (done, doing, blocked []standupLine) {
 			if p.Kind != "note" || p.From != "" || p.At.Before(since) { // what you wrote (not captures, emails or documents)
 				continue
 			}
+			if strings.HasPrefix(p.HTML, "<p>📡 Capture on") { // a packet capture's own post
+				continue
+			}
 			t := strings.TrimSpace(p.Text)
-			if t == "" {
-				t = strings.Join(strings.Fields(tagRe.ReplaceAllString(p.HTML, " ")), " ")
+			if t == "" { // what you typed: attached files (📎 lines) left out
+				t = strings.Join(strings.Fields(tagRe.ReplaceAllString(attachLine.ReplaceAllString(p.HTML, " "), " ")), " ")
 			}
 			if r := []rune(t); len(r) > 140 {
 				t = string(r[:140]) + "…"

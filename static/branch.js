@@ -25,3 +25,40 @@ const Branch = {
     } catch (err) { toast(err.message, true); }
   },
 };
+
+// Ticket keys in text (PAY-123, AB#4101) as chips that open the ticket
+// (only projects you track in Jira — so "UTF-8" stays text — and Azure DevOps AB#)
+function ticketChips(escaped) {
+  const projects = new Set((typeof Jira !== 'undefined' ? Jira.issues : []).map(j => j.key.split('-')[0]));
+  return escaped.replace(/\b(AB#\d+|[A-Z][A-Z0-9_]+-\d+)\b/g, k => k.startsWith('AB#') || projects.has(k.split('-')[0]) ? `<button type="button" class="tchip" data-tkt="${k}" title="Open ${k}">${k}</button>` : k);
+}
+function openTicket(key) {
+  const ado = /^AB#(\d+)$/.exec(key);
+  if (ado) { show('ado'); Ado.sel = 'i:' + ado[1]; if (!Ado.items.some(x => x.id === +ado[1])) Ado.add(ado[1]); return Ado.render(); }
+  show('jira'); Jira.sel = 'i:' + key; Jira.open.add('f:open');
+  if (!Jira.issues.some(j => j.key === key)) return Jira.add(key);
+  Jira.render();
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-tkt]'); if (t) { e.preventDefault(); e.stopPropagation(); openTicket(t.dataset.tkt); } }, true);
+
+// ⎇ the commits and branches in your repositories (Git page) that mention a ticket
+const GitMentions = {
+  cache: {},
+  html(key, redraw) {
+    if (typeof Git === 'undefined' || !Git.repos().length) return '';
+    const m = this.cache[key];
+    if (!m) { this.cache[key] = { loading: true }; api('GET', '/api/git/mentions?key=' + encodeURIComponent(key)).then(r => { this.cache[key] = r; redraw(); }, err => { this.cache[key] = { error: err.message }; redraw(); }); }
+    if (!m || m.loading) return '<div class="gsec"><h4>⎇ In your repositories</h4><div class="muted tiny">Looking…</div></div>';
+    if (m.error || m.nogit) return '';
+    const n = m.repos.reduce((s, r) => s + r.commits.length, 0);
+    return `<div class="gsec"><h4>⎇ In your repositories <span class="n">${n} commit${n === 1 ? '' : 's'}</span></h4>${m.repos.map(r => `<div class="gm-repo"><b>${esc(r.name)}</b>
+        ${r.branches.map(b => `<span class="ref" title="Branch">⑂ ${esc(b)}</span>`).join(' ')}
+        ${r.commits.map(c => `<div class="grow gm-c" data-gitc="${esc(r.repo)}" data-hash="${esc(c.hash)}" title="Show it on the Git page"><span class="h">${esc(c.short)}</span> ${esc(c.subject)} <span class="muted tiny">${esc(c.author)} · ${esc(fmtTime(c.date))}</span></div>`).join('')}</div>`).join('')
+      || `<div class="muted tiny">Nothing in your repositories mentions ${esc(key)} yet.</div>`}</div>`;
+  },
+};
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-gitc]'); if (!c) return;
+  show('git'); await Git.open(c.dataset.gitc, ''); Git.show(c.dataset.hash);
+});
+

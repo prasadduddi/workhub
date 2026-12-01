@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,6 +29,8 @@ func TestStandup(t *testing.T) {
 	s.SaveWorkItem(WorkItem{Title: "Old thing", Status: "doing"})
 	s.AddPost(a.ID, Post{Kind: "note", HTML: "<p>Second approver <b>done</b></p>"})
 	s.AddPost(a.ID, Post{Kind: "capture", Text: "copied text"})
+	s.AddPost(a.ID, Post{Kind: "note", HTML: `<p>📎 <a href="/api/props/files/ab12">script.sh</a> <span class="muted">(66 B)</span></p>`})
+	s.AddPost(a.ID, Post{Kind: "note", HTML: `<p>📡 Capture on <b>10.0.0.5</b> (any) — 12 packets, 1.2 KB</p>`})
 	s.AddPost(b.ID, Post{Kind: "note", Text: "Waiting for the DBA", From: "Outlook"})
 	done, doing, blocked := s.standup(time.Now().Add(-time.Hour))
 	if len(done) != 1 || done[0].Ticket != "PAY-201" || len(done[0].Notes) != 1 || done[0].Notes[0] != "Second approver done" {
@@ -81,3 +84,47 @@ func TestGitBranch(t *testing.T) {
 }
 
 func jsonStr(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// A ticket in your repositories: the commits and branches that mention it; how far branches are from main.
+func TestGitMentionsAheadBehind(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	repo := t.TempDir()
+	c := func(args ...string) {
+		gitT(t, repo, append([]string{"-c", "user.name=T", "-c", "user.email=t@example.com"}, args...)...)
+	}
+	gitT(t, repo, "init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("a\n"), 0o644)
+	gitT(t, repo, "add", ".")
+	c("commit", "-qm", "start")
+	gitT(t, repo, "checkout", "-qb", "feature/PAY-205-limits")
+	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("b\n"), 0o644)
+	c("commit", "-qam", "pay-205 tier limits")
+	c("commit", "-q", "--allow-empty", "-m", "more for PAY-205")
+	gitT(t, repo, "checkout", "-q", "main")
+	c("commit", "-q", "--allow-empty", "-m", "unrelated")
+	s, _ := OpenStore(t.TempDir())
+	st := s.Settings()
+	st.Repos = []string{repo}
+	s.SetSettings(st)
+	a := &App{store: s}
+	_, out := call(t, a.handleGitMentions, "GET", "/api/git/mentions?key=PAY-205", "")
+	rs := out["repos"].([]any)
+	if len(rs) != 1 {
+		t.Fatalf("mentions: %v", out)
+	}
+	m := rs[0].(map[string]any)
+	if len(m["commits"].([]any)) != 2 || len(m["branches"].([]any)) != 1 || m["branches"].([]any)[0] != "feature/PAY-205-limits" {
+		t.Fatalf("mention: %v", m)
+	}
+	_, out = call(t, a.handleGitAheadBehind, "GET", "/api/git/aheadbehind?path="+url.QueryEscape(repo), "")
+	ab := out["branches"].(map[string]any)["feature/PAY-205-limits"].(map[string]any)
+	if out["base"] != "main" || ab["ahead"].(float64) != 2 || ab["behind"].(float64) != 1 {
+		t.Fatalf("ahead/behind: %v", out)
+	}
+	if code, _ := call(t, a.handleGitAheadBehind, "GET", "/api/git/aheadbehind?path=/elsewhere", ""); code != 400 {
+		t.Fatal("a repository that isn't on the Git page was read")
+	}
+}

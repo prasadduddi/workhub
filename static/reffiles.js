@@ -75,6 +75,7 @@ const Ref = {
     if (it.missing) { el.innerHTML = `<div class="ghead"><h3>⚠ ${esc(this.base(p))}</h3><span class="spacer"></span><button data-ra="delete" class="danger">Remove link</button></div><div class="dberr">Can't find <b>${esc(it.link)}</b> from this PC (drive not connected, or moved?). The link is kept.</div>`; return; }
     const json = /\.(json|jsonc|avsc)$/i.test(p);
     el.innerHTML = `<div class="ghead"><h3>${this.icon(it)} ${esc(this.base(p))}</h3><span class="muted tiny">${esc(p)} · ${fmtSize(it.size)} · ${esc(fmtDateTime(it.mod))}</span><span class="spacer"></span>
+        ${/\.(md|markdown)$/i.test(p) ? '<button data-runbook title="Its commands (``` code blocks) as steps: send each to the SSH tab you have open">▶ Run steps</button>' : ''}
         ${this.isText(p) ? '<button class="primary" data-ra="save" title="Ctrl+S">Save</button>' : ''}
         <button data-ra="openfile" title="Open it in its default program (Word, Excel, Notepad…)">↗ Open</button><a class="btnlike" href="${this.url(p, 1)}">Download</a><button class="icon" data-ramore title="More: older copies, Open in Explorer, rename, delete" aria-label="More">⋯</button>
         <span class="ra-more" hidden><button data-ra="history">🕘 Older copies</button><button data-ra="reveal">📂 Open in Explorer</button>${it.linked ? '' : it.link ? '<button data-ra="rename">✎ Rename link</button><button data-ra="delete" title="Removes only the link — the file stays where it is">🗑 Remove link</button>' : '<button data-ra="rename">✎ Rename</button><button data-ra="delete">🗑 Delete</button>'}</span></div>
@@ -483,4 +484,6 @@ document.addEventListener('keydown', e => {
     : !mod && k === 'f2' ? () => Ref.rename() : k === 'escape' && (Ref.clip || Ref.multi.size > 1) ? () => { Ref.clip = null; Ref.select(Ref.sel); } : null;
   if (act) { e.preventDefault(); act(); }
 });
+// ▶ Run steps: a Markdown runbook as steps for the SSH tab you have open (runbook.js)
+$('#refDetail').addEventListener('click', e => { if (e.target.closest('[data-runbook]') && Ref.cm) Runbook.open(Ref.base(Ref.sel), Ref.cm.getValue()); });
 

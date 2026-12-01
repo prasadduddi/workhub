@@ -75,7 +75,7 @@ const Ask = {
     const inp = (k, v, ph, type = 'text') => `<input data-set="${k}" type="${type}" value="${esc(v || '')}" placeholder="${esc(ph)}" style="width:300px" autocomplete="off">`;
     const signed = this.conf?.signed_in ? '✓ connected' : '';
     return [
-      row('🔎 Ask Confluence & Jira', 'Search Confluence pages and Jira issues together from the 🔎 Ask page in the left menu. Jira uses your Jira settings.', btn('ask-open', 'Open Ask')),
+      row('🔎 Ask', 'Search Confluence pages, Jira issues, Azure DevOps work items and your own threads together from the 🔎 Ask page in the left menu. Jira and Azure DevOps use their own settings.', btn('ask-open', 'Open Ask')),
       row('Confluence sign-in', 'Same as Jira works for Atlassian Cloud (Confluence at <site>/wiki). Server / Data Center: its own address and a personal access token, or sign in with the browser.',
         sel('conf-mode', mode, [['jira', 'Same as my Jira login (Atlassian Cloud)'], ['browser', 'Sign in with browser (Desktop) — SSO / MFA'], ['cloud', 'Confluence Cloud — email + API token'], ['server', 'Server / Data Center — personal access token'], ['basic', 'Username + password']])),
       row('Confluence address', mode === 'jira' ? 'Leave empty to use your Jira site + /wiki' : 'e.g. https://acme.atlassian.net/wiki or https://confluence.acme.com', inp('conf-url', c.base_url, mode === 'jira' ? '(your Jira site)/wiki' : 'https://…')),

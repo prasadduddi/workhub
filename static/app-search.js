@@ -447,7 +447,9 @@ const Today = {
     const revs = typeof Ado === 'undefined' ? 0 : (Ado.reviews || []).length;
     const pipesBad = typeof Ado === 'undefined' ? 0 : (Ado.pipes || []).filter(p => ['failed', 'partiallySucceeded'].includes(p.result)).length;
     const tile = (icon, n, label, attr, cls = '') => `<button class="need ${cls}" ${attr}><span class="need-ic">${icon}</span><b>${n}</b><span>${label}</span></button>`;
+    const inc = typeof Incident !== 'undefined' && Incident.cur();
     const needs = [
+      inc && tile('🚨', Incident.mins(inc.at), `incident: ${esc(inc.title)}`, 'data-inc="go"', 'bad'),
       due.length && tile('⏰', due.length, `reminder${due.length > 1 ? 's' : ''} due today`, 'data-tneed="rem"', due.some(r => new Date(r.post.remind_at) < new Date()) ? 'late' : ''),
       down && tile('📡', down, `monitor${down > 1 ? 's' : ''} down`, 'data-tgo="monitor"', 'bad'),
       fix && tile('⚠', fix, `connection${fix > 1 ? 's' : ''} need${fix > 1 ? '' : 's'} attention`, 'data-find="needs:attention"', 'warn'),
@@ -526,7 +528,8 @@ function renderBoard() {
     return;
   }
   if (home) { // the overview: recent captures (folded) and the way to the full list
-    board.innerHTML = RecentCaps.html() + `<div class="home-all"><button data-homeall="1">All connections and links (${list.length}) ▾</button><span class="muted tiny">or type in the search above to find one</span></div>`;
+    board.innerHTML = RecentCaps.html(); // the full list: from the search box (its tips, or ↓)
+    if ($('#hintAllN')) $('#hintAllN').textContent = ` (${list.length})`;
     S.kbList = []; Bulk.bar(); Saved.render(); return;
   }
   const back = Home.all && !Home.filtering() ? `<div class="home-all top"><button data-homeall="0">▴ Back to the overview</button><span class="muted tiny">All ${list.length} connections and links</span></div>` : '';
@@ -1111,6 +1114,7 @@ function connectEntry(e) {
 // its details, Alt+P / U / H / J copy password, user, host, JDBC or URL.
 $('#search').addEventListener('keydown', ev => {
   const list = S.kbList || [];
+  if (ev.key === 'ArrowDown' && !$('#search').value.trim() && Home.on()) { ev.preventDefault(); $('#searchHint').hidden = true; show('dashboard'); return Home.set(true); } // ↓ in the empty box: everything
   if (!$('#search').value.trim() || !list.length) return;
   const e = list[S.kbSel] || list[0];
   const key = ev.key.toLowerCase();
@@ -1149,6 +1153,7 @@ let recentTimer;
 $('#search').addEventListener('input', () => { clearTimeout(recentTimer); Recent.render(); recentTimer = setTimeout(() => S.kbList?.length && Recent.add($('#search').value), 2500); });
 $('#search').addEventListener('keydown', ev => { if (ev.key === 'Enter' && S.kbList?.length) Recent.add($('#search').value); }, true);
 $('#searchHint').addEventListener('mousedown', ev => { // mousedown: before the box loses focus
+  if (ev.target.closest('[data-homeall]')) { ev.preventDefault(); $('#searchHint').hidden = true; show('dashboard'); return Home.set(true); }
   const c = ev.target.closest('[data-recent]');
   if (c) { ev.preventDefault(); $('#search').value = c.dataset.recent; S.kbSel = 0; renderBoard(); Recent.render(); return; }
   if (ev.target.closest('[data-recentclear]')) { ev.preventDefault(); try { localStorage.removeItem('recentSearches'); } catch { /* ignore */ } Recent.render(); }

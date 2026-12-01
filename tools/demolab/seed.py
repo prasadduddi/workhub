@@ -141,6 +141,7 @@ FILES = {
     "YAML/ansible/restart-batch.yml": "- hosts: batch_uat\n  become: true\n  tasks:\n    - name: Restart batch\n      service: name=acme-batch state=restarted\n",
     "Properties/UAT/application.properties": "server.port=8443\nspring.datasource.url=jdbc:oracle:thin:@acme-ora-uat01.acme.local:1521/PAYUAT\ntpp.gateway.url=https://acme-tpp-01.uat.acme.local/gateway\n",
     "Properties/PROD/application.properties": "server.port=8443\nspring.datasource.url=jdbc:oracle:thin:@acme-ora-prd01.acme.local:1521/PAYPRD\n",
+    "Runbooks/Restart the batch.md": "# Restart the batch\n\nOn the batch server (SSH tab open on it). Check nothing is running first:\n\n```\nps -ef | grep -i batch\n```\n\nStop it and wait for the queue to drain:\n\n```\n/opt/batch/stop.sh\n```\n\nStart it again and check the log:\n\n```\n/opt/batch/start.sh\ntail -n 20 /var/log/batch.log\n```\n",
     "Runbooks/Release 4.2.1 checklist.txt": "1. Freeze batch (acme-bat-01)\n2. Deploy pay-api 4.2.1 via Jenkins pay-api-deploy\n3. Smoke test Picasso + Touchpoint\n4. Unfreeze batch\n",
 }
 

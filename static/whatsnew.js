@@ -4,6 +4,16 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.0', title: 'Manage Jira, boards, incidents, runbooks you can run, find in logs', items: [
+    ['◆', 'Manage Jira issues', 'Jira page → an issue: the status list moves it, 🙋 Assign to me / 🙅 Unassign me, and comments (read and add) — each sent only when you press it. Refresh and everything else still only reads. Needs a Jira token (the browser sign-in only reads).', 'jira'],
+    ['▦', 'Boards', 'Tickets → ▦ Board: open issues / work items as columns by state; drag a card to another column to change it (Azure DevOps: pick the iteration). Click a card for its details.', 'tickets'],
+    ['🚨', 'Incident mode', 'Tools → 🚨 Start an incident…: a starred thread that collects captures, the servers you connect to, runbook steps and log searches with their time. ⏹ End incident writes how long it took; 📋 Post-mortem gives a draft to fill in and copy.', 'tasks'],
+    ['▶', 'Runbooks you can run', 'Folders → a Markdown (.md) runbook → ▶ Run steps: each ``` code block is a step; ▶ Send types it into the SSH tab you have open and ticks it (PROD asks first).', 'ref'],
+    ['🔎', 'Find in logs on several servers', 'Tools → 🔎 Find in logs…: paste an ID, tick servers (or + UAT, + DEV…), say which log folders — grep runs on all at once, results by server, 📌 Post to a thread. PROD asks first; it only reads.', 'terminal'],
+    ['⎇', 'Tickets and Git', 'A ticket’s details list the commits and branches in your repositories that mention it; the Git history shows ticket keys as chips that open the ticket; local branches show ↑ahead ↓behind main; remote branches are folded.', 'git'],
+    ['⇆', 'Compare a file between servers', 'Tools → ⇆ Compare a file between servers…: pick two servers (UAT and PROD) and the file path — the difference side by side, only read.', 'ref'],
+    ['✨', 'Smaller fixes', 'Ask is just “🔎 Ask” (it searches Confluence, Jira, Azure DevOps and your threads). Help has topics for the API page and Notes. Stand-up notes leave out attached files and packet captures. “All connections and links” moved into the search box’s tips (or ↓ in the empty box). The downloads carry their version (QuietSignal-Desktop-1.26.0.exe); Install still puts it in place as QuietSignal-Desktop.exe — coming from 1.25.0 or older, download it once from the releases page.', ''],
+  ] },
   { v: '1.25.0', title: 'Pull requests to review, pipelines in Monitor, Ask over Azure DevOps', items: [
     ['📝', 'Stand-up notes', 'Tasks → 📝 (or Tools → Stand-up notes…): what you wrote in your threads since the last working day, what is in progress and blocked, and the tickets that moved — edit and copy into Teams. Made on this PC.', 'tasks'],
     ['⑂', 'A branch for a ticket', 'Jira and Azure DevOps → ⑂ Branch: copy a name like feature/PAY-205-refund-limits, or create it in a repository from the Git page (your files and current branch stay as they are).', 'tickets'],

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -20,9 +21,17 @@ import (
 // oldAppNames: what the app was called before (release files, shortcuts).
 var oldAppNames = []string{"WorkHub", "Northstar"}
 
-// newExeName: the release files' names since the app was renamed
-// (WorkHub-Desktop.exe → QuietSignal-Desktop.exe); other names stay.
+// reVersionedExe: a release file as downloaded, with its version in the name
+// (QuietSignal-Desktop-1.26.0.exe, QuietSignal-web-1.27.0-beta.1.exe).
+var reVersionedExe = regexp.MustCompile(`(?i)^(QuietSignal-(?:web|Desktop))-v?\d+\.\d+[0-9A-Za-z.\-]*\.exe$`)
+
+// newExeName: the name the installed copy has — without the version, so
+// shortcuts and updates keep working — and the new name since the app was
+// renamed (WorkHub-Desktop.exe → QuietSignal-Desktop.exe); other names stay.
 func newExeName(n string) string {
+	if m := reVersionedExe.FindStringSubmatch(n); m != nil {
+		return m[1] + ".exe"
+	}
 	for _, old := range oldAppNames {
 		if rest, ok := strings.CutPrefix(n, old+"-"); ok && (rest == "web.exe" || rest == "Desktop.exe") {
 			return "QuietSignal-" + rest
@@ -139,6 +148,10 @@ func (a *App) handleInstall(w http.ResponseWriter, r *http.Request) {
 		names := map[string]bool{filepath.Base(exe): true} // its twin too, if beside it (also with the name it had before the rename)
 		for _, app := range append([]string{"QuietSignal"}, oldAppNames...) {
 			names[app+"-web.exe"], names[app+"-Desktop.exe"] = true, true
+		}
+		if m := reVersionedExe.FindStringSubmatch(filepath.Base(exe)); m != nil { // its twin from the same download
+			ver := strings.TrimPrefix(filepath.Base(exe), m[1])
+			names["QuietSignal-web"+ver], names["QuietSignal-Desktop"+ver] = true, true
 		}
 		for name := range names {
 			src, dst := filepath.Join(filepath.Dir(exe), name), filepath.Join(dir, newExeName(name))

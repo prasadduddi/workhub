@@ -165,6 +165,12 @@ func exeName() string {
 	return "QuietSignal-web.exe"
 }
 
+// isOurAsset: the release file for this kind (web / Desktop). Releases name
+// them with their version (QuietSignal-Desktop-1.26.0.exe); older ones didn't.
+func isOurAsset(name string) bool {
+	return strings.EqualFold(newExeName(name), exeName())
+}
+
 func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("force") != "1" && a.store.Settings().NoUpdateCheck { // automatic checks off: GitHub is asked only when you press ⟳
 		writeJSON(w, map[string]any{"current": version, "off": true})
@@ -180,7 +186,7 @@ func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		"published": rel.Published, "page": orDefault(rel.URL, releasesPage), "newer": isNewer(rel.Tag, rel.Published, version),
 		"can_apply": runtime.GOOS == "windows", "pending": updPending, "downloaded": stagedTag(rel.Tag)}
 	for _, as := range rel.Assets {
-		if strings.EqualFold(as.Name, exeName()) {
+		if isOurAsset(as.Name) {
 			out["size"] = as.Size
 		}
 	}
@@ -203,7 +209,7 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	}
 	dl := ""
 	for _, as := range rel.Assets {
-		if strings.EqualFold(as.Name, exeName()) {
+		if isOurAsset(as.Name) {
 			dl = as.URL
 		}
 	}
@@ -389,7 +395,7 @@ func (a *App) fetchUpdate() {
 	}
 	dl := ""
 	for _, as := range rel.Assets {
-		if strings.EqualFold(as.Name, exeName()) {
+		if isOurAsset(as.Name) {
 			dl = as.URL
 		}
 	}

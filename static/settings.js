@@ -78,7 +78,7 @@ const Settings = {
       ['ado', '🔷', 'Azure DevOps', [
         row('Azure DevOps', typeof Ado !== 'undefined' && Ado.cfg?.org_url ? `${Ado.signedIn ? '✅ Signed in' + (Ado.cfg.me_name ? ' as ' + esc(Ado.cfg.me_name) : '') : '⚠ Not signed in'} · <code class="set-path">${esc(Ado.cfg.org_url)}</code>` : 'Not set up — your organization and sign in with your company account', btn('adoset', 'Azure DevOps settings…')),
       ]],
-      ['ask', '🔎', 'Ask (Confluence)', askRows],
+      ['ask', '🔎', 'Ask', askRows],
       ['teams', '💬', 'Teams', teamsRows],
       ['programs', '↗', 'Programs', [
         row('Programs for “Open in”', 'PuTTY, FileZilla, SQL Developer, DBeaver…', btn('ext', 'Choose…')),

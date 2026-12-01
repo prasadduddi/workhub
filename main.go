@@ -656,7 +656,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/git/commit", a.handleGitCommit)
 	mux.HandleFunc("GET /api/git/status", a.handleGitStatus)
 	mux.HandleFunc("POST /api/git/fetch", a.handleGitFetch)
-	mux.HandleFunc("POST /api/git/branch", a.handleGitBranch) // a branch for a ticket (working files untouched)
+	mux.HandleFunc("POST /api/git/branch", a.handleGitBranch)          // a branch for a ticket (working files untouched)
+	mux.HandleFunc("GET /api/git/mentions", a.handleGitMentions)       // commits and branches that mention a ticket
+	mux.HandleFunc("GET /api/git/aheadbehind", a.handleGitAheadBehind) // local branches against the main branch
 	mux.HandleFunc("GET /api/git/find", a.handleGitFind)
 
 	mux.HandleFunc("POST /api/sftp/open", a.handleSFTPOpen)
@@ -693,6 +695,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/jira/browser", a.handleJiraBrowserStatus)
 	mux.HandleFunc("POST /api/jira/browser", a.handleJiraBrowserOpen)
 	mux.HandleFunc("DELETE /api/jira/{key}", a.handleJiraRemove)
+	mux.HandleFunc("GET /api/jira/{key}/detail", a.handleJiraDetail)
+	mux.HandleFunc("POST /api/jira/{key}/{what}", a.handleJiraChange) // transition, comment, assign — only when a button is pressed
 	mux.HandleFunc("GET /api/ado/config", a.handleAdoConfigGet)
 	mux.HandleFunc("PUT /api/ado/config", a.handleAdoConfigPut)
 	mux.HandleFunc("GET /api/ado/status", a.handleAdoStatus)

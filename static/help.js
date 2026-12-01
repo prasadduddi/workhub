@@ -181,7 +181,7 @@ const HELP_TOPICS = [
     'Without setup Teams opens on that chat with the text typed in — paste pictures with Ctrl+V, then Send.',
     'To bring messages in: select them in Teams, Ctrl+C, then the thread ⋯ → 📥 Add from Teams….',
     'Full connection: ⚙ Settings → Teams — enter the Tenant ID and Client ID IT gives you, then Sign in. Forward then sends directly (pictures too) and Add from Teams lets you pick a chat and tick its messages.'] },
-  { t: 'Ask Confluence & Jira', k: 'ask confluence jira search question rovo wiki pages issues ai answer sign in browser token', v: 'ask', s: [
+  { t: 'Ask: Confluence, Jira, Azure DevOps and your threads', k: 'ask confluence jira azure devops search question rovo wiki pages issues ai answer sign in browser token', v: 'ask', s: [
     'Open 🔎 Ask in the left menu and type a question in plain words (e.g. how do we restart the batch server?) — Enter.',
     'Confluence pages and Jira issues that match are listed together, best first, with the matching sentences in yellow; click one to open it, or 🧵 post its link in a thread.',
     'Set up Confluence in ⚙ Settings → Ask: “Same as my Jira login” on Atlassian Cloud, a token for Server / Data Center, or 🔑 Sign in with browser in QuietSignal-Desktop (SSO / MFA — the window hides when you are in).',
@@ -234,7 +234,7 @@ const HELP_TOPICS = [
     'Click 📌 next to « at the top of the left menu: it stays as it is (full or icons only).',
     'While pinned, the SSH, FTP, SQL and Tasks pages don\'t shrink it, and double-click, Ctrl+B and « don\'t change it. Click 📌 again to unpin.'] },
   { t: 'Keep a local copy of Confluence (for Ask)', k: 'confluence local copy index offline spaces download sync every hour delete rebuild', v: 'ask', s: [
-    '⚙ Settings → Ask (Confluence) → Keep a local copy → Choose spaces… → tick the spaces → Save and download.',
+    '⚙ Settings → Ask → Keep a local copy → Choose spaces… → tick the spaces → Save and download.',
     'Ask then searches those pages on your laptop: instantly, offline too, word endings matched. Pages from other spaces still come from the live search when Confluence can be reached.',
     'Changed and new pages are fetched every hour (Fetch changed pages: 15 minutes to once a day); every page is checked once a day, so deleted or moved pages drop out. ↻ Sync now / Rebuild do it at once.',
     'Delete the copy removes the downloaded pages from this laptop. The copy is encrypted and left out of backups.'] },
@@ -350,7 +350,7 @@ const HELP_TOPICS = [
     'Left menu → Tickets → 🔷 Azure DevOps tab. First ⚙ Settings…: your organization address (https://dev.azure.com/yourcompany) and project, then 🔑 Sign in with your company account — a code is copied and Microsoft’s page opens; paste the code and sign in as usual.',
     'IT sets this up once: an app in Entra ID (a public client) with the Azure DevOps → user_impersonation permission; put its Application (client) ID in the settings. No app? Choose Azure CLI (run az login once) or a personal access token (Work Items: Read & write).',
     '👤 Add my work items brings your open ones; type a number or paste a link to add any other. Click one for its description, parent, children, pull requests and comments.',
-    'Managing: the state list, 🙋 Assign to me, Post comment, + Child and + New change Azure DevOps when you press them — nothing changes by itself. ⋯ → Stop tracking only removes it from QuietSignal.',
+    'Managing: the state list, 🙋 Assign to me, Post comment, + Child and + New change Azure DevOps when you press them — nothing changes by itself. ⋯ → Stop tracking only removes it from QuietSignal. Jira issues can be managed the same way (status, assign, comments).',
     'Also read from Azure DevOps (with a project set): 👀 pull requests waiting for your review on the dashboard, 🔷 the latest run of each pipeline on the Monitor page, and work items on the Ask page (tick 🔷 Azure DevOps). A personal access token needs Code: Read and Build: Read for these.',
     '⑂ Branch (Jira and Azure DevOps): copy a branch name made from the key and title, or create it in one of the repositories on the Git page — from the remote’s main branch; your files and the branch you are on are not changed.',
     'Monitor → a failed pipeline: the failed steps and the end of the log; 📌 Post to a thread. 🔔 says when a pipeline starts failing or passes again, and when a new pull request waits for your review.',
@@ -359,6 +359,41 @@ const HELP_TOPICS = [
     'Tasks → 📝 next to 🔖 Saved, or Tools → 📝 Stand-up notes….',
     'Since <last working day>: what you wrote in your threads (not captures), and the tickets that moved. Today: threads In progress. Blocked: threads set to Blocked.',
     'Edit the text, then 📋 Copy and paste it into Teams. It is made on this PC — nothing is sent.'] },
+  { t: 'Send API requests', k: 'api request rest http get post put json send postman bruno curl headers auth body', v: 'api', s: [
+    'Left menu → API. Pick the method, type the address and press Send (Ctrl+Enter); the answer shows below with its status, time and headers — 🔍 Find in answer, Copy, 📌 To thread.',
+    'Headers, Auth (basic, bearer token, API key) and Body (JSON, form, text) are the tabs under the address. 💾 Save keeps the request on the left (in folders); History lists what you sent.',
+    '⬇ Import brings in Postman or Bruno collections and environments (files or a whole folder).'] },
+  { t: 'API environments and {{variables}}', k: 'api environment environments variable variables baseurl token uat prod dev switch', v: 'api', s: [
+    'Write {{baseUrl}} (or any {{name}}) in the address, headers or body; the environment chosen at the top right fills it in when you press Send.',
+    '⚙ Environments… adds one per place (DEV, UAT, PROD) with its values; switch between them in the list next to it.',
+    'A missing variable is named before anything is sent.'] },
+  { t: 'Notes', k: 'notes note write text editor find replace wrap language files open extract info sketch', v: 'notes', s: [
+    'Left menu → Notes → + New note. Notes are saved as you type; 📝 Notes lists them newest first (Find a note searches the text), 📄 Files opens text files on this PC.',
+    'The bar under the editor: Ctrl+F find, Ctrl+H replace, Ctrl+G go to a line; Wrap; the language for colours (JSON, XML, SQL, YAML…); text size A– / A+.',
+    'Extract info pulls hosts, URLs and logins out of the note into connections; ✏️ Sketch adds a drawing to it.'] },
+  { t: 'Tickets as a board', k: 'board kanban columns sprint iteration drag drop state status jira azure devops', v: 'jira', s: [
+    'Tickets → ▦ Board (on the Jira or the Azure DevOps tab): the open ones as columns by state.',
+    'Drag a card to another column to change its state there (sent when you drop it). Jira only allows the moves its workflow has — if one isn’t allowed, open the issue and pick a status.',
+    'Azure DevOps: pick the iteration (sprint) at the top. Click a card for its details; ▦ Board again goes back to the list.'] },
+  { t: 'Incident mode', k: 'incident outage p1 major timeline post-mortem postmortem war room start end', v: 'tasks', s: [
+    'Tools → 🚨 Start an incident… → say what is happening. QuietSignal makes a starred thread and sends captures to it.',
+    'While it runs, the timeline also gets: the SSH servers you connect to, runbook steps you send and Find in logs searches — each with its time. Write your own notes as usual.',
+    '⏹ End incident (in the thread’s red bar, or the 🚨 tile on the dashboard) asks what fixed it and marks the thread Done. 📋 Post-mortem: a draft with the timeline and Impact / Root cause / Fix / Follow-ups to fill in — copy it or save it as a note.'] },
+  { t: 'Runbooks you can run', k: 'runbook run steps commands markdown md send terminal ssh checklist procedure', v: 'ref', s: [
+    'Write the runbook as a Markdown (.md) file in Folders: text, and each command in a ``` code block.',
+    'Open it → ▶ Run steps: a panel at the side lists the steps. ▶ Send types the command into the SSH tab you have open and presses Enter, then ticks the step; 📋 copies it instead.',
+    'A PROD tab asks before each step. During an incident, sent steps go on its timeline.'] },
+  { t: 'Find an ID in the logs of several servers', k: 'find grep logs search id correlation payment transaction error several servers many', v: 'terminal', s: [
+    'Tools → 🔎 Find in logs on several servers… (with servers selected on the dashboard, they are ticked already).',
+    'Paste the ID or text, tick the servers (+ DEV / + UAT tick a whole environment) and say where the logs are (e.g. /var/log /opt/*/logs). 🔎 Find runs grep on all of them at once — it only reads.',
+    'Results come by server with the ID marked; 📌 Post to a thread keeps them. PROD servers are asked about first.'] },
+  { t: 'Tickets in your Git repositories', k: 'git commit commits branch branches ticket key jira azure mentions ahead behind remote', v: 'git', s: [
+    'A Jira issue’s or Azure DevOps work item’s details show “⎇ In your repositories”: the commits and branches that mention its key in the repositories on the Git page. Click a commit to see it there.',
+    'In the Git history, ticket keys are chips — click one to open the ticket.',
+    'Local branches show ↑ commits ahead of and ↓ behind the main branch; remote branches are folded under Remote.'] },
+  { t: 'Compare a file between servers', k: 'compare diff config file uat prod servers environments properties sftp', v: 'ref', s: [
+    'Tools → ⇆ Compare a file between servers…: choose a server on each side and type the path (typing on one side fills the other).',
+    'The files are read over SFTP and shown side by side with the differences marked; nothing on the servers is changed.'] },
   { t: 'Import Markdown (.md) files as threads', k: 'import markdown md file files thread tasks convert readme notes export back', v: 'tasks', s: [
     'Tasks → Import (or drop .md files on the thread list): each file becomes a thread; the first “# ” line is its name.',
     'One post per heading, keeping bold / italic, lists, links, code, quotes and tables. A thread exported as Markdown comes back as it was: posts with their times, 📌 pins and replies, status and Jira key.',
@@ -374,9 +409,9 @@ const HELP_TOPICS = [
     'Jira Server / Data Center: “personal access token” — your Jira profile → Personal Access Tokens.',
     'Or, in the Desktop version, “Sign in with browser” (no token, SSO works).'] },
   { t: 'Does QuietSignal change anything in Jira?', k: 'jira change edit write update modify safe read only comment transition delete', v: 'jira', s: [
-    'No. QuietSignal only reads from Jira — issues, statuses, sub-tasks, child items, CM windows and pull requests.',
-    'It never creates, edits, comments on, moves or deletes anything in Jira; anything else is refused before it leaves your PC.',
-    '“Stop tracking” on the Jira page only removes the issue from QuietSignal.'] },
+    'Only when you press a button on the Jira page: the status list (move it to another status), 🙋 Assign to me / 🙅 Unassign me, and Post comment.',
+    'Everything that runs by itself — refresh, “my issues”, the calendar’s CM windows, Ask — only reads; anything else is refused before it leaves your PC.',
+    'Changes need a Jira token (Jira settings); the browser sign-in (Desktop) only reads. “Stop tracking” only removes the issue from QuietSignal.'] },
   { t: 'Sign in to Jira with the browser (Desktop)', k: 'jira browser sign in login sso session desktop', v: 'jira', s: [
     'Use QuietSignal-Desktop.exe. Tickets → ◆ Jira → ⚙ Settings… → Sign-in type “Sign in with browser”.',
     'Press 🔑 Sign in with browser…, log in as usual in the window that opens (tick “Remember me”).',

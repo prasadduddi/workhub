@@ -92,6 +92,8 @@ const Git = {
       $('#gitFetch').disabled = !this.info.has_git;
       $('#gitFetch').title = this.info.has_git ? 'git fetch --all --prune (uses your installed Git and its logins)' : 'Git is not installed on this PC; browsing still works';
       this.renderBranches();
+      // how far local branches are from main (needs git; the list shows without it)
+      this.ab = null; api('GET', '/api/git/aheadbehind?path=' + encodeURIComponent(p)).then(r => { if (this.repo === p) { this.ab = r; this.renderBranches(); } }, () => {});
       await this.loadLog();
     } catch (err) {
       $('#gitLog').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
@@ -102,11 +104,13 @@ const Git = {
   renderBranches() {
     const q = $('#gitBranchFilter').value.trim().toLowerCase();
     const list = (this.info?.branches || []).filter(b => !q || b.name.toLowerCase().includes(q));
+    const ab = b => { const x = !b.remote && this.ab?.branches?.[b.name]; return x && (x.ahead || x.behind) ? `<span class="ab" title="${x.ahead} commit${x.ahead === 1 ? '' : 's'} ahead of ${esc(this.ab.base)}, ${x.behind} behind">${x.ahead ? '↑' + x.ahead : ''}${x.behind ? ' ↓' + x.behind : ''}</span>` : ''; };
     const row = b => `<div class="br ${b.current ? 'current' : ''} ${(this.ref || this.info.current) === b.name ? 'active' : ''}" data-ref="${esc(b.name)}" title="${esc(b.subject)}">
-      <div class="bn">${esc(b.name)}</div><small title="${esc(whenTitle(b.date))}">${fmtTime(b.date)} · ${esc(b.author || '')} · ${esc(b.subject || '')}</small></div>`;
+      <div class="bn">${esc(b.name)}${ab(b)}</div><small title="${esc(whenTitle(b.date))}">${fmtTime(b.date)} · ${esc(b.author || '')} · ${esc(b.subject || '')}</small></div>`;
     const local = list.filter(b => !b.remote), remote = list.filter(b => b.remote);
     $('#gitBranches').innerHTML = (local.length ? '<div class="br-sep">Local</div>' + local.map(row).join('') : '') +
-      (remote.length ? '<div class="br-sep">Remote</div>' + remote.map(row).join('') : '') || '<div class="empty">No branches</div>';
+      (remote.length ? `<details class="br-remote" ${q || this.remoteOpen ? 'open' : ''}><summary class="br-sep">Remote <span class="n">${remote.length}</span></summary>${remote.map(row).join('')}</details>` : '') || '<div class="empty">No branches</div>';
+    $('#gitBranches .br-remote')?.addEventListener('toggle', e => { if (!q) this.remoteOpen = e.target.open; });
     $('#gitViewing').textContent = this.ref || this.info.current || '';
   },
 
@@ -119,7 +123,7 @@ const Git = {
     const refBadge = r => `<span class="ref ${r.includes('/') && !this.info.branches.some(b => !b.remote && b.name === r) ? 'remote' : ''} ${this.info.branches.some(b => b.name === r) ? '' : 'tag'}">${esc(r)}</span>`;
     $('#gitLog').innerHTML = this.commits.map(c => `<div class="cm ${c.hash === this.selected ? 'active' : ''}" data-c="${c.hash}">
       <span class="d" title="${esc(whenTitle(c.date))}">${fmtTime(c.date)}</span><span class="h">${c.short}</span>
-      <span class="s">${(c.refs || []).map(refBadge).join('')}${esc(c.subject)}</span><span class="a" title="${esc(c.email)}">${esc(c.author)}</span></div>`).join('')
+      <span class="s">${(c.refs || []).map(refBadge).join('')}${ticketChips(esc(c.subject))}</span><span class="a" title="${esc(c.email)}">${esc(c.author)}</span></div>`).join('')
       || '<div class="empty">No commits.</div>';
   },
 
@@ -512,8 +516,8 @@ function applySideTop(top) {
   { const b = $('#whatsNewTop'); if (b) top ? $('.brand-tools').insertBefore(b, $('#mainMenuBtn')) : $('.ver-row').append(b); } // left: after the version, bottom left
   $('#gsearch').prepend($('#chatFab')); // 💬 Assistant: at the top, next to ● Capturing (it asks before saving what you copy)
   if (!$('#askTop')) { // 🔎 Ask (Confluence & Jira) right after it
-    const b = Object.assign(document.createElement('button'), { id: 'askTop', className: 'ghost icon', title: 'Ask Confluence & Jira' });
-    b.setAttribute('aria-label', 'Ask Confluence & Jira');
+    const b = Object.assign(document.createElement('button'), { id: 'askTop', className: 'ghost icon', title: 'Ask: Confluence, Jira, Azure DevOps and your threads' });
+    b.setAttribute('aria-label', 'Ask');
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M8.2 9.2a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.4"/><circle cx="10.5" cy="14.6" r=".4"/></svg>';
     b.onclick = () => { show('ask'); setTimeout(() => $('#askQ')?.focus(), 50); };
     $('#chatFab').before(b);

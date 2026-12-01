@@ -10,7 +10,7 @@
 // name, icon, colour (none of them red: red is for PROD), what it holds, pages
 const PAGE_GROUPS = [
   ['Today', '📅', '#7c5cd6', 'Your day: the dashboard, your task threads and the calendar', ['dashboard', 'tasks', 'cal']],
-  ['Tickets & knowledge', '🎫', '#0d9488', 'Tickets and what you know: Jira and Azure DevOps, Ask (Confluence), notes', ['tickets', 'ask', 'notes']],
+  ['Tickets & knowledge', '🎫', '#0d9488', 'Tickets and what you know: Jira and Azure DevOps, Ask, notes', ['tickets', 'ask', 'notes']],
   ['Servers', '🔌', '#2f7de1', 'Your servers: SSH, FTP, SQL databases and the Monitor', ['terminal', 'files', 'sql', 'monitor']],
   ['Tools & files', '🧰', '#64748b', 'Tools and things you keep: API requests, Git, folders of files, bookmarks, groups, captured text', ['api', 'git', 'ref', 'bookmarks', 'groups', 'inbox']],
 ];
@@ -156,10 +156,14 @@ const Menubar = {
         [`${S.settings.watch ? '☑' : '☐'} Watch clipboard`, () => $('#watchToggle').click()],
       ],
       Tools: [ // in sections, each with a heading
+        '#Incident',
+        ['🚨 Start an incident…', () => Incident.start()],
         '#Recording',
         ...(Recorder.on() ? [['⏹ Stop recording', () => Recorder.stop()]] : [['🔴 Record the screen or a window…', () => Recorder.start('monitor')], ['🎙 Record sound only (a meeting)…', () => Recorder.start('audio')]]),
         '#Files',
         ['⇆ Compare files or folders…', () => { show('ref'); Compare.chooser(); }],
+        ['⇆ Compare a file between servers… (UAT ↔ PROD)', () => { show('ref'); Compare.chooser('', [{ kind: 'server', id: '', path: '' }, { kind: 'server', id: '', path: '' }]); }],
+        ['🔎 Find in logs on several servers…', () => FindLogs.open(typeof Bulk !== 'undefined' ? Bulk.entries() : [])],
         ['📜 Tail a log', null, [...this.recentConns(canSSH).map(e => [this.connName(e), () => LogView.open(e)]), ...(this.recentConns(canSSH).length ? ['-'] : []), ['Choose a server in SSH…', go('terminal')]]],
         '#Code & APIs',
         ['🔍 Review a pull request…', () => Review.open()],

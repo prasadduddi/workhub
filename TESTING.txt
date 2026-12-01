@@ -75,6 +75,14 @@ Work items as documents + Word copies
   [ ] Monitor -> a failed real pipeline -> the failed step, its error and the log's end; 📌 Post to a thread
   [ ] 🔔 after 15+ minutes: a new review request / a pipeline that starts failing shows as a notification (Windows toast too)
   [ ] ⑂ Branch -> Create it in <repo> -> the branch is in git branch, from origin/main (or develop); your branch and files unchanged
+  [ ] Release 1.26.0 files are QuietSignal-Desktop-1.26.0.exe / QuietSignal-web-1.26.0.exe; double-click works; ⚙ Install copies it as QuietSignal-Desktop.exe (shortcuts work); a later update finds the versioned file
+  [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
+  [ ] Jira (real, with a token): an issue -> status list moves it (check in Jira), 🙋 Assign to me / 🙅 Unassign, Post comment; Server/DC and Cloud
+  [ ] ▦ Board on Jira and Azure DevOps: drag a card to another column -> changed there; a move the Jira workflow doesn't allow says so
+  [ ] 🔎 Find in logs on real servers (DEV/UAT): an ID from a real log is found, by server; /opt/*/logs works; PROD asks first
+  [ ] ▶ Run steps on a real runbook: Send types into the open SSH tab with Enter; a PROD tab asks first
+  [ ] 🚨 Start an incident -> connect to a server, capture text, run a step -> all on the timeline; End -> Done; Post-mortem draft
+  [ ] Git: a ticket's details show commits/branches from your real repositories; ↑↓ against main look right (git installed)
   [ ] Ask -> tick 🔷 Azure DevOps -> a word from a real work item's title / description finds it
   [ ] Azure DevOps Server on-premises (if your company uses it): organization address https://tfs.company.com/tfs/Collection
   [ ] Folders: click a file, Ctrl+click another -> both selected (no compare); right-click -> Compare these two / Cut / Copy / Move to / Delete;

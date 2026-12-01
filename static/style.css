@@ -2374,4 +2374,54 @@ dialog.standup-dlg { width: min(720px, 94vw); height: fit-content; }
 .pipe-fail td { background: var(--panel2); }
 .pipe-fail .pf-step { font-weight: 600; margin: 2px 0; } .pipe-fail .pf-err { color: var(--prod); }
 .pipe-fail pre { max-height: 260px; overflow: auto; font-size: calc(12px * var(--ui-scale)); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; white-space: pre-wrap; }
-
+.jcmt { white-space: pre-wrap; font-size: calc(13px * var(--ui-scale)); }
+/* ▦ Board: columns by state */
+.board { flex: 1; min-height: 0; overflow: auto; padding: 4px 2px; }
+.board[hidden], .jira-layout[hidden] { display: none; }
+.board-head { margin: 0 0 8px; }
+.board-cols { display: flex; gap: 10px; align-items: flex-start; }
+.bcol { flex: 0 0 250px; background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; }
+.bcol.over { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.bcol-h { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 8px 10px; }
+.bcol-h .n { color: var(--muted); font-weight: 600; }
+.bcol-body { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; min-height: 60px; }
+.bcard { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; cursor: grab; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.bcard:hover { border-color: var(--accent); } .bcard.dragging { opacity: .5; }
+.bcard-top { display: flex; align-items: center; gap: 6px; } .bcard-t { margin: 3px 0 2px; font-size: calc(13px * var(--ui-scale)); }
+.bempty { padding: 12px 4px; text-align: center; }
+#jiraBoardBtn.active, #adoBoardBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ask-srcs { margin: 6px 0 2px; } /* room under the question box */
+/* ticket keys as chips (Git history) */
+.tchip { border: 1px solid color-mix(in srgb, #2684ff 45%, transparent); background: color-mix(in srgb, #2684ff 10%, transparent); color: #2684ff; border-radius: 4px; padding: 0 4px; min-height: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.tchip:hover { background: color-mix(in srgb, #2684ff 20%, transparent); }
+/* Git branches: ahead / behind main; remote folded */
+.br .ab { margin-left: 6px; font-size: calc(11px * var(--ui-scale)); color: var(--muted); font-family: var(--mono); }
+.br-remote > summary { cursor: pointer; list-style: none; } .br-remote > summary::before { content: '▸ '; } .br-remote[open] > summary::before { content: '▾ '; }
+/* a ticket in your repositories */
+.gm-repo { margin: 4px 0 8px; } .gm-repo .ref { margin-right: 4px; }
+.gm-c { cursor: pointer; } .gm-c:hover { background: var(--panel2); } .gm-c .h { font-family: var(--mono); color: var(--accent); }
+/* search tips: the way to every connection and link */
+.hint-all { font-weight: 600; }
+/* 🔎 Find in logs */
+dialog.findlogs-dlg { width: min(980px, 96vw); height: fit-content; max-height: 92vh; }
+.fl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; } .fl-row label { display: flex; flex-direction: column; gap: 3px; font-size: calc(12.5px * var(--ui-scale)); }
+.fl-pick { border: 1px solid var(--border); border-radius: 8px; padding: 6px; margin-bottom: 8px; }
+.fl-envs { display: inline-flex; gap: 4px; }
+.fl-list { max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 10px; margin-top: 6px; }
+.findlogs-dlg label.fl-srv { display: flex; flex-direction: row; justify-content: flex-start; text-align: left; align-items: center; gap: 5px; font-size: calc(12.5px * var(--ui-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-out { max-height: 45vh; overflow-y: auto; } .fl-res pre { max-height: 220px; overflow: auto; font-size: calc(12px * var(--ui-scale)); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; white-space: pre-wrap; }
+.fl-res mark { background: #ffe27a; }
+/* 🚨 Incident */
+.incbar { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); font-size: calc(13px * var(--ui-scale)); }
+.incbar.on { background: color-mix(in srgb, var(--prod) 12%, transparent); border-color: color-mix(in srgb, var(--prod) 40%, transparent); }
+#pmText { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: calc(13px * var(--ui-scale)); line-height: 1.5; margin: 6px 0 10px; }
+/* ▶ Runbook: a panel at the side, the terminal stays usable */
+dialog.runbook-dlg { position: fixed; inset: 70px 16px auto auto; margin: 0; width: min(440px, 40vw); max-height: calc(100vh - 100px); overflow-y: auto; z-index: 50; box-shadow: 0 8px 30px rgb(0 0 0 / 18%); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.rb-head { display: flex; align-items: center; gap: 8px; } .rb-to { margin: 4px 0 8px; }
+.rb-text { white-space: pre-wrap; font-size: calc(12.5px * var(--ui-scale)); color: var(--muted); margin: 6px 0; }
+.rb-step { display: grid; grid-template-columns: auto auto 1fr auto; align-items: start; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; margin: 4px 0; }
+.rb-step.done { opacity: .6; } .rb-step pre { margin: 0; white-space: pre-wrap; font-size: calc(12px * var(--ui-scale)); }
+.rb-n { font-weight: 700; color: var(--muted); } .rb-acts { display: flex; gap: 4px; }
+.rb-text b { color: var(--text); }
+.findlogs-dlg .fl-srv input { flex: none; margin: 0; }
+.bcol-h .jstat { margin-left: 0; }

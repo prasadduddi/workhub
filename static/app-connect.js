@@ -80,6 +80,7 @@ const Term = {
       this.renderTabs();
       this.startMacros(t);
       if (!t.local) { Tree.render(); setTimeout(poll, 2000); } // ✓ once the login went through
+      if (!t.local && !t.noted && typeof Incident !== 'undefined') { t.noted = true; Incident.note(`🔌 Connected to <b>${esc(rowName(t.entry))}</b> (${esc((t.entry.username ? t.entry.username + '@' : '') + t.entry.host)})${t.entry.env ? ' ' + esc(t.entry.env) : ''}`); }
     };
     ws.onmessage = m => { t.term.write(new Uint8Array(m.data)); t.macroKick?.(); };
     ws.onclose = () => {

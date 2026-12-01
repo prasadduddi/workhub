@@ -196,6 +196,28 @@ def ado(h, method):
         return h.send({"id": i})
     h.send({"message": "not in the demo: " + path}, 404)
 
+# Jira changes from QuietSignal's Jira page (status, comment, assign) — kept in memory
+JIRA_FLOW = ["To Do", "In Progress", "Code Review", "Blocked", "Done"]
+def jira_write(h, method):
+    if h.headers.get("Authorization") != "Bearer demo-token":
+        return h.send({}, 401)
+    n = int(h.headers.get("Content-Length") or 0); data = json.loads(h.rfile.read(n) or b"{}") if n else {}
+    parts = urlparse(h.path).path.split("/")
+    if len(parts) < 7 or parts[5] not in ISSUES:
+        return h.send({"errorMessages": ["Issue does not exist"]}, 404)
+    fields = ISSUES[parts[5]][1]
+    if parts[6] == "transitions" and method == "POST":
+        name = JIRA_FLOW[int(data["transition"]["id"]) - 1]
+        fields["status"] = f("", name, "")["status"]
+        return h.send({}, 200)
+    if parts[6] == "comment" and method == "POST":
+        fields.setdefault("comment", {"comments": []})["comments"].append({"author": {"displayName": "Demo User"}, "body": data.get("body", ""), "created": "2026-12-01T09:00:00.000+0000"})
+        return h.send({"id": "1"}, 201)
+    if parts[6] == "assignee" and method == "PUT":
+        fields["assignee"] = {"name": data["name"], "displayName": "Demo User"} if data.get("name") else None
+        return h.send({}, 200)
+    h.send({}, 404)
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, obj, code=200):
@@ -203,7 +225,9 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         if self.path.startswith("/ado"): return ado(self, "POST")
-        self.send({}, 404)
+        return jira_write(self, "POST")
+    def do_PUT(self):
+        return jira_write(self, "PUT")
     def do_PATCH(self):
         if self.path.startswith("/ado"): return ado(self, "PATCH")
         self.send({}, 404)
@@ -213,6 +237,10 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer demo-token":
             return self.send({}, 401)
         parts = u.path.split("/")
+        if u.path == "/rest/api/2/myself":
+            return self.send({"name": "demo", "displayName": "Demo User"})
+        if u.path.startswith("/rest/api/2/issue/") and u.path.endswith("/transitions"):
+            return self.send({"transitions": [{"id": str(i), "name": n, "to": {"name": n}} for i, n in enumerate(JIRA_FLOW, 1)]})
         if u.path == "/wiki/rest/api/space":
             return self.send({"results": [{"key": "OPS", "name": "Operations"}, {"key": "PAY", "name": "Payments"}, {"key": "SOCIAL", "name": "Social"}], "size": 3})
         if u.path == "/wiki/rest/api/content/search":  # the local copy: a space's pages, two per answer

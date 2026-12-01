@@ -32,7 +32,7 @@ func TestIsNewer(t *testing.T) {
 func TestUpdateCheck(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"tag_name": "v9.0", "name": "v9.0", "body": "notes", "published_at": time.Now(),
-			"assets": []any{map[string]any{"name": "QuietSignal-web.exe", "browser_download_url": "x", "size": 9000000}}})
+			"assets": []any{map[string]any{"name": "QuietSignal-web-9.0.exe", "browser_download_url": "x", "size": 9000000}}})
 	}))
 	defer srv.Close()
 	old, oldV := updateURL, version

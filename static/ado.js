@@ -65,6 +65,7 @@ const Ado = {
       ? folder('f:open', '📂 Open', active, true) + folder('f:done', '✅ Closed', done, false)
       : `<div class="empty">${this.items.length ? 'No matches.' : `No work items yet — your Azure DevOps tickets, their parent, children and pull requests show here.<div class="empty-act">${this.ready() ? '<button data-aempty="mine" class="primary">👤 Add my work items</button>' : '<button data-aempty="setup" class="primary">Set up Azure DevOps</button>'}</div>`}</div>`;
     this.renderDetail();
+    if (typeof Board !== 'undefined') Board.render('ado');
   },
 
   find(key) {
@@ -114,6 +115,7 @@ const Ado = {
       ${it.parent || (it.children || []).length ? `<div class="gsec"><h4>Related</h4>${it.parent ? `<div class="grow">⬆ Parent ${this.typeIcon(it.parent.type)} <a href="#" data-adolink="${esc(it.parent.url || '')}">#${it.parent.id} ${esc(it.parent.title || '')}</a> <span class="jstat ${stCls(it.parent.state || '')}">${esc(it.parent.state || '')}</span></div>` : ''}
         ${(it.children || []).map(c => `<div class="grow">⬇ ${this.typeIcon(c.type)} <a href="#" data-adolink="${esc(c.url || '')}">#${c.id} ${esc(c.title || '')}</a> <span class="jstat ${stCls(c.state || '')}">${esc(c.state || '')}</span></div>`).join('')}</div>` : ''}
       ${(it.prs || []).length ? `<div class="gsec"><h4>Pull requests <span class="n">${it.prs.length}</span></h4>${it.prs.map(p => `<div class="grow">${this.prBadge(p)} <a href="#" data-adolink="${esc(p.url)}">${esc(p.name)}</a>${p.repo || p.by ? ` <span class="muted tiny">${esc([p.repo, p.by].filter(Boolean).join(' · '))}</span>` : ''}</div>`).join('')}</div>` : ''}
+      ${GitMentions.html('AB#' + it.id, () => { if (this.find(this.sel)?.it?.id === it.id) this.renderDetail(); })}
       <div class="gsec"><h4>Comments <span class="n">${d ? d.comments.length : ''}</span></h4>
         ${!d ? '<div class="muted tiny">Loading…</div>' : d.comments.map(c => `<div class="ado-cmt"><div class="muted tiny"><b>${esc(c.by)}</b> · <span title="${esc(whenTitle(c.at))}">${esc(fmtTime(c.at))}</span></div><div class="tbody">${sanitizeHTML(c.html)}</div></div>`).join('') || '<div class="muted tiny">No comments yet.</div>'}
         ${d?.error ? `<div class="muted tiny">⚠ ${esc(d.error)}</div>` : ''}

@@ -58,23 +58,24 @@ jobs:
           GOOS=windows go vet -tags desktop ./... 2>&1 | grep -v "possible misuse of unsafe.Pointer" || true
           go test -short ./...
 
-      - name: Build QuietSignal-web.exe and QuietSignal-Desktop.exe
+      - name: Build QuietSignal-web-<version>.exe and QuietSignal-Desktop-<version>.exe
         run: |
           stamp=$(date -u +%Y-%m-%d-%H%M)
           version="${GITHUB_REF_NAME}-${stamp}"
+          ver="${GITHUB_REF_NAME#v}" # v1.26.0 -> 1.26.0 in the file names (a branch build: its name)
           mkdir -p dist
           # Two versions, always built together: web (browser) and desktop (own window).
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${version}" -o dist/QuietSignal-web.exe .
-          GOOS=windows GOARCH=amd64 go build -trimpath -tags desktop -ldflags "-s -w -H windowsgui -X main.version=${version}" -o dist/QuietSignal-Desktop.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "dist/QuietSignal-web-${ver}.exe" .
+          GOOS=windows GOARCH=amd64 go build -trimpath -tags desktop -ldflags "-s -w -H windowsgui -X main.version=${version}" -o "dist/QuietSignal-Desktop-${ver}.exe" .
           cp README.md TESTING.txt dist/
-          (cd dist && zip -q "QuietSignal-${stamp}.zip" QuietSignal-web.exe QuietSignal-Desktop.exe README.md TESTING.txt)
+          (cd dist && zip -q "QuietSignal-${ver}.zip" QuietSignal-web-*.exe QuietSignal-Desktop-*.exe README.md TESTING.txt)
 
       - uses: actions/upload-artifact@v4
         with:
           name: QuietSignal
           path: |
-            dist/QuietSignal-web.exe
-            dist/QuietSignal-Desktop.exe
+            dist/QuietSignal-web-*.exe
+            dist/QuietSignal-Desktop-*.exe
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -82,6 +83,6 @@ jobs:
         with:
           prerelease: ${{ contains(github.ref_name, '-beta') }} # v1.18.0-beta.1: only for the Beta channel
           files: |
-            dist/QuietSignal-web.exe
-            dist/QuietSignal-Desktop.exe
+            dist/QuietSignal-web-*.exe
+            dist/QuietSignal-Desktop-*.exe
             dist/QuietSignal-*.zip

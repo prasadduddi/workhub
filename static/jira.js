@@ -3,7 +3,7 @@
 // its "CM-" items (sub-tasks / linked issues). Refreshed every 15 minutes.
 
 const Jira = {
-  issues: [], cfg: null, hasToken: false, open: new Set(JSON.parse((() => { try { return localStorage.getItem('jiraOpen') || '[]'; } catch { return '[]'; } })())),
+  issues: [], cfg: null, hasToken: false, detail: {}, open: new Set(JSON.parse((() => { try { return localStorage.getItem('jiraOpen') || '[]'; } catch { return '[]'; } })())),
   sel: null,
 
   async load() {
@@ -59,6 +59,7 @@ const Jira = {
       ? folder('f:open', '📂 In progress', active, true) + folder('f:done', '✅ Completed', done, false)
       : `<div class="empty">${this.issues.length ? 'No matches.' : `No Jira issues yet — your tickets, their pull requests and CM changes show here.<br>Type a key (PAY-123) or paste a link above.<div class="empty-act">${this.cfg?.base_url ? '<button data-jempty="mine" class="primary">👤 Add my issues</button>' : '<button data-jempty="setup" class="primary">Set up Jira</button>'}</div>`}</div>`;
     this.renderDetail();
+    if (typeof Board !== 'undefined') Board.render('jira');
   },
 
   find(key) {
@@ -78,9 +79,15 @@ const Jira = {
       const open = this.issues.filter(j => !j.done && !j.error);
       el.innerHTML = ticketOverview(open.map(j => ({ sel: 'i:' + j.key, key: j.key, title: j.summary || '', state: j.status || '', changed: j.updated })), 'issue') || '<div class="empty">Select an issue, pull request or item on the left.<br>Double-click opens it in the browser.</div>'; return;
     }
-    const j = f.j;
-    const head = `<div class="ghead"><h3><a class="jkey" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open in Jira">${esc(j.key)}</a></h3><span class="jstat ${stCls(j.status || '')}">${esc(j.status || '')}</span><span class="spacer"></span>
-      <button data-ja="thread" title="${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Open the task thread linked to this issue' : 'Start a task thread linked to this issue'}">🧵 ${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Thread' : 'Start thread'}</button><button data-ja="branch" title="A branch name for it: copy it, or create the branch in one of your repositories">⑂ Branch</button><button data-ja="cal" title="Add a change window for it to the Calendar (with a reminder)">📅 Change window…</button><button data-ja="open" data-url="${esc(j.url)}">Open in browser</button><button data-ja="refresh">↻ Refresh</button><button data-ja="remove" title="Stop tracking it in QuietSignal — nothing changes in Jira (QuietSignal only reads from Jira)">Stop tracking</button></div>`;
+    const j = f.j, d = f.kind === 'i' ? this.detail[j.key] : null, canWrite = this.cfg?.mode !== 'browser';
+    if (f.kind === 'i' && !d && canWrite) this.loadDetail(j.key);
+    // managing (only when pressed): the statuses it can move to, assign to me, comments
+    const status = d?.transitions?.length
+      ? `<select id="jiraTrans" title="Move it to another status in Jira"><option value="">${esc(j.status || '')}</option>${d.transitions.map(t => `<option value="${esc(t.id)}">→ ${esc(t.to)}${t.name !== t.to ? ` (${esc(t.name)})` : ''}</option>`).join('')}</select>`
+      : `<span class="jstat ${stCls(j.status || '')}">${esc(j.status || '')}</span>`;
+    const assign = d && !d.error ? `<button data-ja="assign" data-me="${d.mine ? '' : '1'}" title="${d.mine ? 'Take your name off it in Jira' : 'Assign it to you in Jira'}">${d.mine ? '🙅 Unassign me' : '🙋 Assign to me'}</button>` : '';
+    const head = `<div class="ghead"><h3><a class="jkey" href="${esc(j.url)}" data-jlink="${esc(j.url)}" title="Open in Jira">${esc(j.key)}</a></h3>${status}<span class="spacer"></span>${assign}
+      <button data-ja="thread" title="${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Open the task thread linked to this issue' : 'Start a task thread linked to this issue'}">🧵 ${typeof Work !== 'undefined' && Work.byJira(j.key) ? 'Thread' : 'Start thread'}</button><button data-ja="branch" title="A branch name for it: copy it, or create the branch in one of your repositories">⑂ Branch</button><button data-ja="cal" title="Add a change window for it to the Calendar (with a reminder)">📅 Change window…</button><button data-ja="open" data-url="${esc(j.url)}">Open in browser</button><button data-ja="refresh">↻ Refresh</button><button data-ja="remove" title="Stop tracking it in QuietSignal — nothing changes in Jira">Stop tracking</button></div>`;
     const info = `<div class="gsec"><a href="${esc(j.url)}" data-jlink="${esc(j.url)}" class="jsumlink"><b>${esc(j.summary || '')}</b></a><div class="muted tiny">${esc(j.type || '')}${j.assignee ? ' · ' + esc(j.assignee) : ''}${j.fetched ? ' · checked ' + esc(new Date(j.fetched).toLocaleString()) : ''}</div>
       ${j.error ? `<div class="dberr" style="margin-top:6px">⚠ ${esc(j.error)}</div>` : ''}</div>`;
     let body = '';
@@ -89,7 +96,27 @@ const Jira = {
     else body = `<div class="gsec"><h4>Pull requests <span class="n">${j.prs.length}</span></h4>${j.prs.map(p => `<div class="grow">${this.prBadge(p.status)} <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="muted tiny">${esc(p.repo || '')}</span></div>`).join('') || '<div class="muted tiny">None found in Jira\'s development panel or links.</div>'}</div>
       <div class="gsec"><h4>🧩 Child work items <span class="n">${(j.kids || []).length}</span></h4>${(j.kids || []).map(c => `<div class="grow"><a class="jkey" href="${esc(c.url)}" data-jlink="${esc(c.url)}">${esc(c.key)}</a> <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.summary)}</a> ${c.type ? `<span class="muted tiny">${esc(c.type)}</span>` : ''} <span class="jstat ${stCls(c.status)}">${esc(c.status)}</span></div>`).join('') || '<div class="muted tiny">No sub-tasks or child issues.</div>'}</div>
       <div class="gsec"><h4>${esc(this.cfg?.child_prefix || 'CM-')} items <span class="n">${j.children.length}</span></h4>${j.children.map(c => `<div class="grow"><a class="jkey" href="${esc(c.url)}" data-jlink="${esc(c.url)}">${esc(c.key)}</a> <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.summary)}</a> <span class="jstat ${stCls(c.status)}">${esc(c.status)}</span> <span class="muted tiny">${esc(c.relation)}</span></div>`).join('') || '<div class="muted tiny">No sub-tasks or linked issues starting with that prefix.</div>'}</div>`;
-    el.innerHTML = head + info + body;
+    const comments = f.kind !== 'i' ? '' : !canWrite ? '<div class="gsec muted tiny">Status, comments and assigning need a Jira token (Jira settings) — the browser sign-in only reads.</div>'
+      : `<div class="gsec"><h4>Comments <span class="n">${d ? d.comments.length : ''}</span></h4>
+        ${!d ? '<div class="muted tiny">Loading…</div>' : d.comments.map(c => `<div class="ado-cmt"><div class="muted tiny"><b>${esc(c.by)}</b> · <span title="${esc(whenTitle(c.at))}">${esc(fmtTime(c.at))}</span></div><div class="jcmt">${esc(c.text)}</div></div>`).join('') || '<div class="muted tiny">No comments yet.</div>'}
+        ${d?.error ? `<div class="muted tiny">⚠ ${esc(d.error)}</div>` : ''}
+        <div class="ado-add"><textarea id="jiraComment" rows="2" placeholder="Add a comment to ${esc(j.key)} in Jira"></textarea><button class="primary" data-ja="comment">Post comment</button></div></div>`;
+    const git = f.kind === 'i' ? GitMentions.html(j.key, () => { if (this.find(this.sel)?.j?.key === j.key) this.renderDetail(); }) : '';
+    el.innerHTML = head + info + body + git + comments;
+  },
+
+  async loadDetail(key) {
+    this.detail[key] = { loading: true, comments: [], transitions: [] };
+    this.detail[key] = await api('GET', `/api/jira/${encodeURIComponent(key)}/detail`).catch(err => ({ comments: [], transitions: [], error: err.message }));
+    if (this.find(this.sel)?.j?.key === key) this.renderDetail();
+  },
+  // a change in Jira (pressed for this one issue), then what Jira says now
+  async change(key, what, body, done) {
+    try {
+      this.issues = await api('POST', `/api/jira/${encodeURIComponent(key)}/${what}`, body);
+      delete this.detail[key]; this.render(); toast(done);
+      if (typeof Today !== 'undefined') Today.render(Home.on());
+    } catch (err) { toast(err.message, true); }
   },
 
   async add(ref) {
@@ -203,10 +230,18 @@ $('#jiraDetail').addEventListener('click', async e => {
   const j = Jira.find(Jira.sel)?.j; if (!j) return;
   if (b.dataset.ja === 'open') return openExternal(b.dataset.url);
   if (b.dataset.ja === 'thread') return Work.forJira(j.key, j.summary);
+  if (b.dataset.ja === 'assign') return Jira.change(j.key, 'assign', { me: !!b.dataset.me }, b.dataset.me ? `${j.key} is assigned to you in Jira` : `Your name is off ${j.key} in Jira`);
+  if (b.dataset.ja === 'comment') { const t = $('#jiraComment').value.trim(); if (!t) return toast('Write the comment first', true); return Jira.change(j.key, 'comment', { text: t }, `Comment added to ${j.key}`); }
   if (b.dataset.ja === 'branch') { const f = Jira.find(Jira.sel), c = f?.kind === 'ch' ? f.item : j; return Branch.menu(b, c.key, c.summary); }
   if (b.dataset.ja === 'cal') { const f = Jira.find(Jira.sel), c = f?.kind === 'ch' ? f.item : j; return Cal.fromTicket({ title: `${c.key} ${c.summary || ''}`.trim(), url: c.url, notes: c === j ? '' : `For ${j.key}` }); }
   if (b.dataset.ja === 'refresh') { Jira.issues = await api('POST', '/api/jira/refresh', { key: j.key }); return Jira.render(); }
   if (b.dataset.ja === 'remove' && await askYes(`Stop tracking ${j.key} in QuietSignal?\n\nNothing changes in Jira — QuietSignal only reads from it.`)) { await api('DELETE', '/api/jira/' + encodeURIComponent(j.key)); Jira.sel = null; return Jira.load(); }
 });
 $('#jiraTree').addEventListener('click', e => { const b = e.target.closest('[data-jempty]'); if (!b) return; b.dataset.jempty === 'mine' ? $('#jiraMine').click() : Jira.settings(); });
+// moving an issue to another status: only when chosen here
+$('#jiraDetail').addEventListener('change', e => {
+  if (e.target.id !== 'jiraTrans' || !e.target.value) return;
+  const j = Jira.find(Jira.sel)?.j, to = e.target.selectedOptions[0].textContent.replace(/^→ /, '').replace(/ \(.*\)$/, '');
+  if (j) Jira.change(j.key, 'transition', { id: e.target.value }, `${j.key} is now ${to} in Jira`);
+});
 

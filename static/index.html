@@ -58,7 +58,7 @@
 <main>
   <header class="appbar"><span id="pageTitle" class="apptitle"></span><span class="spacer"></span>
     <div id="gsearch" class="gsearch"><button id="capBtn" class="capbtn" title="Clipboard capture">Capture</button><div id="envSwitch" class="seg envsw" title="Which environments QuietSignal shows, everywhere (lists, trees, search)"><button data-envsw="" class="active" title="Everything except UAT and PROD (DEV, SIT, TEST, no environment, links)">Others</button><button data-envsw="UAT" title="UAT only">UAT<span class="envn"></span></button><button data-envsw="PROD" title="PROD only">PROD<span class="envn"></span></button><button data-envsw="ALL" title="Every environment">All</button></div><input id="search" type="search" placeholder="Search all" title="Search everything: connections, threads, notes, links (Ctrl+K)"><button id="saveSearchBtn" hidden title="Keep this search in the sidebar, with a live count">☆</button><button id="settingsTop" class="gearbtn" title="Settings (Ctrl+,)" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.6h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
-      <div id="searchHint" class="muted tiny search-hint" hidden><div id="recentSearches" hidden></div><b>↵</b> connect / open the highlighted one · <b>Shift+↵</b> details · <b>↑↓</b> choose · <b>Alt+P</b> password · <b>Alt+U</b> user · <b>Alt+H</b> host · <b>Alt+J</b> JDBC/URL &nbsp;|&nbsp; Filters: <code>env:prod</code> <code>type:db</code> <code>user:ops</code> <code>app:batch</code> <code>port:1521</code> <code>has:password</code> <code>no:env</code> <code>is:fail</code> <code>needs:attention</code> <code>is:stale</code> <code>is:unsorted</code> <code>db:name</code> <code>added:today</code> <code>used:7d</code> <code>used:never</code> <code>-word</code> &nbsp;|&nbsp; Desktop: <b>Ctrl+Alt+W</b> anywhere opens this search</div></div>
+      <div id="searchHint" class="muted tiny search-hint" hidden><div id="recentSearches" hidden></div><a href="#" class="hint-all" data-homeall="1">☰ All connections and links<span id="hintAllN"></span></a> (or ↓) · <b>↵</b> connect / open the highlighted one · <b>Shift+↵</b> details · <b>↑↓</b> choose · <b>Alt+P</b> password · <b>Alt+U</b> user · <b>Alt+H</b> host · <b>Alt+J</b> JDBC/URL &nbsp;|&nbsp; Filters: <code>env:prod</code> <code>type:db</code> <code>user:ops</code> <code>app:batch</code> <code>port:1521</code> <code>has:password</code> <code>no:env</code> <code>is:fail</code> <code>needs:attention</code> <code>is:stale</code> <code>is:unsorted</code> <code>db:name</code> <code>added:today</code> <code>used:7d</code> <code>used:never</code> <code>-word</code> &nbsp;|&nbsp; Desktop: <b>Ctrl+Alt+W</b> anywhere opens this search</div></div>
   </header>
   <!-- DASHBOARD -->
   <section id="view-dashboard" class="view active">
@@ -361,7 +361,7 @@
   </section>
   <section id="view-ask" class="view">
     <div class="ask-wrap">
-      <h2 class="ask-h">🔎 Ask Confluence &amp; Jira</h2>
+      <h2 class="ask-h">🔎 Ask</h2>
       <div class="ask-bar"><input id="askQ" list="askHist" placeholder="Ask in plain words, e.g. how do we restart the batch server?" title="Ask in plain words — e.g. how do we restart the batch server? · refund limits per merchant · who approved PAY-201?" autocomplete="off"><datalist id="askHist"></datalist>
         <span class="ask-in" title="Where to search (at least one)"><label><input type="checkbox" id="askInConf"> 📄 Confluence</label><label><input type="checkbox" id="askInJira"> ◆ Jira</label><label id="askAdoLbl" hidden title="Azure DevOps work items: title and description"><input type="checkbox" id="askInAdo"> 🔷 Azure DevOps</label><label title="Your own threads (every message) and notes, searched on this PC"><input type="checkbox" id="askInMine"> 🧵 My threads &amp; notes</label></span>
         <label id="askAIWrap" class="ask-ai" hidden title="Write a short answer from the best matches (sent to Anthropic — ⚙ Settings → Ask)"><input type="checkbox" id="askAI" checked> ✨ AI answer</label>
@@ -380,6 +380,7 @@
       <button id="jiraMine" title="Add every issue assigned to you — open ones to In progress, done ones to Completed (also checked every 15 minutes)">👤 Add my issues</button>
       <button id="jiraRefreshAll" title="Re-read all issues from Jira (also happens every 15 minutes)">↻ Refresh all</button>
       <button id="jiraSignBtn" class="primary" hidden title="Your Jira session ended — sign in again">🔑 Sign in to Jira</button>
+      <button id="jiraBoardBtn" title="▦ Board: open issues as columns by status — drag one to another column to move it in Jira">▦ Board</button>
       <button id="jiraSettings" title="Jira address and sign-in">⚙ Settings…</button>
     </header>
     <div id="jiraSetupHint" class="gsec" hidden>First, <a href="#" id="jiraSetupLink">set up Jira</a>: your Jira address and a token. Pasting an issue link fills in the address for you.</div>
@@ -387,6 +388,7 @@
       <div class="props-side"><div id="jiraTree" class="tree"></div></div>
       <div id="jiraDetail" class="props-main"></div>
     </div>
+    <div id="jiraBoard" class="board" hidden></div>
   </section>
 
   <!-- AZURE DEVOPS (work items) -->
@@ -399,6 +401,7 @@
       <button id="adoMine" title="Add every open work item assigned to you (also checked every 15 minutes)">👤 Add my work items</button>
       <button id="adoNew" title="Create a work item in Azure DevOps (in the project from the settings)">+ New</button>
       <button id="adoRefreshAll" title="Re-read all work items from Azure DevOps (also happens every 15 minutes)">↻ Refresh all</button>
+      <button id="adoBoardBtn" title="▦ Board: open work items as columns by state (pick an iteration) — drag one to another column to change it in Azure DevOps">▦ Board</button>
       <button id="adoSettings" title="Organization, project and sign-in">⚙ Settings…</button>
     </header>
     <div id="adoSetupHint" class="gsec" hidden></div>
@@ -406,6 +409,7 @@
       <div class="props-side"><div id="adoTree" class="tree"></div></div>
       <div id="adoDetail" class="props-main"></div>
     </div>
+    <div id="adoBoard" class="board" hidden></div>
   </section>
 
   <!-- FOLDERS (reference files) -->
@@ -778,6 +782,10 @@
 <script src="jira.js"></script>
 <script src="ado.js"></script>
 <script src="branch.js"></script>
+<script src="board.js"></script>
+<script src="findlogs.js"></script>
+<script src="incident.js"></script>
+<script src="runbook.js"></script>
 <script src="standup.js"></script>
 <script src="reffiles.js"></script>
 <script src="logview.js"></script>
