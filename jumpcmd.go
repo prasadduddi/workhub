@@ -67,10 +67,67 @@ func jumpCommandShown(j JumpConfig) string {
 	return strings.Join(out, " ")
 }
 
-// localPort: the local port of "1522:host:1521".
+// localPort: the local port of the forward ("1522:host:1521"), from the command when it was edited.
 func (j JumpConfig) localPort() int {
-	p, _ := strconv.Atoi(strings.SplitN(strings.TrimSpace(j.Forward), ":", 2)[0])
+	p, _ := strconv.Atoi(strings.SplitN(j.forwardSpec(), ":", 2)[0])
 	return p
+}
+
+// forwardSpec: "1522:host:1521" — from the -L of an edited command, else the Forward field.
+func (j JumpConfig) forwardSpec() string {
+	if strings.TrimSpace(j.Command) != "" {
+		a := splitCommand(j.Command)
+		for i, x := range a {
+			if x == "-L" && i+1 < len(a) {
+				return a[i+1]
+			}
+			if strings.HasPrefix(x, "-L") && len(x) > 2 {
+				return x[2:]
+			}
+		}
+		return ""
+	}
+	return strings.TrimSpace(j.Forward)
+}
+
+// splitCommand: a command line into its words ("…" and '…' keep spaces).
+func splitCommand(s string) []string {
+	var out []string
+	var cur strings.Builder
+	quote, in := rune(0), false
+	for _, r := range s {
+		switch {
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\''):
+			quote, in = r, true
+		case quote == 0 && (r == ' ' || r == '\t' || r == '\n' || r == '\r'):
+			if in {
+				out = append(out, cur.String())
+				cur.Reset()
+				in = false
+			}
+		default:
+			cur.WriteRune(r)
+			in = true
+		}
+	}
+	if in {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+// runArgs: what is run — the edited command exactly (it must be an ssh command), else the one built from the fields.
+func (j JumpConfig) runArgs() ([]string, error) {
+	if strings.TrimSpace(j.Command) == "" {
+		return jumpCommand(j), nil
+	}
+	a := splitCommand(j.Command)
+	if len(a) == 0 || !(a[0] == "ssh" || strings.HasSuffix(strings.ToLower(a[0]), "ssh") || strings.HasSuffix(strings.ToLower(a[0]), "ssh.exe")) {
+		return nil, errors.New("the command must start with ssh")
+	}
+	return a, nil
 }
 
 // the running ssh (one), kept by Connect / "Connect when QuietSignal starts"
@@ -84,23 +141,32 @@ var jumpProc struct {
 // forwarded port answers (the tunnel is up) or ssh has stopped (with why).
 // keep: leave it running afterwards (Connect); else it is stopped (only a test).
 func (a *App) runJumpCommand(j JumpConfig, log func(string), keep bool) error {
-	if strings.TrimSpace(j.Forward) == "" || j.localPort() == 0 {
-		return errors.New("type the forward first, e.g. 1522:dbhost:1521")
+	if j.localPort() == 0 {
+		return errors.New("the command needs a forward, e.g. -L1522:dbhost:1521")
 	}
-	ssh, err := exec.LookPath("ssh")
+	args, err := j.runArgs()
 	if err != nil {
-		return errors.New("no ssh program found on this PC (Windows: Settings → Apps → Optional features → OpenSSH Client)")
+		return err
+	}
+	ssh := args[0]
+	if !strings.ContainsAny(ssh, `/\`) {
+		if ssh, err = exec.LookPath(ssh); err != nil {
+			return errors.New("no ssh program found on this PC (Windows: Settings → Apps → Optional features → OpenSSH Client)")
+		}
 	}
 	me, _ := os.Executable()
 	a.stopJumpCommand() // one at a time
 	if portOpen(j.localPort()) {
 		return fmt.Errorf("port %d on this PC is already in use (another ssh -L, PuTTY or SQL Developer tunnel?) — close it first", j.localPort())
 	}
-	args := jumpCommand(j)
-	log("$ " + jumpCommandShown(j))
+	if strings.TrimSpace(j.Command) != "" {
+		log("$ " + strings.TrimSpace(j.Command))
+	} else {
+		log("$ " + jumpCommandShown(j))
+	}
 	cmd := exec.Command(ssh, args[1:]...)
 	cmd.Env = append(os.Environ(), "SSH_ASKPASS="+me, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:0",
-		"QS_ASKPASS=1", "QS_ASK_HOST="+j.Host, "QS_ASK_PW1="+j.Password, "QS_ASK_PW2="+orDefault(j.Password2, j.Password))
+		"QS_ASKPASS=1", "QS_ASK_HOST="+orDefault(j.commandHost(), j.Host), "QS_ASK_PW1="+j.Password, "QS_ASK_PW2="+orDefault(j.Password2, j.Password))
 	hideConsole(cmd)
 	cmd.Stdin = nil
 	out, _ := cmd.StdoutPipe()
@@ -126,7 +192,7 @@ func (a *App) runJumpCommand(j JumpConfig, log func(string), keep bool) error {
 	jumpProc.Lock()
 	jumpProc.cmd, jumpProc.done = cmd, done
 	jumpProc.Unlock()
-	setJumpState("connecting", "$ ssh … "+j.Host, "")
+	setJumpState("connecting", "$ ssh … "+orDefault(j.commandHost(), j.Host), "")
 	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); {
 		select {
 		case err := <-exited:
@@ -144,12 +210,13 @@ func (a *App) runJumpCommand(j JumpConfig, log func(string), keep bool) error {
 		if c, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(j.localPort()), 300*time.Millisecond); err == nil {
 			c.Close()
 			logMu.Lock()
-			log(fmt.Sprintf("✓ Tunnel up: localhost:%d → %s", j.localPort(), strings.SplitN(j.Forward, ":", 2)[1]))
+			log(fmt.Sprintf("✓ Tunnel up: localhost:%d → %s", j.localPort(), strings.SplitN(j.forwardSpec(), ":", 2)[1]))
 			logMu.Unlock()
 			setJumpState("connected", "", "")
 			if !keep {
 				a.stopJumpCommand()
-				log("  (a test: stopped again — 🪜 Connect keeps it running)")
+				setJumpState("off", "", "") // only a test: the 🪜 button doesn't show it as connected
+				log("  (a test: stopped again — ▶ Connect keeps it running)")
 			} else {
 				go func() { // when it stops by itself, the button says so (the keeper starts it again)
 					<-exited

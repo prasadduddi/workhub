@@ -36,10 +36,40 @@ type JumpConfig struct {
 	// As your own ssh command (jumpcmd.go): ssh -N [-J Via] -L<Forward> User@Host
 	Forward string `json:"forward,omitempty"` // e.g. 1522:dbhost:1521 — set: the jump server is that command
 	Via     string `json:"via,omitempty"`     // optional -J (else ~/.ssh/config decides, as in Git Bash)
+	Command string `json:"command,omitempty"` // the command as shown / edited in the window: run exactly (else built from the fields)
 }
 
 // commandMode: the jump server is run as the ssh command (a forward is set).
-func (j JumpConfig) commandMode() bool { return strings.TrimSpace(j.Forward) != "" }
+// setUp: a jump server is set up (a command, or a host for QuietSignal's own SSH).
+func (j JumpConfig) setUp() bool {
+	return strings.TrimSpace(j.Host) != "" || strings.TrimSpace(j.Command) != ""
+}
+
+// commandHost: the server the command logs in to — its destination ([user@]HOST, the first
+// word after "ssh" that isn't an option or an option's value). Its password question gets
+// the second password.
+func (j JumpConfig) commandHost() string {
+	a := splitCommand(j.Command)
+	withValue := "BbcDEeFIiJLlmOoPpQRSWw" // ssh options followed by a value (-L 1522:…, -J host, -p 22…)
+	for i := 1; i < len(a); i++ {
+		w := a[i]
+		if strings.HasPrefix(w, "-") && len(w) >= 2 {
+			if len(w) == 2 && strings.ContainsRune(withValue, rune(w[1])) {
+				i++ // its value is the next word
+			}
+			continue
+		}
+		if k := strings.LastIndex(w, "@"); k >= 0 {
+			w = w[k+1:]
+		}
+		return w
+	}
+	return ""
+}
+
+func (j JumpConfig) commandMode() bool {
+	return strings.TrimSpace(j.Forward) != "" || strings.TrimSpace(j.Command) != ""
+}
 
 func (j JumpConfig) entry2() Entry {
 	return Entry{Name: "jump server 2", Host: j.Host2, Port: j.Port2, Protocol: "ssh", Username: orDefault(j.User2, j.User), Password: j.Password2} // the same user as ① unless another is set
@@ -68,11 +98,11 @@ func (s *Store) SetJumpServer(j JumpConfig) {
 	if j.Password2 == "" {
 		j.Password2 = s.st.Jump.Password2
 	}
-	if strings.TrimSpace(j.Host2) == "" {
-		j.Host2, j.Port2, j.User2, j.Password2 = "", 0, "", ""
+	if strings.TrimSpace(j.Host2) == "" { // no second server (the second password stays: the command's server, or the same one asking twice)
+		j.Host2, j.Port2, j.User2 = "", 0, ""
 	}
 	j.Host2, j.User2 = strings.TrimSpace(j.Host2), strings.TrimSpace(j.User2)
-	if strings.TrimSpace(j.Host) == "" { // emptied: no jump server
+	if !j.setUp() { // emptied: no jump server
 		j = JumpConfig{}
 	}
 	j.Host, j.User, j.KeyFile = strings.TrimSpace(j.Host), strings.TrimSpace(j.User), strings.TrimSpace(j.KeyFile)
@@ -303,13 +333,13 @@ func (a *App) handleJumpStatus(w http.ResponseWriter, r *http.Request) {
 	st := map[string]any{"state": orDefault(jumpState.State, "off"), "step": jumpState.Step, "error": jumpState.Error, "at": jumpState.At}
 	jumpState.Unlock()
 	j := a.store.JumpServer()
-	st["set_up"], st["auto_start"] = j.Host != "", j.AutoStart
+	st["set_up"], st["auto_start"] = j.setUp(), j.AutoStart
 	writeJSON(w, st)
 }
 
 // POST /api/jump/connect: log in now (in the background; the button follows the progress)
 func (a *App) handleJumpConnect(w http.ResponseWriter, r *http.Request) {
-	if a.store.JumpServer().Host == "" {
+	if !a.store.JumpServer().setUp() {
 		writeErr(w, 400, errors.New("no jump server is set up — ⚙ Settings → Connections → Jump server"))
 		return
 	}
@@ -349,10 +379,10 @@ func (a *App) jumpKeeper() {
 		switch {
 		case up:
 			was, wait = true, 30*time.Second
-		case j.Host == "" || !j.AutoStart || j == refused || time.Now().Before(next):
+		case !j.setUp() || !j.AutoStart || j == refused || time.Now().Before(next):
 		default:
 			if was {
-				a.notify("tunnel", "🪜 Jump server lost — "+j.Host, "Connecting again by itself", "terminal", "")
+				a.notify("tunnel", "🪜 Jump server lost — "+orDefault(j.Host, j.commandHost()), "Connecting again by itself", "terminal", "")
 			}
 			var err error
 			if j.commandMode() {
@@ -363,13 +393,13 @@ func (a *App) jumpKeeper() {
 			if err != nil {
 				if loginRefused(err) {
 					refused = j
-					a.notify("tunnel", "🪜 Jump server: login refused — "+j.Host, err.Error()+" — fix it in ⚙ Settings → Connections → Jump server", "terminal", "")
+					a.notify("tunnel", "🪜 Jump server: login refused — "+orDefault(j.Host, j.commandHost()), err.Error()+" — fix it in ⚙ Settings → Connections → Jump server", "terminal", "")
 				} else {
 					next, wait = time.Now().Add(wait), min(wait*2, 10*time.Minute)
 				}
 				was = false
 			} else if was {
-				a.notify("tunnel", "🪜 Jump server back — "+j.Host, "", "terminal", "")
+				a.notify("tunnel", "🪜 Jump server back — "+orDefault(j.Host, j.commandHost()), "", "terminal", "")
 			}
 		}
 		time.Sleep(keeperTick)
@@ -481,11 +511,15 @@ func (a *App) testJumpLogged(j JumpConfig, log func(string)) error {
 
 // POST /api/jump/test?log=1: the same Test, sent back line by line as it happens (plain text).
 func (a *App) handleJumpTestLog(w http.ResponseWriter, r *http.Request) {
-	var j JumpConfig
-	if err := readJSON(r, &j); err != nil {
+	var in struct {
+		JumpConfig
+		Keep bool `json:"keep"` // ▶ Connect: leave it running
+	}
+	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
+	j := in.JumpConfig
 	saved := a.store.JumpServer()
 	if j.Password == "" {
 		j.Password = saved.Password
@@ -494,7 +528,7 @@ func (a *App) handleJumpTestLog(w http.ResponseWriter, r *http.Request) {
 		j.Password2 = saved.Password2
 	}
 	j.Host, j.Host2 = strings.TrimSpace(j.Host), strings.TrimSpace(j.Host2)
-	if j.Host == "" {
+	if j.Host == "" && strings.TrimSpace(j.Command) == "" {
 		writeErr(w, 400, errors.New("type the jump server's host first"))
 		return
 	}
@@ -512,11 +546,15 @@ func (a *App) handleJumpTestLog(w http.ResponseWriter, r *http.Request) {
 	}
 	if j.commandMode() { // your own ssh command, shown and run as it is
 		j.Forward, j.Via = strings.TrimSpace(j.Forward), strings.TrimSpace(j.Via)
-		if err := a.runJumpCommand(j, log, false); err != nil {
+		if err := a.runJumpCommand(j, log, in.Keep); err != nil {
 			log("✕ " + err.Error())
 			return
 		}
-		log("✓ The jump server works")
+		if in.Keep {
+			log("✓ Connected — it keeps running (🪜 at the top: Disconnect)")
+		} else {
+			log("✓ The jump server works")
+		}
 		return
 	}
 	if err := a.testJumpLogged(j, log); err != nil {

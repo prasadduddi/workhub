@@ -2562,46 +2562,45 @@ with sync_playwright() as p:
         after = ev("api('GET', '/api/confluence/config').then(r => r.config)")
         expect(after == before, f"Cancel saved Confluence: {after} vs {before}")
 
-    @check("🪜 jump server in Settings (① and ②, Test, start with QuietSignal); the 🪜 button connects and shows progress / ✓ / ✕; for every connection")
+    @check("🪜 jump server = your ssh command + two passwords: Test shows the command and what ssh says, Connect keeps it; the 🪜 button; ✕ with ssh's words")
     def _():
+        # a stand-in ssh (in the demo's folder, called by its path): asks both passwords through QuietSignal, then listens on the -L port
+        stand = os.path.join(SIM, "standin-ssh", "ssh"); os.makedirs(os.path.dirname(stand), exist_ok=True)
+        open(stand, "w").write("""#!/bin/sh
+for a in "$@"; do case "$a" in -L*) fwd="${a#-L}";; esac; done
+port="${fwd%%:*}"
+p1=$("$SSH_ASKPASS" "cg@jump-01.example.com's password: ")
+echo "** WARNING: connection is not using a post-quantum key exchange algorithm." >&2
+p2=$("$SSH_ASKPASS" "cg@10.0.0.5's password: ")
+[ "$p1" = "first-pw" ] && [ "$p2" = "second-pw" ] || { echo "Permission denied (password)." >&2; exit 255; }
+exec python3 -c "import socket,time;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',$port));s.listen(5);time.sleep(120)"
+"""); os.chmod(stand, 0o755)
+        lp = 15000 + int(time.time()) % 2000 + 31 * int(os.environ.get("UITEST_SHARD", "1/1").split("/")[0])
+        cmd = f"{stand} -N -L{lp}:10.0.0.9:1521 cg@10.0.0.5"
         pg.click("#settingsTop"); pg.wait_for_timeout(300); pg.click("[data-settab=connections]"); pg.wait_for_timeout(300)
         pg.click("#settingsBody [data-set=jumpset]"); pg.wait_for_selector("#jumpDlg[open]")
-        expect(pg.locator("#jumpHost2").count() == 1 and pg.locator("#jumpPass2").count() == 1, "no ② (second password)")
-        pg.fill("#jumpHost", "127.0.0.1"); pg.fill("#jumpPort", "2222"); pg.fill("#jumpUser", "deploy"); pg.fill("#jumpPass", "wrong")
-        # as your own ssh command: the exact command is shown as you type (run in the Go test, not here: it would touch ~/.ssh)
-        pg.fill("#jumpFwd", "1522:10.0.0.9:1521"); pg.fill("#jumpVia", "ops@192.0.2.10")
-        expect(pg.inner_text("#jumpCmd") == "ssh -N -J ops@192.0.2.10 -p 2222 -L1522:10.0.0.9:1521 deploy@127.0.0.1", f"command: {pg.inner_text('#jumpCmd')!r}")
-        pg.fill("#jumpFwd", ""); pg.fill("#jumpVia", "")
-        expect(not pg.is_visible("#jumpCmd"), "the command shows without a forward")
-        pg.click("#jumpTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#jumpTestState').textContent)", timeout=15000)
-        expect(pg.inner_text("#jumpTestState").startswith("✕"), "a wrong password passed")
-        expect("unable to authenticate" in pg.inner_text("#jumpLog"), "the server's answer isn't in the log")
-        pg.fill("#jumpPass", "Demo#2026"); pg.click("#jumpTest")
-        pg.wait_for_function("/✓/.test(document.querySelector('#jumpTestState').textContent)", timeout=15000)
+        expect(pg.locator("#jumpDlg input:not([type=checkbox]), #jumpDlg textarea").count() == 3, "more than the command and two passwords")
+        pg.fill("#jumpCmdText", cmd); pg.fill("#jumpPass", "first-pw"); pg.fill("#jumpPass2", "wrong")
+        pg.click("#jumpTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#jumpTestState').textContent)", timeout=20000)
         log = pg.inner_text("#jumpLog")
-        expect(all(x in log for x in ("Connecting to 127.0.0.1:2222", "host key", "password: (the first password)", "✓ Logged in to 127.0.0.1", "hostname; whoami")), f"live log: {log!r}")
-        ev("document.querySelector('#jumpAuto').checked = true; 0")
-        pg.click("#jumpSave")
+        expect("$ " + cmd in log and "post-quantum" in log and "Permission denied" in log and pg.inner_text("#jumpTestState").startswith("✕"), f"wrong password: {log!r}")
+        pg.fill("#jumpPass2", "second-pw"); pg.click("#jumpTest")
+        pg.wait_for_function("/✓|✕/.test(document.querySelector('#jumpTestState').textContent) && !document.querySelector('#jumpTestState').textContent.startsWith('⏳')", timeout=20000)
+        log = pg.inner_text("#jumpLog")
+        expect(f"✓ Tunnel up: localhost:{lp}" in log and "stopped again" in log, f"test: {log!r}")
+        ev("document.querySelector('#jumpAuto').checked = false; 0")
+        pg.click("#jumpSave"); pg.wait_for_timeout(300)
         r = ev("api('GET', '/api/jump')")
-        expect(r["jump"]["host"] == "127.0.0.1" and r["jump"]["auto_start"] and r["has_password"] and not r["jump"].get("password"), f"saved / password to the page: {r}")
-        # the 🪜 button: it connects by itself (start-up box ticked on Save) and shows ✓
+        expect(r["jump"]["command"] == cmd and r["has_password"] and r["has_password2"] and not r["jump"].get("password"), f"saved / passwords to the page: {r}")
+        # the 🪜 button: Connect keeps it running; Disconnect
         pg.wait_for_selector("#jumpBtn:not([hidden])", timeout=5000)
-        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('connected')", timeout=15000)
-        pg.click("#jumpBtn"); pg.wait_for_timeout(300)
-        expect("Disconnect" in pg.inner_text("#ctxMenu"), f"menu: {pg.inner_text('#ctxMenu')!r}")
-        pg.click("#ctxMenu button:has-text('Disconnect')")
-        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('off')", timeout=5000)
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('off')", timeout=5000)  # a Test leaves it not connected
         pg.click("#jumpBtn"); pg.wait_for_timeout(300); pg.click("#ctxMenu button:has-text('Connect')")
-        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('connected')", timeout=15000)
-        # a wrong password: ✕ with the reason
-        ev("api('PUT', '/api/jump', { host: '127.0.0.1', port: 2222, user: 'deploy', password: 'wrong', auto_start: false }).then(() => api('POST', '/api/jump/disconnect')).then(() => Jump.load()).then(() => Jump.connect())")
-        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('failed')", timeout=15000)
-        expect("unable to authenticate" in pg.get_attribute("#jumpBtn", "title"), f"no reason: {pg.get_attribute('#jumpBtn', 'title')!r}")
-        # nothing to tick per connection: it is for every SSH server and database
-        ev("openEntryDialog(S.allEntries.find(e => e.port === 2222)); 0"); pg.wait_for_timeout(300)
-        expect(pg.locator("#entryForm [name=jump]").count() == 0, "a per-connection jump choice is still there")
-        ev("document.querySelector('#entryDlg').close()")
-        ev("api('PUT', '/api/jump', { host: '' }).then(() => api('POST', '/api/jump/disconnect')).then(() => Jump.load()).then(() => Jump.poll())")
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('connected')", timeout=20000)
+        pg.click("#jumpBtn"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Disconnect')")
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('off')", timeout=8000)
+        ev("api('POST', '/api/jump/disconnect').then(() => api('PUT', '/api/jump', { host: '', command: '' })).then(() => Jump.load()).then(() => Jump.poll())")
         pg.wait_for_selector("#jumpBtn[hidden]", state="attached", timeout=5000)
 
     @check("speech engine: “Record without transcript” is remembered (asked once, not at every recording); a failed download says why")

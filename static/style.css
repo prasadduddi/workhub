@@ -2540,4 +2540,6 @@ dialog.jump-dlg label { margin-bottom: 6px; }
 dialog.jump-dlg .jump-cmd { margin: 2px 0 8px; font-size: 12px; }
 dialog.jump-dlg .jump-cmd code { background: #000; color: #55ff55; padding: 2px 6px; border-radius: 3px; font-family: var(--toad-mono); }
 dialog.jump-dlg details[hidden] { display: none; }
+dialog.jump-dlg #jumpCmdText { font: 13px var(--toad-mono); width: 100%; }
+.jump-log .cmd { color: #ffffff; font-weight: 700; }
 
