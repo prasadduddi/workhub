@@ -140,6 +140,7 @@ const Work = {
 
   async loadList() {
     this.list = (await api('GET', '/api/work').catch(() => [])) || [];
+    for (const w of this.list.filter(x => x.woke && !this.wokeSeen.has(x.id))) { this.wokeSeen.add(w.id); toast(`💤 “${w.title}” is back`); }
     this.renderList();
     this.renderCapture();
     if ($('#search').value.trim() && $('#view-dashboard').classList.contains('active')) renderBoard(); // threads in the main search
@@ -152,18 +153,21 @@ const Work = {
     return this.list.some(w => w.id === a) ? a : (this.list.find(w => w.general && !w.archived)?.id || '');
   },
 
+  wokeSeen: new Set(),
+  multi: new Set(), // threads selected with Ctrl / Shift + click
   folded: new Set((() => { try { return JSON.parse(localStorage.getItem('threadFolded') || '[]'); } catch { return []; } })()),
   renderList() {
     const q = ($('#workSearch')?.value || '').trim().toLowerCase();
     const archived = this.list.filter(w => w.archived).length;
+    const snoozed = w => w.snooze_until && new Date(w.snooze_until) > Date.now();
     const items = [...this.list].sort((a, b) => (b.general && !b.archived) - (a.general && !a.archived) || new Date(b.updated) - new Date(a.updated)).filter(w => (this.showArchived || !w.archived || w.id === this.current?.id) && (!q || q.split(/\s+/).every(t => w.title.toLowerCase().includes(t)) || (this.found?.q === q && !!this.found.ids[w.id])));
     // no badge (status, archived, default, unread, fold)? then the row would hold only ☆ — float it in the corner instead of leaving a blank line
     // inside a state's section its rows don't repeat that state (Active and other states still show)
     let secSt = '';
     const chipOf = w => secSt && (w.status || 'todo') === secSt && w.id !== this.active() ? '' : threadStatusHTML(w);
     const bare = (w, kids) => !kids && !chipOf(w) && !w.archived && !w.general && !w.unread;
-    const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread ? 'unread' : ''} ${lvl ? 'sub' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
-      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${chipOf(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
+    const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread || w.woke ? 'unread' : ''} ${lvl ? 'sub' : ''} ${this.multi.has(w.id) ? 'msel' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
+      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${chipOf(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.woke ? '<span class="tunread" title="Back from 💤 snooze">💤 back</span>' : ''}${snoozed(w) ? `<span class="tarch" title="Snoozed — back ${esc(new Date(w.snooze_until).toLocaleString())}">💤 ${esc(fmtTime(w.snooze_until))}</span>` : ''}${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
       <b title="${esc(w.title)}">${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira ? `<span class="tsrc jira" title="Linked Jira issue ${esc(w.jira)}">JIRA</span> ${w.title.toUpperCase().includes(w.jira) ? '' : esc(w.jira) + ' · '}` : w.ado ? `<span class="tsrc ado" title="Linked Azure DevOps work item #${w.ado}">ADO</span> ${w.title.includes('#' + w.ado) ? '' : '#' + w.ado + ' · '}` : ''}${this.ticketDone(w) ? `<span class="tdone" title="The ticket is ${esc(this.ticketState(w))} — mark this thread Done?">✓ ticket ${esc(this.ticketState(w).toLowerCase())}</span> ` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
     // sub-threads under their thread (a thread whose parent isn't in this section starts its own branch)
     const tree = list => {
@@ -175,13 +179,15 @@ const Work = {
     };
     // Sections by state: ⭐ Starred · In progress · Blocked · To do · Done (folded until opened); ▸ / ▾ fold each
     this.collapsed ||= new Set((() => { try { return JSON.parse(localStorage.getItem('threadSecs') || '["done"]'); } catch { return ['done']; } })());
-    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${this.collapsed.has(key) ? '▸' : '▾'} ${title}</span><span class="muted tiny">${list.length}</span></div>${this.collapsed.has(key) ? '' : (secSt = { open: 'doing', blocked: 'blocked', todo: 'todo' }[key] || '', tree(list))}` : '';
+    const folded = key => key === 'snoozed' ? !this.collapsed.has(key) : this.collapsed.has(key); // 💤 Snoozed: folded unless opened
+    const sec = (title, list, key) => list.length ? `<div class="tsec" data-sec="${key}"><span>${folded(key) ? '▸' : '▾'} ${title}</span><span class="muted tiny">${list.length}</span></div>${folded(key) ? '' : (secSt = { open: 'doing', blocked: 'blocked', todo: 'todo' }[key] || '', tree(list))}` : '';
     const shown = new Map(items.map(w => [w.id, w]));
     const rootOf = w => { const seen = new Set(); while (w.parent && shown.has(w.parent) && !seen.has(w.id)) { seen.add(w.id); w = shown.get(w.parent); } return w; }; // a sub-thread goes where its top thread is
-    const starred = items.filter(w => rootOf(w).starred), rest = items.filter(w => !rootOf(w).starred);
+    const sleeping = items.filter(w => snoozed(rootOf(w)) && w.id !== this.current?.id), awake = items.filter(w => !sleeping.includes(w));
+    const starred = awake.filter(w => rootOf(w).starred), rest = awake.filter(w => !rootOf(w).starred);
     const st = w => rootOf(w).general ? 'doing' : rootOf(w).status || 'todo'; // General is where captures go: always in use
     $('#workList').innerHTML = (sec('⭐ Starred', starred, 'star') + sec('In progress', rest.filter(w => st(w) === 'doing'), 'open') + sec('Blocked / waiting', rest.filter(w => st(w) === 'blocked'), 'blocked')
-      + sec('To do', rest.filter(w => !['doing', 'blocked', 'done'].includes(st(w))), 'todo') + sec('✓ Done', rest.filter(w => st(w) === 'done'), 'done')
+      + sec('To do', rest.filter(w => !['doing', 'blocked', 'done'].includes(st(w))), 'todo') + sec('✓ Done', rest.filter(w => st(w) === 'done'), 'done') + sec('💤 Snoozed', sleeping, 'snoozed')
       || `<div class="muted tiny" style="padding:8px">${q ? 'No matches' : 'No task threads yet — press + New thread.'}</div>`)
       + (archived ? `<a href="#" class="tmore tarch-toggle" data-toggle-archived>${this.showArchived ? 'Hide archived' : `Show archived (${archived})`}</a>` : '');
   },
@@ -699,6 +705,164 @@ const Work = {
       : `<p>📎 <a href="${location.origin}/api/props/files/${a.id}?download=1" title="Download">${esc(a.name)}</a> <span class="muted">(${fmtSize(a.size)})</span></p>`).join('');
   },
 
+  // ✏️ Rename a thread: only its name; status, tags and the ticket link stay
+  async rename(w) {
+    const title = (await askText('Thread name', w.title, 'Rename'))?.trim();
+    if (!title || title === w.title) return;
+    await api('POST', '/api/work', { id: w.id, title, status: w.status, tags: w.tags || [], jira: w.jira || '' });
+    w.title = title;
+    if (this.current?.id === w.id) { this.current.title = title; const t = $('#workTitle'); if (t) t.value = t.title = title; }
+    await this.loadList();
+    toast('Renamed');
+  },
+
+  // 🗑 one or several (Del in the list): to the Recycle bin, after asking
+  async deleteAsk(list) {
+    list = list.filter(w => !w.general);
+    if (!list.length) return toast('The default thread can’t be deleted', true);
+    const one = list.length === 1;
+    if (!await askYes(`Delete ${one ? `the thread "${list[0].title}"` : `${list.length} threads`} and everything in ${one ? 'it' : 'them'}?\n\n${one ? 'It goes' : 'They go'} to the 🗑 Recycle bin (File menu) for 30 days.`)) return;
+    for (const w of list) {
+      if (w.id === S.settings.active_thread) await saveSettings({ active_thread: '' });
+      await api('DELETE', '/api/work/' + w.id).catch(err => toast(err.message, true));
+      if (this.current?.id === w.id) this.current = null;
+    }
+    this.multi.clear(); await this.loadList(); this.show();
+  },
+  // 🔀 merge: everything in this thread moves into the one picked; this one goes to the Recycle bin
+  mergeAsk(w, at) {
+    this.pick(at, async (into, title) => {
+      if (!await askYes(`Merge “${w.title}” into “${title}”?\n\nIts messages (in time order), files, tags and sub-threads move into “${title}”; the empty thread goes to the 🗑 Recycle bin.`)) return;
+      try { await api('POST', `/api/work/${w.id}/merge`, { into }); } catch (err) { return toast(err.message, true); }
+      this.multi.clear(); if (this.current?.id === w.id) this.current = null;
+      await this.loadList(); await this.open(into);
+      toast(`Merged into “${title}”`);
+    }, w.id);
+  },
+  // 💤 snooze: out of the list until then, back marked "💤 back"
+  snoozeItems(list) {
+    const at = (d, h) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x; };
+    const mon = (() => { const x = at(1, 9); while (x.getDay() !== 1) x.setDate(x.getDate() + 1); return x; })();
+    const go = until => this.snooze(list, until);
+    return [['For 1 hour', () => go(new Date(Date.now() + 36e5))], ['Until this afternoon (14:00)', () => go(at(0, 14))], ['Until tomorrow 9:00', () => go(at(1, 9))], ['Until Monday 9:00', () => go(mon)], ['For a week', () => go(at(7, 9))],
+      ['Until…', async () => { const v = await askText('Snooze until (e.g. 2026-12-24 09:00)', at(1, 9).toISOString().slice(0, 10) + ' 09:00'); const d = v && new Date(v.trim().replace(' ', 'T')); if (d && !isNaN(d)) go(d); else if (v) toast('Not a date: ' + v, true); }],
+      ...(list.some(w => w.snooze_until) ? ['-', ['⏰ Wake now', () => go(null)]] : [])];
+  },
+  async snooze(list, until) {
+    for (const w of list) await api('POST', `/api/work/${w.id}/snooze`, { until: until ? until.toISOString() : '0001-01-01T00:00:00Z' }).catch(err => toast(err.message, true));
+    this.multi.clear(); await this.loadList();
+    toast(until ? `💤 ${list.length > 1 ? list.length + ' threads' : `“${list[0].title}”`} back ${until.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Back in the list');
+  },
+  // several at once: status (Done…), all under a thread, archive
+  async setStatus(list, status) {
+    for (const w of list) await api('POST', '/api/work', { id: w.id, title: w.title, status, tags: w.tags || [], jira: w.jira || '' }).catch(err => toast(err.message, true));
+    this.multi.clear(); await this.loadList(); if (this.current && list.some(w => w.id === this.current.id)) this.open(this.current.id);
+    toast(`${list.length} thread${list.length > 1 ? 's' : ''}: ${{ done: '✓ Done', doing: 'In progress', todo: 'To do', blocked: 'Blocked' }[status]}`);
+  },
+  selection() { return (this.multi.size ? [...this.multi] : this.current ? [this.current.id] : []).map(id => this.list.find(w => w.id === id)).filter(Boolean); },
+  multiMenu(e) {
+    const list = this.selection(), n = list.length, at = { clientX: e.clientX, clientY: e.clientY }; // the row may be redrawn by then
+    Tree.showMenu({ clientX: e.clientX, clientY: e.clientY }, [[`${n} threads selected — Esc clears`, null],
+      ['↳ Move threads…', () => this.pick(at, async id => { for (const w of list) if (w.id !== id) await api('POST', `/api/work/${w.id}/parent`, { parent: id }).catch(err => toast(err.message, true)); this.multi.clear(); await this.loadList(); toast(`Moved ${n} threads`); }, list[0].id)],
+      ['🔀 Merge them into one…', () => this.pick(at, async (into, title) => {
+        const from = list.filter(w => w.id !== into && !w.general);
+        if (!from.length || !await askYes(`Merge ${from.length} thread${from.length > 1 ? 's' : ''} into “${title}”?\n\nTheir messages, files, tags and sub-threads move into it; the empty threads go to the 🗑 Recycle bin.`)) return;
+        for (const w of from) await api('POST', `/api/work/${w.id}/merge`, { into }).catch(err => toast(err.message, true));
+        this.multi.clear(); await this.loadList(); await this.open(into); toast(`Merged ${from.length} into “${title}”`);
+      })],
+      ['Status', null, [['✓ Done', () => this.setStatus(list, 'done')], ['In progress', () => this.setStatus(list, 'doing')], ['Blocked / waiting', () => this.setStatus(list, 'blocked')], ['To do', () => this.setStatus(list, 'todo')]]],
+      ['💤 Snooze', null, this.snoozeItems(list)],
+      ['🗄 Archive', async () => { for (const w of list) await api('POST', `/api/work/${w.id}/archive`, { archived: true }).catch(() => {}); this.multi.clear(); await this.loadList(); toast(`Archived ${n} threads`); }],
+      '-', [`🗑 Delete ${n} threads… (Del)`, () => this.deleteAsk(list)]]);
+  },
+  // Ctrl+click adds / removes, Shift+click a range (as the list shows them), a plain click opens one
+  pick2(id, e) {
+    if (e.ctrlKey || e.metaKey) {
+      if (!this.multi.size && this.current && this.current.id !== id) this.multi.add(this.current.id);
+      this.multi.has(id) ? this.multi.delete(id) : this.multi.add(id);
+      this.anchor = id;
+    } else if (e.shiftKey) {
+      const ids = $$('#workList [data-work]').map(x => x.dataset.work);
+      let a = ids.indexOf(this.anchor || this.current?.id); const b = ids.indexOf(id);
+      if (a < 0) a = b;
+      this.multi = new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1));
+      getSelection()?.removeAllRanges();
+    } else return false;
+    this.renderList(); return true;
+  },
+
+  // ◆ a new Jira issue from the thread: summary = its name, description = its first / pinned messages
+  // (passwords hidden) — all editable; sent to Jira only when "Create in Jira" is pressed, then linked
+  async jiraCreate(w) {
+    const full = await api('GET', `/api/work/${w.id}`).catch(() => w);
+    const plain = p => { const d = document.createElement('div'); d.innerHTML = p.kind === 'capture' ? maskedText(p.text || '') : (p.html || maskedText(p.text || '')); return d.innerText.replace(/\n{3,}/g, '\n\n').trim(); };
+    const top = (full.posts || []).filter(p => !p.parent), pinned = top.filter(p => p.pinned);
+    const desc = (pinned.length ? pinned : top.slice(0, 3)).map(plain).filter(Boolean).join('\n\n----\n\n');
+    let d = $('#jcDlg');
+    if (!d) {
+      d = Object.assign(document.createElement('dialog'), { id: 'jcDlg', className: 'standup-dlg' });
+      d.innerHTML = `<h3>◆ Create a Jira issue</h3><p class="muted tiny">Sent to your Jira only when you press Create. The thread is linked to the new issue.</p>
+        <div class="row"><label>Project key<input id="jcProj" placeholder="PAY" size="8" autocomplete="off"></label><label>Type<input id="jcType" list="jcTypes" value="Task" size="10"><datalist id="jcTypes"><option>Task</option><option>Bug</option><option>Story</option><option>Incident</option></datalist></label></div>
+        <label>Summary<input id="jcSum" style="width:100%"></label>
+        <label>Description<textarea id="jcDesc" rows="12" style="width:100%"></textarea></label>
+        <div class="row"><span class="spacer"></span><button type="button" class="primary" data-jc="go">◆ Create in Jira</button><button type="button" data-jc="close">Cancel</button></div>`;
+      document.body.append(d);
+      d.addEventListener('click', async e => {
+        const b = e.target.closest('[data-jc]'); if (!b) return;
+        if (b.dataset.jc === 'close') return d.close();
+        const proj = $('#jcProj').value.trim().toUpperCase();
+        try {
+          b.disabled = true;
+          const r = await api('POST', '/api/jira/create', { project: proj, type: $('#jcType').value, summary: $('#jcSum').value, description: $('#jcDesc').value });
+          try { localStorage.setItem('jiraCreateProject', proj); } catch { /* ignore */ }
+          const t = d.thread;
+          await api('POST', '/api/work', { id: t.id, title: t.title, status: t.status, tags: t.tags || [], jira: r.key });
+          d.close(); await this.loadList(); if (this.current?.id === t.id) await this.open(t.id);
+          if (typeof Jira !== 'undefined') Jira.load?.();
+          toast(`Created ${r.key} — linked to this thread`);
+        } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+      });
+    }
+    d.thread = w;
+    $('#jcProj').value = (() => { try { return localStorage.getItem('jiraCreateProject') || ''; } catch { return ''; } })();
+    $('#jcSum').value = w.title.replace(/^🚨\s*/, '');
+    $('#jcDesc').value = desc;
+    d.showModal(); ($('#jcProj').value ? $('#jcSum') : $('#jcProj')).focus();
+  },
+
+  // 📋 templates: built in, plus the ones saved from a thread (⋯ → Save as a template)
+  templates() {
+    const ul = items => '<p><b>Checklist</b></p><ul>' + items.map(x => `<li>☐ ${x}</li>`).join('') + '</ul>';
+    return [
+      { name: '🚨 Incident', title: '🚨 ', status: 'doing', tags: ['incident'], html: ul(['What is broken, and since when', 'Who / what is affected (customers, payments, channels)', 'Servers and logs checked', 'Workaround', 'Fix', 'Updates sent (who, when)', 'Follow-ups / post-mortem']) },
+      { name: '🚀 Release / change', title: 'Release: ', status: 'todo', tags: ['release'], html: ul(['Change number and window', 'Approvals', 'Backup and rollback plan', 'Deploy steps', 'Smoke test after', 'Sign-off', 'Close the change']) },
+      { name: '🐞 UAT defect', title: 'UAT defect: ', status: 'todo', tags: ['defect'], html: ul(['Steps to reproduce', 'Expected / actual', 'Test data and IDs', 'Logs and screenshots', 'Root cause', 'Fix and retest']) },
+      ...(S.settings.thread_templates || []),
+    ];
+  },
+  tplMenu(btn) {
+    const r = btn.getBoundingClientRect(), own = S.settings.thread_templates || [];
+    Tree.showMenu({ clientX: r.left, clientY: r.bottom + 4 }, ['#New thread from a template', ...this.templates().map(t => [t.name, () => this.fromTemplate(t)]),
+      ...(own.length ? ['-', ['Remove a saved template', null, own.map((t, i) => [t.name, async () => { if (await askYes(`Remove the template “${t.name}”?`)) { await saveSettings({ thread_templates: own.filter((_, j) => j !== i) }); toast('Template removed'); } }])]] : []),
+      '-', ['📋 Save the open thread as a template…', this.current ? () => this.saveTemplate(this.current) : null]]);
+  },
+  async fromTemplate(t) {
+    const title = (await askText(`Thread name (${t.name})`, t.title || '', 'Create thread'))?.trim();
+    if (!title) return null;
+    const w = await api('POST', '/api/work', { title, jira: title, status: t.status || 'todo', tags: t.tags || [] });
+    if (t.html) await api('POST', `/api/work/${w.id}/posts`, { kind: 'note', html: t.html });
+    await this.loadList(); await this.open(w.id);
+    return w;
+  },
+  async saveTemplate(w) {
+    const name = (await askText('Template name (shown under + New thread ▾)', w.title.replace(/\b[A-Z][A-Z0-9_]+-\d+\b/g, '').trim(), 'Save'))?.trim();
+    if (!name) return;
+    const first = (w.posts || []).find(p => !p.parent && p.html);
+    const t = { name: '📋 ' + name, title: '', status: w.status || 'todo', tags: w.tags || [], html: first?.html || '' };
+    await saveSettings({ thread_templates: [...(S.settings.thread_templates || []).filter(x => x.name !== t.name), t] });
+    toast(`Saved — + New thread ▾ → ${t.name}`);
+  },
+
   saveHeader() {
     const w = this.current;
     w.title = $('#workTitle').value; w.status = $('#workStatus').value;
@@ -758,6 +922,7 @@ Work.pickInto = () => {
 
 // ---- events ----
 $('#workNew').onclick = () => Work.create();
+$('#workNewTpl').onclick = e => { const b = e.currentTarget; setTimeout(() => Work.tplMenu(b)); }; // after this click, or it closes the menu
 $('#workImport').onclick = () => $('#workImportFile').click();
 $('#workImportFile').onchange = e => { Work.importWord(e.target.files); e.target.value = ''; };
 const side = $('.tasks-side');
@@ -784,7 +949,18 @@ $('#workList').addEventListener('click', e => {
   if (sec) { (Work.collapsed ||= new Set()); Work.collapsed.has(sec.dataset.sec) ? Work.collapsed.delete(sec.dataset.sec) : Work.collapsed.add(sec.dataset.sec); try { localStorage.setItem('threadSecs', JSON.stringify([...Work.collapsed])); } catch { /* ignore */ } return Work.renderList(); }
   const fo = e.target.closest('[data-fold]');
   if (fo) { e.stopPropagation(); Work.folded.has(fo.dataset.fold) ? Work.folded.delete(fo.dataset.fold) : Work.folded.add(fo.dataset.fold); try { localStorage.setItem('threadFolded', JSON.stringify([...Work.folded])); } catch { /* ignore */ } return Work.renderList(); }
-  const li = e.target.closest('[data-work]'); if (li) Work.open(li.dataset.work);
+  const li = e.target.closest('[data-work]');
+  if (li && Work.pick2(li.dataset.work, e)) return;
+  if (li) { if (Work.multi.size) { Work.multi.clear(); } Work.open(li.dataset.work); }
+});
+// keys in the thread list: F2 renames, Del deletes (asks), Esc clears a selection of several
+$('#workList').tabIndex = 0;
+$('#workList').addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable=true]')) return;
+  const list = Work.selection();
+  if (e.key === 'F2' && list[0]) { e.preventDefault(); Work.rename(list[0]); }
+  if (e.key === 'Delete' && list.length) { e.preventDefault(); Work.deleteAsk(list); }
+  if (e.key === 'Escape' && Work.multi.size) { Work.multi.clear(); Work.renderList(); }
 });
 // ---- sub-threads: drag a thread onto another to put it under it; onto a section heading = back to the top ----
 Work.setParent = async function (id, parent) {
@@ -892,6 +1068,11 @@ page.addEventListener('click', async e => {
   if (act === 'more') {
     const r = e.target.closest('[data-tact]').getBoundingClientRect();
     return setTimeout(() => Tree.showMenu({ clientX: r.left - 160, clientY: r.bottom }, [
+      ['✏️ Rename thread…', () => Work.rename(w)],
+      ['💤 Snooze', null, Work.snoozeItems([w])],
+      ...(w.general ? [] : [['🔀 Merge into another thread…', () => Work.mergeAsk(w, { clientX: r.left - 160, clientY: r.bottom })]]),
+      ['📋 Save as a template…', () => Work.saveTemplate(w)],
+      ...(w.jira || w.ado ? [[`⑂ Branch for ${w.jira || 'AB#' + w.ado}…`, () => Branch.menu({ getBoundingClientRect: () => r }, w.jira || `AB#${w.ado}`, w.title)]] : [['◆ Create a Jira issue from this thread…', () => Work.jiraCreate(w)]]),
       ...(typeof Popout !== 'undefined' && !Popout.me ? [['⧉ Open this thread in a new window', () => Popout.popThreadOnly(w)]] : []),
       ['📄 Open in Word (its Word copy)', () => api('POST', `/api/work/${w.id}/word`).then(r => toast(r.warning || 'Opening the Word copy…', !!r.warning)).catch(err => toast(err.message, true))],
       '-',
@@ -1199,18 +1380,23 @@ $('#workList').addEventListener('contextmenu', e => {
   const li = e.target.closest('[data-work]'); if (!li) return;
   e.preventDefault();
   const w = Work.list.find(x => x.id === li.dataset.work); if (!w) return;
+  if (Work.multi.size > 1 && Work.multi.has(w.id)) return setTimeout(() => Work.multiMenu(e));
+  if (Work.multi.size) { Work.multi.clear(); Work.renderList(); }
   setTimeout(() => Tree.showMenu({ clientX: e.clientX, clientY: e.clientY }, [
     ['Open', () => Work.open(w.id)],
+    ['✏️ Rename… (F2)', () => Work.rename(w)],
+    ['💤 Snooze', null, Work.snoozeItems([w])],
     [w.starred ? '☆ Unstar' : '★ Star', () => Work.star(w, !w.starred)],
     [w.id === Work.active() ? '● Stop capturing here' : '📥 Capture here', async () => { await Work.open(w.id); Work.setCapture(w.id !== Work.active()); }],
     ...(w.unread ? [['✓ Mark as read', () => Work.markRead(w.id)]] : []),
     ['🔗 Copy link to thread', () => copyText(`${location.origin}/#tasks/${w.id}`, 'Link copied')],
     '-',
-    ['↳ Put under another thread…', () => Work.pick(e, id => Work.setParent(w.id, id), w.id)],
+    ['↳ Move thread…', () => Work.pick(e, id => Work.setParent(w.id, id), w.id)],
     ...(w.parent ? [['↰ Move to the top level', () => Work.setParent(w.id, '')]] : []),
+    ...(w.general ? [] : [['🔀 Merge into another thread…', () => Work.mergeAsk(w, { clientX: e.clientX, clientY: e.clientY })]]),
     '-',
     [w.archived ? '↩ Unarchive' : '🗄 Archive', () => Work.archive(w, !w.archived)],
-    ...(w.general ? [] : [['Delete…', async () => {
+    ...(w.general ? [] : [['Delete… (Del)', async () => {
       if (!await askYes(`Delete the thread "${w.title}" and everything in it?\n\nIt goes to the 🗑 Recycle bin (File menu) for 30 days.`)) return;
       if (w.id === S.settings.active_thread) await saveSettings({ active_thread: '' });
       await api('DELETE', '/api/work/' + w.id); if (Work.current?.id === w.id) Work.current = null; await Work.loadList(); Work.show();

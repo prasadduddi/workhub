@@ -76,7 +76,16 @@ function toast(msg, err = false, undo = null, label = 'Undo') {
   toastTimer = setTimeout(() => (t.className = ''), undo ? 8000 : err ? 5000 : 2200);
 }
 // Delete entries with an Undo that saves them back (with their passwords).
-async function deleteEntries(list) {
+// what a connection is, in one line, for the "Delete?" question
+function entryLine(e) {
+  const where = e.host ? `${(e.protocol || 'ssh').toUpperCase()} ${e.username ? e.username + '@' : ''}${e.host}${e.port ? ':' + e.port : ''}` : (e.url || '');
+  return `• ${e.name || e.host || e.url}${where && where !== e.name ? ' — ' + where : ''}${e.env ? ' · ' + e.env : ''}${e.project ? ' · folder ' + e.project : ''}${e.has_password ? ' · password saved' : ''}`;
+}
+// Deleting connections always asks first (Yes / No), listing what goes; why: a first line from the caller
+async function deleteEntries(list, why = '') {
+  if (!list.length) return;
+  const one = list.length === 1, shown = list.slice(0, 12).map(entryLine).join('\n');
+  if (!await askYes(`${why ? why + '\n\n' : ''}Delete ${one ? 'this connection' : `these ${list.length} connections`}?\n\n${shown}${list.length > 12 ? `\n…and ${list.length - 12} more` : ''}\n\n${one ? 'It goes' : 'They go'} to the 🗑 Recycle bin for 30 days (Undo right after, or restore it from File → Recycle bin).`)) return false;
   for (const e of list) await api('DELETE', `/api/entries/${e.id}`).catch(err => toast(err.message, true));
   poll();
   toast(`${list.length === 1 ? `Deleted ${list[0].name}` : `Deleted ${list.length} entries`} — in the 🗑 Recycle bin for 30 days`, false, async () => {
@@ -84,6 +93,7 @@ async function deleteEntries(list) {
     for (const e of list) { const it = bin.find(x => x.kind === 'entry' && x.ref === e.id); if (it) await api('POST', `/api/bin/${it.id}/restore`).catch(err => toast(err.message, true)); }
     poll(); toast('Restored');
   });
+  return true;
 }
 
 // Icons: open in a new window (box, arrow out) / dock back into QuietSignal (arrow in)
@@ -117,7 +127,7 @@ function askText(label, value = '', ok = 'OK') {
     });
     box.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) finish(b.dataset.ask === 'ok' ? input.value : null); });
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(input.value); } if (e.key === 'Escape') { e.preventDefault(); finish(null); } });
-    input.focus(); input.select();
+    input.focus(); if (/\s$/.test(value)) input.setSelectionRange(value.length, value.length); else input.select(); // "Release: " is the start of a name: type after it
   });
 }
 

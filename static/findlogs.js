@@ -13,7 +13,8 @@ const FindLogs = {
       d = Object.assign(document.createElement('dialog'), { id: 'findLogsDlg', className: 'findlogs-dlg' });
       d.innerHTML = `<h3>🔎 Find in logs on several servers</h3>
         <div class="fl-row"><label>ID or text<input id="flId" placeholder="e.g. a payment ID, correlation ID or error code" autocomplete="off"></label>
-          <label>Log folders / files<input id="flPaths" title="Folders or files on the servers, separated by spaces — * works (e.g. /var/log /opt/*/logs)"></label></div>
+          <label>Log folders / files<input id="flPaths" title="Folders or files on the servers, separated by spaces — * works (e.g. /var/log /opt/*/logs)"></label>
+          <label class="check" title="Rotated logs (app.log.3.gz…) are compressed: look inside them too (zgrep). Slower on servers with many old logs."><input type="checkbox" id="flGz"> Also in .gz logs</label></div>
         <div class="fl-pick"><div class="row"><input id="flFilter" type="search" placeholder="Filter servers…" style="flex:1"><span class="fl-envs"></span><button type="button" data-fl="none">None</button></div>
           <div class="fl-list"></div></div>
         <div class="row"><span class="muted tiny" id="flCount"></span><span class="spacer"></span><button type="button" class="primary" data-fl="run">🔎 Find</button></div>
@@ -34,7 +35,7 @@ const FindLogs = {
       $('#flId').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.run(); } });
     }
     this.picked = new Set((preset || []).filter(e => canSSH(e)).map(e => e.id));
-    $('#flPaths').value = this.paths();
+    $('#flPaths').value = this.paths(); $('#flGz').checked = this.gz();
     $('#flFilter').value = '';
     const envs = [...new Set(this.servers().map(e => e.env || ''))].filter(Boolean);
     $('.fl-envs', d).innerHTML = envs.map(v => `<button type="button" data-fl="env" data-env="${esc(v)}" title="Tick every ${esc(v)} server">+ ${esc(v)}</button>`).join('');
@@ -49,11 +50,14 @@ const FindLogs = {
     $('#findLogsDlg .fl-list').innerHTML = list.map(e => `<label class="fl-srv"><input type="checkbox" data-flid="${e.id}" ${this.picked.has(e.id) ? 'checked' : ''}> ${e.env ? `<span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''} <b>${esc(rowName(e))}</b> <span class="muted tiny">${esc((e.username ? e.username + '@' : '') + e.host)}</span></label>`).join('') || '<div class="muted tiny">No SSH servers match.</div>';
     $('#flCount').textContent = this.picked.size ? `${this.picked.size} server${this.picked.size > 1 ? 's' : ''} ticked` : 'Tick the servers to look on';
   },
-  // grep for the text as it is (not a pattern), at most 20 lines per file and 200 per server
-  command(id, paths) {
+  // grep for the text as it is (not a pattern), at most 20 lines per file and 200 per server;
+  // with gz, also the rotated .gz logs (zgrep, at most 50 files, 100 lines) — servers without zgrep skip it
+  command(id, paths, gz) {
     const q = s => `'${s.replace(/'/g, `'\\''`)}'`;
-    return `grep -rIn -m 20 -F -- ${q(id)} ${paths} 2>/dev/null | head -n 200`;
+    return `grep -rIn -m 20 -F -- ${q(id)} ${paths} 2>/dev/null | head -n 200`
+      + (gz ? `; find ${paths} -type f -name '*.gz' 2>/dev/null | head -n 50 | xargs zgrep -n -F -- ${q(id)} /dev/null 2>/dev/null | head -n 100` : '');
   },
+  gz() { try { return localStorage.getItem('findLogsGz') !== '0'; } catch { return true; } },
   async run() {
     const id = $('#flId').value.trim(), paths = $('#flPaths').value.trim() || '/var/log';
     if (!id) return $('#flId').focus();
@@ -62,7 +66,8 @@ const FindLogs = {
     try { localStorage.setItem('findLogsPaths', paths); } catch { /* ignore */ }
     const prod = list.filter(isProd);
     if (prod.length && !await askYes(`⚠ PROD — look in the logs of ${prod.length} production server${prod.length > 1 ? 's' : ''}? (grep only reads)\n\n${prod.map(e => '• ' + rowName(e)).join('\n')}`)) return;
-    const out = $('#findLogsDlg .fl-out'), cmd = this.command(id, paths);
+    try { localStorage.setItem('findLogsGz', $('#flGz').checked ? '1' : '0'); } catch { /* ignore */ }
+    const out = $('#findLogsDlg .fl-out'), cmd = this.command(id, paths, $('#flGz').checked);
     out.innerHTML = `<div class="muted">🔎 Looking on ${list.length} server${list.length > 1 ? 's' : ''}…</div>`;
     let r;
     try { r = await api('POST', '/api/multirun', { ids: list.map(e => e.id), command: cmd, prod_ok: prod.length > 0, timeout: 120 }); }

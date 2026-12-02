@@ -164,7 +164,7 @@ func (s *Store) MarkRead(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if w := s.workItem(id); w != nil {
-		w.ReadAt = time.Now()
+		w.ReadAt, w.Woke = time.Now(), false
 		s.changed()
 	}
 }

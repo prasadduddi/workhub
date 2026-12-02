@@ -20,7 +20,8 @@ import (
 )
 
 // write sends one change to Jira (POST / PUT), with the same login as reading.
-func (c *jiraClient) write(method, path string, body any) error {
+// With out, Jira's answer is read into it (the new issue's key).
+func (c *jiraClient) write(method, path string, body any, out ...any) error {
 	if c.cfg.Mode == "browser" {
 		return errors.New("changing Jira needs a token (Jira settings): the browser sign-in only reads")
 	}
@@ -59,7 +60,50 @@ func (c *jiraClient) write(method, path string, body any) error {
 		noteErr("Jira", err)
 		return err
 	}
+	if len(out) > 0 {
+		return json.Unmarshal(data, out[0])
+	}
 	return nil
+}
+
+// POST /api/jira/create {project, type, summary, description}: a new issue, made
+// only when "◆ Create in Jira" is pressed in a thread. It is tracked at once.
+func (a *App) handleJiraCreate(w http.ResponseWriter, r *http.Request) {
+	c, err := a.jiraWriter()
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	var in struct {
+		Project     string `json:"project"`
+		Type        string `json:"type"`
+		Summary     string `json:"summary"`
+		Description string `json:"description"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	in.Project, in.Summary = strings.ToUpper(strings.TrimSpace(in.Project)), strings.TrimSpace(in.Summary)
+	if in.Project == "" || in.Summary == "" {
+		writeErr(w, 400, errors.New("the project key and a summary are needed"))
+		return
+	}
+	var out struct {
+		Key string `json:"key"`
+	}
+	fields := map[string]any{"project": map[string]string{"key": in.Project}, "issuetype": map[string]string{"name": orDefault(strings.TrimSpace(in.Type), "Task")},
+		"summary": in.Summary, "description": in.Description}
+	if err := c.write("POST", "/rest/api/2/issue", map[string]any{"fields": fields}, &out); err != nil {
+		writeErr(w, 502, err)
+		return
+	}
+	if out.Key == "" {
+		writeErr(w, 502, errors.New("Jira didn't say the new issue's key"))
+		return
+	}
+	a.refreshJira(out.Key)
+	writeJSON(w, map[string]string{"key": out.Key})
 }
 
 func (a *App) jiraWriter() (*jiraClient, error) {

@@ -79,6 +79,12 @@ Work items as documents + Word copies
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
   [ ] Trees on Windows: Ctrl+click / Shift+click / Ctrl+A select several; right-click them -> run command, find in logs, move, delete (Del asks for all); drag several onto a folder; F2 renames in the row (Enter / Esc)
+  [ ] SSH, real servers: Ctrl+Shift+F finds in the output; ⌨ Type in all sends to 2-3 servers (PROD asks); pull the network / VPN -> "reconnecting in 5 s" and it comes back; exit doesn't reconnect
+  [ ] ksh on AIX / Linux: Edit connection -> tick "↑ ↓ bring back earlier commands (ksh)" -> reconnect -> ↑ brings back the last command; untick -> as before
+  [ ] Find in logs on a real server with rotated logs: a payment ID inside app.log.N.gz is found (and a server without zgrep just finds the plain logs)
+  [ ] Jira (real, token): thread ⋯ -> Create a Jira issue -> the issue exists with the summary / description; the thread shows its key
+  [ ] Post-mortem -> ⬇ Save .md downloads in the Desktop app too (WebView2)
+  [ ] SSH to a real Linux server (ksh / bash): cd /tmp -> within a few seconds the tab shows user@host:/tmp; hover shows the full path; long paths end in ...
   [ ] Trees: right-click starts with Rename / Edit; F2, Del (asks), Enter, arrows, typing letters jumps; a rename shows at once
   [ ] Many SSH tabs: the small ⏏ at the right end of the tabs stays visible and closes all SSH tabs
   [ ] Your real connections: every row in SSH / Files / Database shows the Name from Edit connection (also when the Name is the host; logins under one server: Name and 👤 user)

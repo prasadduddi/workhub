@@ -4,6 +4,29 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.6', title: 'Find in the terminal, type in all, threads you can merge and snooze, and more', items: [
+    ['🗑', 'Deleting always asks', 'Deleting connections — from a tree, a card, the bulk bar or the duplicates — now always asks Yes / No first, listing what goes: name, user@host:port, environment, folder, and whether a password is saved.', 'terminal'],
+    ['📋', 'Copy host, username, password', 'Edit connection: 📋 beside the host, the username and the password’s 👁 copies it (the password without showing it).', 'terminal'],
+    ['🔍', 'Find in the terminal', 'Ctrl+Shift+F (or 🔍 above the terminal) finds text in everything the session printed: Enter for the next one up, Shift+Enter back, Esc closes. Ctrl+F stays the shell’s.', 'terminal'],
+    ['⌨', 'Type in all terminals', '⌨ above the terminal: what you type goes to every open SSH terminal at once (PROD asks first). The terminal gets an orange frame; click ⌨ again to stop.', 'terminal'],
+    ['🔁', 'Reconnects by itself', 'When a connection is lost (network, VPN, the server went away — not when you type exit), the terminal tries again by itself: 3 times, 5 s apart. Enter still reconnects at once.', 'terminal'],
+    ['↑', '↑ ↓ history on ksh servers', 'Edit connection → “↑ ↓ bring back earlier commands (ksh)”: the shell starts in emacs mode, so the arrow keys bring back earlier commands on servers where they didn’t.', 'terminal'],
+    ['📂', 'The folder on the tab: click it', 'Click the folder on an SSH tab to copy the path, or open that folder in Files.', 'terminal'],
+    ['☑', 'Select several threads', 'Ctrl+click / Shift+click in the thread list, then right-click: move, merge, set the status (e.g. Done), snooze, archive or delete them together. F2 renames, Del deletes (asks).', 'tasks'],
+    ['🔀', 'Merge threads', 'Right-click a thread → 🔀 Merge into another thread…: its messages (in time order), files, tags and sub-threads move into the one you pick.', 'tasks'],
+    ['💤', 'Snooze a thread', 'Right-click → 💤 Snooze: an hour, until tomorrow, Monday… It waits under 💤 Snoozed and comes back marked “💤 back”.', 'tasks'],
+    ['📋', 'Thread templates', '+ New thread ▾: start an Incident, Release / change or UAT defect thread with its checklist — or one you saved (⋯ → Save as a template).', 'tasks'],
+    ['◆', 'Create a Jira issue from a thread', '⋯ → ◆ Create a Jira issue…: the thread’s name and first (or pinned) messages, passwords hidden — edit, then Create. The thread is linked to it. Sent only when you press Create.', 'tasks'],
+    ['⑂', 'Branch from a thread', 'A thread linked to a ticket: ⋯ → ⑂ Branch for PAY-123… gives the branch name (copy it or create it in a repository).', 'tasks'],
+    ['▶', 'Runbook {{variables}}', 'Write {{service}} or {{date}} in a runbook’s commands: the values are asked once at the top and filled into every step (remembered per runbook).', 'ref'],
+    ['📝', 'Your own lines on an incident', 'In an incident thread: 📝 Add to timeline puts a line with the time (called the DBA, rolled back). The post-mortem draft can be saved as a .md file.', 'tasks'],
+    ['🔎', 'Find in .gz logs too', 'Find in logs also looks inside rotated .gz logs (tick “Also in .gz logs”).', 'terminal'],
+    ['🧹', 'Duplicate connections', 'Edit → 🧹 Find duplicate connections…: the same login saved more than once; keep one, the others go to the Recycle bin.', 'terminal'],
+    ['✎', 'Change several connections', 'Select several in a tree (Ctrl+click), right-click: Set environment, Add tags, Set the username.', 'terminal'],
+    ['↳', 'Move thread', 'Right-click a thread → ↳ Move thread… (was “Put under another thread…”) puts it under the thread you pick.', 'tasks'],
+    ['✏️', 'Rename a thread', 'Right-click a thread in the list → ✏️ Rename…, or ⋯ → Rename thread… in an open thread. Only the name changes; its status, tags and linked ticket stay.', 'tasks'],
+    ['📂', 'Current folder on the SSH tab', 'An SSH tab now shows the folder the shell is in (user@host:/opt/app/logs), updated a few seconds after a cd — whatever the server prompt shows. Hover it for the full path. Works on Linux and Solaris servers.', 'terminal'],
+  ] },
   { v: '1.26.5', title: 'Every connection shows its Name; the tree works like a tree', items: [
     ['🌳', 'The tree works like other trees', 'Right-click → ✏️ Rename… and Edit… come first. F2 renames, Del deletes (asks first; Undo and the 🗑 Recycle bin as usual), Enter connects, arrows move, and typing the first letters of a name jumps to it.', 'terminal'],
     ['✏️', 'Rename in the row', 'F2 (or right-click → Rename…) turns the name into a box in the row itself, like Explorer: Enter keeps it, Esc goes back. The new name shows at once — also after Edit connection → Save.', 'terminal'],

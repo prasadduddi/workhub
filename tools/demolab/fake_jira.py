@@ -203,6 +203,12 @@ def jira_write(h, method):
         return h.send({}, 401)
     n = int(h.headers.get("Content-Length") or 0); data = json.loads(h.rfile.read(n) or b"{}") if n else {}
     parts = urlparse(h.path).path.split("/")
+    if urlparse(h.path).path == "/rest/api/2/issue" and method == "POST":  # a new issue (◆ Create in Jira)
+        fl = data.get("fields", {}); proj = fl.get("project", {}).get("key", "PAY")
+        num = 900 + sum(1 for k in ISSUES if k.startswith(proj + "-9"))
+        key = f"{proj}-{num}"
+        ISSUES[key] = (str(20000 + num), {**f(fl.get("summary", ""), "To Do", fl.get("issuetype", {}).get("name", "Task")), "assignee": None, "subtasks": [], "issuelinks": []}, [])  # same shape as the others
+        return h.send({"id": ISSUES[key][0], "key": key}, 201)
     if len(parts) < 7 or parts[5] not in ISSUES:
         return h.send({"errorMessages": ["Issue does not exist"]}, 404)
     fields = ISSUES[parts[5]][1]

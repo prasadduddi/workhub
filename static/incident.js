@@ -46,6 +46,13 @@ const Incident = {
       toast(`Incident ended after ${this.mins(c.at, now)} — 📋 Post-mortem in the thread's bar`);
     } catch (err) { toast(err.message, true); }
   },
+  // 📝 a line of your own on the timeline, with the time
+  async addLine(id) {
+    const what = (await askText('📝 Add to the timeline (e.g. Called the DBA, rolled back to 4.2.0)', '', 'Add'))?.trim();
+    if (!what) return;
+    try { await api('POST', `/api/work/${id}/posts`, { kind: 'note', html: `<p>📝 <b>${this.hm(new Date())}</b> — ${esc(what)}</p>` }); if (Work.current?.id === id) await Work.open(id); }
+    catch (err) { toast(err.message, true); }
+  },
   // 📋 a post-mortem draft from the thread: the timeline (what was written, connected, found), then the parts to fill in
   async postmortem(id) {
     let w;
@@ -64,12 +71,18 @@ const Incident = {
       d = Object.assign(document.createElement('dialog'), { id: 'pmDlg', className: 'standup-dlg' });
       d.innerHTML = `<h3>📋 Post-mortem draft</h3><p class="muted tiny">From the incident's timeline — fill in impact, cause and fix, then copy (Markdown). Nothing is sent anywhere.</p>
         <textarea id="pmText" rows="20" spellcheck="true"></textarea>
-        <div class="row"><span class="spacer"></span><button type="button" data-pm="note">📝 Save as a note</button><button type="button" class="primary" data-pm="copy">📋 Copy</button><button type="button" data-pm="close">Close</button></div>`;
+        <div class="row"><span class="spacer"></span><button type="button" data-pm="note">📝 Save as a note</button><button type="button" data-pm="md" title="Download it as a Markdown file (.md)">⬇ Save .md</button><button type="button" class="primary" data-pm="copy">📋 Copy</button><button type="button" data-pm="close">Close</button></div>`;
       document.body.append(d);
       d.addEventListener('click', async e => {
         const b = e.target.closest('[data-pm]'); if (!b) return;
         if (b.dataset.pm === 'close') d.close();
         if (b.dataset.pm === 'copy') copyText($('#pmText').value, 'Post-mortem copied');
+        if (b.dataset.pm === 'md') {
+          const t = $('#pmText').value, a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([t], { type: 'text/markdown' }));
+          a.download = (t.split('\n')[0].replace(/^#\s*/, '') || 'post-mortem').replace(/[^\w.-]+/g, '_').slice(0, 60) + '-post-mortem.md';
+          a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
         if (b.dataset.pm === 'note') { try { await api('POST', '/api/notes', { title: $('#pmText').value.split('\n')[0].replace(/^#\s*/, '') + ' — post-mortem', body: $('#pmText').value }); toast('Saved as a note'); } catch (err) { toast(err.message, true); } }
       });
     }
@@ -80,12 +93,13 @@ const Incident = {
     if (!(w.tags || []).includes('incident')) return '';
     const c = this.cur(), running = c?.id === w.id;
     return `<div class="incbar ${running ? 'on' : ''}">🚨 ${running ? `<b>Incident running</b> since ${this.hm(c.at)} (${this.mins(c.at)}) — captures, connections, runbook steps and log searches are added here` : '<b>Incident</b>'}
-      <span class="spacer"></span>${running ? '<button data-inc="end">⏹ End incident</button>' : ''}<button data-inc="pm">📋 Post-mortem</button></div>`;
+      <span class="spacer"></span><button data-inc="add" title="Add a line to the timeline with the time (e.g. called the DBA, rolled back)">📝 Add to timeline</button>${running ? '<button data-inc="end">⏹ End incident</button>' : ''}<button data-inc="pm">📋 Post-mortem</button></div>`;
   },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-inc]'); if (!b) return;
   if (b.dataset.inc === 'end') Incident.end();
   if (b.dataset.inc === 'pm' && Work.current) Incident.postmortem(Work.current.id);
+  if (b.dataset.inc === 'add' && Work.current) Incident.addLine(Work.current.id);
   if (b.dataset.inc === 'go') { const c = Incident.cur(); if (c) { show('tasks'); Work.open(c.id); } }
 });

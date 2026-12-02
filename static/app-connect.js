@@ -50,15 +50,19 @@ const Term = {
     const t = { id: Math.random().toString(36).slice(2), entry: e, creds, term, fit, el, ws: null, closed: true, local };
     this.tabs.push(t);
     // PuTTY-style: selecting copies, right-click pastes, Enter on a dead session reconnects.
-    term.onSelectionChange(() => { const s = term.getSelection(); if (s) navigator.clipboard.writeText(s).catch(() => {}); });
+    term.onSelectionChange(() => { const s = term.getSelection(); if (s && !t.finding) navigator.clipboard.writeText(s).catch(() => {}); });
+    term.attachCustomKeyEventHandler(ev => { // Ctrl+Shift+F finds (Ctrl+F stays the shell's)
+      if (ev.type === 'keydown' && ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === 'f') { ev.preventDefault(); TermFind.open(); return false; }
+      return true;
+    });
     el.addEventListener('contextmenu', async ev => {
       ev.preventDefault();
       try { const txt = await clipText(); if (txt && !t.closed && await this.pasteOK(t, txt)) t.ws.send(JSON.stringify({ t: 'd', d: txt })); } catch { toast('Allow clipboard access to paste with right-click (or use Ctrl+V)', true); }
     });
     term.onData(async d => { // keys go straight through; only a paste of several lines waits for the PROD question
-      if (t.closed) { if (d === '\r') this.connect(t); return; }
+      if (t.closed) { if (d === '\r') { clearTimeout(t.retryTimer); t.retries = 0; this.connect(t); } return; }
       if (d.length > 1 && !await this.pasteOK(t, d)) return; // Ctrl+V of several lines on PROD
-      t.ws.send(JSON.stringify({ t: 'd', d }));
+      for (const x of this.targets(t)) if (!x.closed) x.ws.send(JSON.stringify({ t: 'd', d }));
     });
     term.onResize(({ cols, rows }) => { if (!t.closed) t.ws.send(JSON.stringify({ t: 'r', cols, rows })); });
     this.activate(t);
@@ -74,7 +78,7 @@ const Term = {
     ws.binaryType = 'arraybuffer';
     t.ws = ws;
     ws.onopen = () => {
-      t.closed = false;
+      t.closed = false; clearTimeout(t.retryTimer);
       ws.send(JSON.stringify({ t: 'start', cols: t.term.cols, rows: t.term.rows, ...t.creds }));
       t.creds = { ...t.creds, save: false };
       this.renderTabs();
@@ -82,9 +86,24 @@ const Term = {
       if (!t.local) { Tree.render(); setTimeout(poll, 2000); } // ✓ once the login went through
       if (!t.local && !t.noted && typeof Incident !== 'undefined') { t.noted = true; Incident.note(`🔌 Connected to <b>${esc(rowName(t.entry))}</b> (${esc((t.entry.username ? t.entry.username + '@' : '') + t.entry.host)})${t.entry.env ? ' ' + esc(t.entry.env) : ''}`); }
     };
-    ws.onmessage = m => { t.term.write(new Uint8Array(m.data)); t.macroKick?.(); };
+    ws.onmessage = m => {
+      if (typeof m.data === 'string') { // the shell's current folder; the connection was lost
+        const j = JSON.parse(m.data);
+        if (j.t === 'dir') { t.dir = j.dir; this.renderTabs(); }
+        if (j.t === 'dropped') t.dropped = true;
+        return;
+      }
+      t.term.write(new Uint8Array(m.data)); t.macroKick?.();
+      if (t.retries && !t.retryReset) t.retryReset = setTimeout(() => { t.retries = 0; t.retryReset = null; }, 30000); // stayed up: start counting again
+    };
     ws.onclose = () => {
       t.closed = true;
+      // 🔁 lost (not "exit"): try again by itself, 3 times, 5 s apart; Enter still reconnects at once
+      if (t.dropped && !t.userClosed && (t.retries || 0) < 3) {
+        t.dropped = false; t.retries = (t.retries || 0) + 1;
+        t.term.write(`\r\n\x1b[33m[connection lost - reconnecting in 5 s (try ${t.retries} of 3) - Enter now]\x1b[0m\r\n`);
+        clearTimeout(t.retryTimer); t.retryTimer = setTimeout(() => { if (t.closed && this.tabs.includes(t)) this.connect(t); }, 5000);
+      } else
       t.term.write('\r\n\x1b[90m[disconnected - press Enter to reconnect]\x1b[0m\r\n');
       this.renderTabs();
       if (!t.local) { Tree.render(); poll(); } // the tree shows it dropped; a failed login shows ✕
@@ -129,7 +148,7 @@ const Term = {
   },
 
   close(t) {
-    t.closed = true;
+    t.closed = true; t.userClosed = true; clearTimeout(t.retryTimer);
     t.ws?.close();
     t.term.dispose();
     t.el.remove();
@@ -138,17 +157,89 @@ const Term = {
     Tree.render();
   },
 
+  // ⌨ Type in all: what you type goes to every open SSH terminal (not the command prompts on this PC)
+  async setAll(on) {
+    if (on) {
+      const prod = this.tabs.filter(x => !x.local && !x.closed && isProd(x.entry));
+      if (prod.length && !await askYes(`⚠ PROD — type into all open terminals, including ${prod.length} production server${prod.length > 1 ? 's' : ''}?\n\n${prod.map(x => '• ' + x.entry.host).join('\n')}`)) return;
+    }
+    this.all = on; this.renderTabs(); this.active?.term.focus();
+    toast(on ? '⌨ Typing goes to every open SSH terminal — click ⌨ again to stop' : 'Typing goes to one terminal again');
+  },
+  targets(t) { return this.all && !t.local ? this.tabs.filter(x => !x.local && !x.closed) : [t]; },
+  // the folder on a tab: copy it, or open it in Files
+  dirMenu(ev, t) {
+    Tree.showMenu(ev, [['📋 Copy the path', () => copyText(t.dir, 'Path copied')],
+      ['📂 Open this folder in Files', async () => { await Remote.connect(t.entry); if (Remote.tab?.entry.id === t.entry.id) Remote.load(t.dir); }]]);
+  },
+
   renderTabs() {
     $('#termTabs').innerHTML = this.tabs.map(t => `<div class="tab ${t === this.active ? 'active' : ''} ${!t.local && t.entry.env === 'PROD' ? 'prod' : ''}" data-t="${t.id}" ${!t.local && t.entry.env === 'PROD' ? 'title="PRODUCTION server"' : ''}>
-      <span style="color:${t.closed ? 'var(--muted)' : 'var(--ok)'}">●</span>${!t.local && t.entry.env === 'PROD' ? '<span class="badge PROD">PROD</span>' : ''}${typeof Groups !== 'undefined' ? Groups.chip(t.local ? t.local.label + ' ' + t.local.dir : Groups.entryText(t.entry)) : ''}${t.local ? '⌨ ' + esc(t.local.label) : esc((t.creds.username || t.entry.username || '') + '@' + t.entry.host)}
+      <span style="color:${t.closed ? 'var(--muted)' : 'var(--ok)'}">●</span>${!t.local && t.entry.env === 'PROD' ? '<span class="badge PROD">PROD</span>' : ''}${typeof Groups !== 'undefined' ? Groups.chip(t.local ? t.local.label + ' ' + t.local.dir : Groups.entryText(t.entry)) : ''}${t.local ? '⌨ ' + esc(t.local.label) : esc((t.creds.username || t.entry.username || '') + '@' + t.entry.host)}${!t.local && t.dir ? `<span class="tdir" data-tdir="${t.id}" title="Current folder: ${esc(t.dir)} — click to copy it or open it in Files">&lrm;:${esc(t.dir)}&lrm;</span>` : ''}
       <span class="x" data-x="${t.id}">✕</span></div>`).join('')
       + (this.tabs.filter(t => !t.local && !t.closed).length > 1 ? '<button class="icon tabs-end xall" data-xall title="Disconnect all — close every SSH terminal (command prompts on this PC stay)" aria-label="Disconnect all">⏏</button>' : '');
     $('#termCount').textContent = this.tabs.filter(t => !t.closed).length || '';
+    $('#termAll')?.classList.toggle('on', !!this.all);
+    $('#termWrap').classList.toggle('typeall', !!this.all);
   },
+};
+// 🔍 Find in the terminal: Ctrl+Shift+F or 🔍; Enter / ▼ next (older lines up), Shift+Enter / ▲ back
+const TermFind = {
+  open() {
+    const t = Term.active; if (!t) return;
+    let bar = $('#termFind');
+    if (!bar) {
+      bar = Object.assign(document.createElement('div'), { id: 'termFind', className: 'termfind' });
+      bar.innerHTML = `<input type="search" placeholder="Find in the terminal" autocomplete="off" spellcheck="false"><span class="muted tiny"></span><button type="button" class="icon" data-tf="prev" title="Previous (Shift+Enter)">▲</button><button type="button" class="icon" data-tf="next" title="Next (Enter)">▼</button><button type="button" class="icon" data-tf="close" title="Close (Esc)">✕</button>`;
+      $('#termWrap').append(bar);
+      const inp = $('input', bar);
+      inp.addEventListener('input', () => { this.i = -1; this.search(); this.step(-1); });
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); this.step(e.shiftKey ? 1 : -1); }
+        if (e.key === 'Escape') { e.preventDefault(); this.close(); }
+      });
+      bar.addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (!b) return; ({ prev: () => this.step(1), next: () => this.step(-1), close: () => this.close() })[b.dataset.tf](); });
+    }
+    bar.hidden = false;
+    const inp = $('input', bar); inp.focus(); inp.select();
+    if (inp.value) { this.i = -1; this.search(); }
+  },
+  // every match in the whole scrollback: { row, col }
+  search() {
+    const t = Term.active, q = $('#termFind input').value.toLowerCase();
+    this.hits = [];
+    if (t && q) {
+      const b = t.term.buffer.active;
+      for (let r = 0; r < b.length; r++) {
+        const s = b.getLine(r)?.translateToString(true).toLowerCase() || '';
+        for (let c = s.indexOf(q); c >= 0; c = s.indexOf(q, c + 1)) this.hits.push({ row: r, col: c });
+      }
+    }
+    this.len = q.length; this.tab = t;
+    if (this.i < 0) this.i = this.hits.length; // start from the newest
+    this.count();
+  },
+  count() { $('#termFind span').textContent = !$('#termFind input').value ? '' : this.hits.length ? `${this.hits.length - this.i} of ${this.hits.length}` : 'not found'; },
+  // dir -1: towards older lines (up), +1: newer
+  step(dir) {
+    const t = Term.active; if (!t) return;
+    if (!this.hits || this.tab !== t) { this.i = -1; this.search(); } // another tab since
+    if (!this.hits.length) return this.count();
+    this.i = (this.i + dir + this.hits.length) % this.hits.length;
+    const h = this.hits[this.i];
+    t.finding = true; t.term.select(h.col, h.row, this.len); t.finding = false;
+    t.term.scrollToLine(Math.max(0, h.row - Math.floor(t.term.rows / 2)));
+    this.count();
+  },
+  close() { const bar = $('#termFind'); if (bar) bar.hidden = true; Term.active?.term.clearSelection(); Term.active?.term.focus(); },
 };
 function fitActiveTerm() { if (Term.active) requestAnimationFrame(() => Term.active.fit.fit()); }
 window.addEventListener('resize', fitActiveTerm);
+$('#termFindBtn').onclick = () => TermFind.open();
+$('#termAll').onclick = () => Term.setAll(!Term.all);
 $('#termTabs').addEventListener('click', e => {
+  const dir = e.target.closest('[data-tdir]');
+  if (dir) { e.stopPropagation(); return Term.dirMenu(e, Term.tabs.find(t => t.id === dir.dataset.tdir)); }
   if (e.target.closest('[data-xall]')) return Term.tabs.filter(t => !t.local && !t.closed).forEach(t => Term.close(t));
   const x = e.target.closest('[data-x]');
   if (x) return Term.close(Term.tabs.find(t => t.id === x.dataset.x));
@@ -752,7 +843,7 @@ const Tree = {
   // Del in the tree: asks first (a key is easy to hit); it goes to the 🗑 Recycle bin, with Undo
   async deleteAsk(e) {
     const list = Array.isArray(e) ? e : [e], one = list.length === 1;
-    if (await askYes(`Delete ${one ? `“${list[0].name || list[0].host}”` : `${list.length} connections`}?\n\n${one ? 'It goes' : 'They go'} to the 🗑 Recycle bin for 30 days.`)) { this.multi.clear(); deleteEntries(list); }
+    if (await deleteEntries(list)) this.multi.clear(); // it asks, with the details
   },
 
   // ---- selecting several: Ctrl+click adds / removes one, Shift+click a range, a plain click one ----
@@ -783,8 +874,16 @@ const Tree = {
     if (ssh.length) items.push(['▶ Run a command on all…', () => MultiRun.open(ssh)], ['🔎 Find in logs on these…', () => FindLogs.open(ssh)]);
     if (mode === 'ssh' && ssh.length && ssh.length <= 10) items.push([`Open ${ssh.length} SSH terminals`, () => ssh.forEach(e => Term.open(e))]);
     const live = list.filter(e => e.host && this.hostSessionCount(e.host));
+    const save = async (what, change) => { // the same change on each (the password stays as it is)
+      let ok = 0;
+      for (const e of list) { try { await Bulk.save(e, change(e)); ok++; } catch (err) { toast(`${e.name}: ${err.message}`, true); } }
+      toast(`${what}: ${ok} of ${n}`); await poll(); redrawAll?.();
+    };
     items.push(['⏏ Disconnect these', live.length ? () => live.forEach(e => this.disconnectHost(e.host)) : null], '-',
       ['Move to folder…', async () => { const p = await askText(`Move ${n} connections to folder (use / for subfolders)`, list[0].project || ''); if (p?.trim()) { for (const e of list) await this.move(e, p.trim(), e.env); toast(`Moved ${n} connections`); } }],
+      ['Set environment', null, ['PROD', 'UAT', 'TEST', 'STAGE', 'DEV', 'DR', '(none)'].map(v => [v, () => save('Environment set', () => ({ env: v === '(none)' ? '' : v }))])],
+      ['🏷 Add tags…', async () => { const t = await askText(`Add tag(s) to ${n} connections, comma separated:`); const add = (t || '').split(',').map(x => x.trim()).filter(Boolean); if (add.length) save('Tagged', e => ({ tags: [...new Set([...(e.tags || []), ...add])] })); }],
+      ['👤 Set the username…', async () => { const u = (await askText(`Username for these ${n} connections:`, list[0].username || ''))?.trim(); if (u) save('Username set', () => ({ username: u })); }],
       ['Copy details', () => copyText(list.map(e => `${e.name}\t${e.username ? e.username + '@' : ''}${e.host || e.url || ''}${e.port ? ':' + e.port : ''}`).join('\n'), `${n} connections copied`)]);
     if (typeof Workspaces !== 'undefined' && Workspaces.list.length > 1) items.push(['📤 Copy to another workspace…', () => Workspaces.copyEntries(list)]);
     items.push('-', [`🗑 Delete ${n} connections (Del)`, () => this.deleteAsk(list)]);

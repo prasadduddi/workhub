@@ -159,6 +159,8 @@
     <header class="toolbar">
       <div id="termTabs" class="tabs"></div>
       <button id="qcPlus" class="icon" title="Quick connect: user@host[:port]" aria-label="Quick connect">＋</button>
+      <button id="termFindBtn" class="icon" title="Find in the terminal (Ctrl+Shift+F)" aria-label="Find in the terminal">🔍</button>
+      <button id="termAll" class="icon" title="⌨ Type in all: what you type goes to every open SSH terminal (PROD asks first) — click again to stop" aria-label="Type in all open terminals">⌨</button>
       <span class="spacer"></span>
       <span id="localShells" class="localshells" title="Open a command prompt on this PC"></span>
       <span class="fontctl" data-font="term" title="Terminal text size (or Ctrl + mouse wheel over the terminal)"><button>A−</button><span></span><button>A+</button></span>
@@ -439,7 +441,7 @@
   <section id="view-tasks" class="view">
     <div class="tasks-layout">
       <div class="tasks-side">
-        <div class="row"><button id="workNew" class="primary">+ New thread</button><button id="workPop" class="icon winbtn" aria-label="Open in a new window" title="Open the whole Tasks page in a new window (Dock back puts it back)"><svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button><button id="workImport" title="Make a thread from each Word document (.docx) or Markdown file (.md) — or drop them on the list">⤓ Import</button><input type="file" id="workImportFile" accept=".docx,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown" multiple hidden></div>
+        <div class="row"><button id="workNew" class="primary">+ New thread</button><button id="workNewTpl" class="primary tplbtn" title="New thread from a template: Incident, Release / change, UAT defect, or one you saved" aria-label="New thread from a template">▾</button><button id="workPop" class="icon winbtn" aria-label="Open in a new window" title="Open the whole Tasks page in a new window (Dock back puts it back)"><svg class="ico-win" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button><button id="workImport" title="Make a thread from each Word document (.docx) or Markdown file (.md) — or drop them on the list">⤓ Import</button><input type="file" id="workImportFile" accept=".docx,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown" multiple hidden></div>
         <div class="row"><input id="workSearch" type="search" placeholder="Search" title="Search threads (Ctrl+K to jump to one)" style="flex:1"><button id="workSaved" class="icon" title="Messages you saved for later, and reminders">🔖 Saved</button><button id="workStandup" class="icon" title="📝 Stand-up notes: what you wrote since the last working day, what is in progress and blocked — to copy into Teams">📝</button></div>
         <div id="workList"></div>
       </div>
@@ -490,13 +492,13 @@
     <div class="grid">
       <label>Name<input name="name"></label>
       <label>Project<input name="project" list="projectList"></label>
-      <label>Host / IP<input name="host"></label>
+      <label>Host / IP<span class="pwfield"><input name="host"><button type="button" class="icon" data-ecopy="host" title="Copy the host name" aria-label="Copy the host name">📋</button></span></label>
       <label>Port<input name="port" type="number" min="0" max="65535"></label>
       <label>Type<input name="protocol" list="protoList" placeholder="ssh, https, oracle…"></label>
       <label>Environment<input name="env" list="envList" placeholder="auto"></label>
       <label class="wide">URL<input name="url"></label>
-      <label>Username<input name="username" autocomplete="off"></label>
-      <label>Password<span class="pwfield"><input name="password" type="password" autocomplete="new-password"><button type="button" class="icon eye" id="entryPwEye" title="Show / hide">👁</button></span></label>
+      <label>Username<span class="pwfield"><input name="username" autocomplete="off"><button type="button" class="icon" data-ecopy="username" title="Copy the username" aria-label="Copy the username">📋</button></span></label>
+      <label>Password<span class="pwfield"><input name="password" type="password" autocomplete="new-password"><button type="button" class="icon eye" id="entryPwEye" title="Show / hide">👁</button><button type="button" class="icon" data-ecopy="password" title="Copy the password (it isn't shown)" aria-label="Copy the password">📋</button></span></label>
       <label id="dbNameRow">Service name / database<input name="dbname" placeholder="e.g. ORCLPDB1 or postgres"></label>
       <label class="check" id="sidRow" title="Oracle: tick if this is a SID rather than a service name"><input type="checkbox" name="is_sid"> It's an Oracle SID</label>
       <label class="wide adv" id="tunnelRow" title="Like PuTTY Connection › SSH › Tunnels (local forwards). Started with this server's session, by right-click › Start tunnels, or automatically when a database at localhost:PORT needs one.">Tunnels (PuTTY-style)<input name="tunnels" placeholder="1522:dbhost:1521, 8443:app01:443"></label>
@@ -505,6 +507,7 @@
       <label class="wide adv" id="macroRow" title="Typed into the session one by one after login, each waiting for the previous one to finish — e.g. sudo su - appuser, cd /opt/app/logs, tail -f app.log. Lines starting with # are skipped.">Commands to run after connecting (one per line)<textarea name="commands" rows="3" placeholder="sudo su - appuser&#10;cd /opt/app/logs&#10;ls -ltr | tail"></textarea></label>
       <label class="check adv" id="macroOnRow" title="Untick to keep the commands but connect without running them"><input type="checkbox" name="run_macros"> Run macros</label>
       <label class="check adv" id="keyAuthRow" title="No password is saved because this server logs you in another way (SSH key in an agent such as Pageant, Kerberos/SSO). QuietSignal won't flag it as missing a password."><input type="checkbox" name="key_auth"> Logs in with a key / SSO — no password needed</label>
+      <label class="check adv" title="ksh (AIX, Solaris, some Linux) has no command history on the arrow keys by default. Ticked: the shell starts in emacs mode (-o emacs), so ↑ ↓ bring back earlier commands. Takes effect at the next connect."><input type="checkbox" name="arrow_history"> ↑ ↓ bring back earlier commands (ksh)</label>
       <label class="wide adv">Private key file (OpenSSH format)<input name="key_file" placeholder="C:\Users\me\.ssh\id_rsa"></label>
       <label class="wide adv">Tags (comma separated)<input name="tags"></label>
       <label class="wide adv">Extra (key=value per line)<textarea name="extra" rows="2"></textarea></label>
@@ -818,5 +821,6 @@
 <script src="palette.js"></script>
 <script src="recording.js"></script>
 <script src="scribble.js"></script>
+<script src="dupes.js"></script>
 </body>
 </html>

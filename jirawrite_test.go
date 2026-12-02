@@ -98,3 +98,36 @@ func TestJiraChanges(t *testing.T) {
 		t.Fatalf("browser mode: %d %v", code, out)
 	}
 }
+
+// ◆ Create in Jira (from a thread): one POST with the project, type and summary; the key comes back.
+func TestJiraCreate(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == "POST" && r.URL.Path == "/rest/api/2/issue" {
+			json.NewDecoder(r.Body).Decode(&got)
+			w.WriteHeader(201)
+			json.NewEncoder(w).Encode(map[string]string{"id": "1", "key": "PAY-900"})
+			return
+		}
+		w.WriteHeader(404)
+	}))
+	defer srv.Close()
+	s, _ := OpenStore(t.TempDir())
+	a := &App{store: s}
+	if code, _ := call(t, a.handleJiraCreate, "POST", "/", `{"project":"pay","summary":"x"}`); code != 400 {
+		t.Fatalf("without Jira set up: %d", code)
+	}
+	s.SetJiraConfig(JiraConfig{BaseURL: srv.URL, Mode: "server", Token: "tok"})
+	if code, _ := call(t, a.handleJiraCreate, "POST", "/", `{"project":"PAY"}`); code != 400 {
+		t.Fatalf("no summary: %d", code)
+	}
+	code, out := call(t, a.handleJiraCreate, "POST", "/", `{"project":"pay","type":"Bug","summary":"Refunds failing","description":"from the thread"}`)
+	if code != 200 || out["key"] != "PAY-900" {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	f := got["fields"].(map[string]any)
+	if f["project"].(map[string]any)["key"] != "PAY" || f["issuetype"].(map[string]any)["name"] != "Bug" || f["summary"] != "Refunds failing" {
+		t.Fatalf("sent: %v", f)
+	}
+}

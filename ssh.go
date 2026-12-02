@@ -181,6 +181,13 @@ func (a *App) handleTerm(w http.ResponseWriter, r *http.Request) {
 		defer wmu.Unlock()
 		_ = conn.WriteMessage(websocket.BinaryMessage, b)
 	}
+	// messages for the page go as text (the output is binary): the shell's current
+	// folder (shown on the tab), and "dropped" when the connection was lost (it reconnects)
+	sendMsg := func(m map[string]string) {
+		wmu.Lock()
+		defer wmu.Unlock()
+		_ = conn.WriteJSON(m)
+	}
 
 	var start termMsg
 	if err := conn.ReadJSON(&start); err != nil || start.T != "start" {
@@ -235,7 +242,7 @@ func (a *App) handleTerm(w http.ResponseWriter, r *http.Request) {
 		send = func(b []byte) { rec.output(b); show(b) }
 	}
 	cols, rows := max(start.Cols, 20), max(start.Rows, 5)
-	t := &termSession{app: a, client: client, entryID: e.ID, send: send, cols: cols, rows: rows}
+	t := &termSession{app: a, client: client, entryID: e.ID, send: send, sendMsg: sendMsg, cols: cols, rows: rows, emacs: e.Extra["arrow_history"] == "1"}
 	go t.run(e.LastDir, conn)
 
 	for {
@@ -270,6 +277,8 @@ type termSession struct {
 	client  *ssh.Client
 	entryID string
 	send    func([]byte)
+	sendMsg func(map[string]string)
+	emacs   bool // ⚙ "↑ ↓ bring back earlier commands": start the shell with -o emacs (ksh has no line editing by default)
 
 	mu         sync.Mutex
 	sess       *ssh.Session
@@ -308,6 +317,13 @@ func (t *termSession) close() {
 // it is removed from the output before it reaches the browser.
 var pidMarker = regexp.MustCompile("\x1b\\]7777;(\\d+)\x07")
 
+// dropped: the session ended without the shell exiting (network lost, the keep-alive
+// gave up, the server went away) — not "exit" or a command's exit code.
+func dropped(err error) bool {
+	var ex *ssh.ExitError
+	return err != nil && !errors.As(err, &ex)
+}
+
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // run starts the shell. First it tries a wrapper that changes to the last
@@ -321,6 +337,9 @@ func (t *termSession) run(lastDir string, conn *websocket.Conn) {
 		var cmd string
 		if !plain {
 			cmd = `printf '\033]7777;%s\007' $$; exec "$SHELL" -l`
+			if t.emacs {
+				cmd = `printf '\033]7777;%s\007' $$; exec "$SHELL" -o emacs -l`
+			}
 			if lastDir != "" {
 				cmd = "cd " + shQuote(lastDir) + " 2>/dev/null; " + cmd
 			}
@@ -345,6 +364,9 @@ func (t *termSession) run(lastDir string, conn *websocket.Conn) {
 			t.send([]byte("\x1b[31m" + err.Error() + "\x1b[0m\r\n"))
 		}
 		t.send([]byte("\r\n\x1b[90m[session closed]\x1b[0m\r\n"))
+		if dropped(err) && t.sendMsg != nil {
+			t.sendMsg(map[string]string{"t": "dropped"})
+		}
 		return
 	}
 }
@@ -420,8 +442,8 @@ func (t *termSession) pump(rd io.Reader, watchPID bool) {
 // systems that support neither.
 func (t *termSession) trackDir(pid int) {
 	cmd := fmt.Sprintf("readlink /proc/%d/cwd 2>/dev/null || pwdx %d 2>/dev/null", pid, pid)
-	misses := 0
-	for range time.Tick(4 * time.Second) {
+	misses, last := 0, ""
+	for range time.Tick(3 * time.Second) {
 		t.mu.Lock()
 		closed := t.closed
 		t.mu.Unlock()
@@ -443,6 +465,12 @@ func (t *termSession) trackDir(pid int) {
 			continue
 		}
 		misses = 0
-		t.app.store.SetLastDir(t.entryID, dir)
+		if dir != last {
+			last = dir
+			t.app.store.SetLastDir(t.entryID, dir)
+			if t.sendMsg != nil {
+				t.sendMsg(map[string]string{"t": "dir", "dir": dir})
+			}
+		}
 	}
 }

@@ -22,6 +22,9 @@ class Skip(Exception):
 def check(name):
     def wrap(fn):
         t = time.time()
+        only = [x for x in os.environ.get("UITEST_ONLY", "").split("|") if x]  # UITEST_ONLY="find|thread" runs just those (while working on them)
+        if only and not any(x in name for x in only):
+            return fn
         try:
             for f in BEFORE:
                 f()
@@ -690,6 +693,112 @@ with sync_playwright() as p:
         pg.click("#workNew"); pg.wait_for_selector(".askbox"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         expect(not pg.query_selector(".askbox") and ev("Work.list.length") == n + 1, "Esc didn't cancel")
 
+    @check("✏️ Rename a thread: right-click → Rename… and ⋯ → Rename thread…; status and ticket stay")
+    def _():
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        w = ev("Work.list.find(w => w.title === 'SMOKE-1 thread from the box')")
+        expect(w, "no SMOKE-1 thread to rename")
+        ev(f"Work.open('{w['id']}')"); pg.wait_for_timeout(500)
+        pg.click(f"#workList [data-work='{w['id']}']", button="right"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Rename…')"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.fill("dialog.askbox[open] input", "SMOKE-1 renamed thread"); pg.keyboard.press("Enter")
+        pg.wait_for_function(f"Work.list.find(w => w.id === '{w['id']}')?.title === 'SMOKE-1 renamed thread'", timeout=5000)
+        expect("SMOKE-1 renamed thread" in pg.inner_text(f"#workList [data-work='{w['id']}']"), "the list doesn't show the new name")
+        expect(pg.input_value("#workTitle") == "SMOKE-1 renamed thread", "the open thread's name didn't change")
+        after = ev(f"Work.list.find(w => w.id === '{w['id']}')")
+        expect(after["status"] == w["status"] and after.get("jira") == w.get("jira"), f"rename changed more than the name: {after}")
+        # the ⋯ menu has it too; put the old name back
+        pg.click("#taskMain [data-tact=more]"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Rename thread…')"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.fill("dialog.askbox[open] input", "SMOKE-1 thread from the box"); pg.keyboard.press("Enter")
+        pg.wait_for_function(f"Work.list.find(w => w.id === '{w['id']}')?.title === 'SMOKE-1 thread from the box'", timeout=5000)
+
+    @check("threads: templates, Ctrl/Shift+click several (their menu, Done), F2 / Del, 💤 snooze and back, 🔀 merge")
+    def _():
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        mk = lambda t, msg: ev(f"(async () => {{ const w = await api('POST', '/api/work', {{ title: {json.dumps(t)} }}); await api('POST', `/api/work/${{w.id}}/posts`, {{ kind: 'note', html: {json.dumps('<p>' + msg + '</p>')} }}); return w.id; }})()")
+        A, B, C = mk("SMK merge A", "from A"), mk("SMK merge B", "from B"), mk("SMK merge C", "from C")
+        ev("Work.loadList()"); pg.wait_for_timeout(400)
+        # 📋 + New thread ▾ → a template: name asked, checklist posted, tags set
+        pg.click("#workNewTpl"); pg.wait_for_timeout(200)
+        m = pg.inner_text("#ctxMenu")
+        expect(all(x in m for x in ("Incident", "Release / change", "UAT defect")), f"templates: {m!r}")
+        pg.click("#ctxMenu button:has-text('UAT defect')"); pg.wait_for_selector("dialog.askbox[open]")
+        expect(pg.input_value("dialog.askbox[open] input") == "UAT defect: ", "the template's name start isn't filled in")
+        pg.keyboard.type("SMK refund screen"); pg.keyboard.press("Enter")
+        pg.wait_for_function("Work.current?.title === 'UAT defect: SMK refund screen'", timeout=5000)
+        cur = ev("Work.current")
+        expect("defect" in (cur.get("tags") or []) and "Steps to reproduce" in "".join(p.get("html", "") for p in cur.get("posts", [])), f"template not applied: {cur.get('tags')}")
+        T = cur["id"]
+        # several: Ctrl+click, Shift+click; their menu; Status → Done
+        pg.click(f"#workList [data-work='{A}']"); pg.wait_for_timeout(300)
+        pg.click(f"#workList [data-work='{B}']", modifiers=["ControlOrMeta"])
+        expect(sorted(ev("[...Work.multi]")) == sorted([A, B]), f"Ctrl+click: {ev('[...Work.multi]')}")
+        expect(pg.locator("#workList .tli.msel").count() == 2, "not shown selected")
+        pg.click(f"#workList [data-work='{B}']", button="right"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect("2 threads selected" in m and "Merge them into one" in m and "Delete 2 threads" in m, f"menu for several: {m!r}")
+        pg.hover("#ctxMenu .ctxsub-btn:has-text('Status')"); pg.wait_for_timeout(200)
+        pg.click("#ctxMenu .ctxsub-menu button:has-text('✓ Done')")
+        pg.wait_for_function(f"['{A}', '{B}'].every(id => Work.list.find(w => w.id === id)?.status === 'done')", timeout=5000)
+        expect(ev("Work.multi.size") == 0, "selection not cleared after Done")
+        # F2 renames, Del asks (No keeps it)
+        ev(f"Work.open('{C}')"); pg.wait_for_timeout(400)
+        pg.locator("#workList").focus(); pg.keyboard.press("F2"); pg.wait_for_selector("dialog.askbox[open]")
+        expect(pg.input_value("dialog.askbox[open] input") == "SMK merge C", "F2 didn't ask for the name")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        ev("window.__askManual = true")
+        try:
+            pg.locator("#workList").focus(); pg.keyboard.press("Delete"); pg.wait_for_selector("dialog.askyes[open]", timeout=5000)
+            expect("SMK merge C" in pg.inner_text("dialog.askyes[open]"), "Del didn't ask about this thread")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_timeout(300)
+        finally:
+            ev("window.__askManual = false")
+        expect(ev(f"!!Work.list.find(w => w.id === '{C}')"), "Del deleted without asking")
+        # 💤 snooze: out of the list into 💤 Snoozed (folded); when the time comes it's back, marked
+        ev(f"Work.snooze([Work.list.find(w => w.id === '{A}')], new Date(Date.now() + 36e5))"); pg.wait_for_timeout(500)
+        expect(pg.locator("#workList [data-sec=snoozed]").count() == 1 and pg.locator(f"#workList [data-work='{A}']").count() == 0, "snoozed thread still in the list")
+        ev(f"api('POST', '/api/work/{A}/snooze', {{ until: new Date(Date.now() - 1000).toISOString() }})"); ev("Work.collapsed.delete('done'); Work.loadList()"); pg.wait_for_timeout(500)  # A is Done by now: open that section
+        expect(ev(f"Work.list.find(w => w.id === '{A}').woke") and "back" in pg.inner_text(f"#workList [data-work='{A}']"), "not back from snooze")
+        # 🔀 merge A into B: A's message moves, A goes to the bin
+        ev(f"Work.mergeAsk(Work.list.find(w => w.id === '{A}'), {{ clientX: 300, clientY: 200 }})"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Other thread')"); pg.wait_for_selector("dialog.askbox[open]")  # B is Done: not in the short list
+        pg.keyboard.type("SMK merge B"); pg.keyboard.press("Enter")
+        pg.wait_for_function(f"Work.current?.id === '{B}' && !Work.list.some(w => w.id === '{A}')", timeout=8000)
+        texts = ev("Work.current.posts.map(p => p.html).join('')")
+        expect("from A" in texts and "from B" in texts, f"messages not merged: {texts[:200]}")
+        expect("Merged from" in ev("Work.current.posts.map(p => p.via || '').join(' ')"), "no 'Merged from'")
+        # 📋 save as a template, then it's offered
+        ev("window._tplBefore = JSON.stringify(S.settings.thread_templates || []); 0")
+        ev("(Work.saveTemplate(Work.current), 0)"); pg.wait_for_selector("dialog.askbox[open]")  # not awaited: it waits for the box
+        pg.fill("dialog.askbox[open] input", "SMK checklist"); pg.keyboard.press("Enter"); pg.wait_for_timeout(500)
+        pg.click("#workNewTpl"); pg.wait_for_timeout(200)
+        expect("SMK checklist" in pg.inner_text("#ctxMenu"), "saved template not offered")
+        ev("document.querySelector('#ctxMenu').hidden = true; saveSettings({ thread_templates: JSON.parse(window._tplBefore) })")
+        for i in (B, C, T):
+            ev(f"api('DELETE', '/api/work/{i}')")
+        ev("Work.current = null; Work.loadList()"); pg.wait_for_timeout(300)
+
+    @check("thread ⋯ → ◆ Create a Jira issue (pretend Jira): linked to the thread; then ⑂ Branch for it")
+    def _():
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        T = ev("(async () => { const w = await api('POST', '/api/work', { title: 'SMK settlement file late' }); await api('POST', `/api/work/${w.id}/posts`, { kind: 'note', html: '<p>File arrived 07:40, SLA 07:00</p>' }); await Work.loadList(); await Work.open(w.id); return w.id; })()")
+        pg.click("#taskMain [data-tact=more]"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Create a Jira issue')"); pg.wait_for_selector("#jcDlg[open]")
+        expect(pg.input_value("#jcSum") == "SMK settlement file late" and "07:40" in pg.input_value("#jcDesc"), "not filled from the thread")
+        pg.fill("#jcProj", "pay"); pg.fill("#jcType", "Bug"); pg.click("#jcDlg [data-jc=go]")
+        pg.wait_for_function(f"/^PAY-9\\d\\d$/.test(Work.list.find(w => w.id === '{T}')?.jira || '')", timeout=10000)
+        key = ev(f"Work.list.find(w => w.id === '{T}').jira")
+        expect(not pg.is_visible("#jcDlg"), "dialog stayed open")
+        pg.click("#taskMain [data-tact=more]"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect(f"Branch for {key}" in m and "Create a Jira issue" not in m, f"menu after linking: {m!r}")
+        pg.click(f"#ctxMenu button:has-text('Branch for {key}')"); pg.wait_for_timeout(300)
+        expect(f"feature/{key}-smk-settlement-file-late" in pg.inner_text("#ctxMenu"), f"branch name: {pg.inner_text('#ctxMenu')!r}")
+        ev("document.querySelector('#ctxMenu').hidden = true; 0")
+        ev(f"api('DELETE', '/api/work/{T}')"); ev("Work.current = null; Work.loadList()")
+        ev(f"api('DELETE', '/api/jira/{key}').then(() => Jira.load())")  # stop tracking it: later checks count the tickets
+
     @check("File → + New ▸ holds the new items (connection, thread, note, API request)")
     def _():
         pg.click("#menubar [data-menu=File]"); pg.wait_for_timeout(200)
@@ -1252,6 +1361,8 @@ with sync_playwright() as p:
         termText = "Term.tabs.map(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + '\\n'; return s; }).join('')"
         w.wait_for_function(f"/deploy@pay-app-01/.test({termText})", timeout=20000)
         w.keyboard.type("cd /opt/payments && ls\n"); w.wait_for_function(f"/releases/.test({termText})", timeout=10000)
+        # the shell's current folder shows on the tab (followed every few seconds, Linux servers)
+        w.wait_for_function("(document.querySelector('#termTabs .tab .tdir')?.textContent || '').includes('/opt/payments')", timeout=15000)
         w.evaluate("show('sql'); SQL.open(S.allEntries.find(e => e.name === 'Payments DB'))")
         w.wait_for_function("SQL.active && SQL.active.sid", timeout=20000)
         w.evaluate("SQL.cm.setValue('SELECT status, count(*) FROM payments GROUP BY status ORDER BY 2 DESC'); SQL.run(false)")
@@ -1886,6 +1997,70 @@ with sync_playwright() as p:
         expect(ev("Tree.selection().length") == 1, "a plain click didn't select just one")
         ev("EnvSwitch.set('')")
 
+    @check("🧹 duplicate connections: found, keep one; tree: several → Set environment / Add tags")
+    def _():
+        mk = lambda n, pw: ev(f"api('POST', '/api/entries', {{ name: {json.dumps(n)}, host: 'smk-dup-01.example.com', port: 22, protocol: 'ssh', username: 'ops', project: 'SMK dupes', env: 'UAT', password: {json.dumps(pw)} }}).then(r => r.id)")
+        a, b = mk("SMK dup one", "Pw-1x"), mk("SMK dup two", "")
+        ev("poll()"); pg.wait_for_function(f"!!byId('{a}') && !!byId('{b}')", timeout=8000)
+        # tree: both selected → Set environment ▸ DEV, Add tags
+        envBefore = ev("EnvSwitch.v")
+        ev("show('terminal'); EnvSwitch.set('ALL')"); pg.wait_for_timeout(500)
+        ev(f"Tree.multi = new Set(['{a}', '{b}']); Tree.selected = '{a}'; Tree.paintSel()")
+        pg.locator(f"#view-terminal .tnode.item[data-id='{a}']").first.click(button="right"); pg.wait_for_timeout(300)
+        pg.hover("#ctxMenu .ctxsub-btn:has-text('Set environment')"); pg.wait_for_timeout(200)
+        pg.click("#ctxMenu .ctxsub-menu button:has-text('DEV')")
+        pg.wait_for_function(f"byId('{a}')?.env === 'DEV' && byId('{b}')?.env === 'DEV'", timeout=8000)
+        expect(ev(f"byId('{a}').has_password"), "the password was lost by the change")
+        ev(f"Tree.multi = new Set(['{a}', '{b}']); Tree.paintSel()")
+        pg.locator(f"#view-terminal .tnode.item[data-id='{a}']").first.click(button="right"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('Add tags')"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.keyboard.type("smk-tag"); pg.keyboard.press("Enter")
+        pg.wait_for_function(f"(byId('{a}')?.tags || []).includes('smk-tag') && (byId('{b}')?.tags || []).includes('smk-tag')", timeout=8000)
+        ev(f"Tree.multi.clear(); EnvSwitch.set({json.dumps(envBefore)})")
+        # 🧹 the duplicates: one group; the one with the password is ticked to keep
+        ev("Dupes.open()"); pg.wait_for_selector("#dupesDlg[open]")
+        g = pg.locator("#dupesDlg .dp-group:has-text('smk-dup-01.example.com')")
+        expect(g.count() == 1, "duplicate not found")
+        expect(ev(f"document.querySelector('#dupesDlg input[value=\"{a}\"]').checked"), "not keeping the one with the password")
+        g.locator("button[data-dp=keep]").click()
+        pg.wait_for_function(f"!byId('{b}') && !!byId('{a}')", timeout=8000)
+        pg.wait_for_timeout(900)
+        expect(pg.locator("#dupesDlg .dp-group:has-text('smk-dup-01.example.com')").count() == 0, "group still shown")
+        ev("document.querySelector('#dupesDlg').close()")
+        ev(f"api('DELETE', '/api/entries/{a}')"); ev("poll()")
+
+    @check("deleting a connection asks Yes / No with its details (No keeps it); 📋 copies host, username, password in Edit connection")
+    def _():
+        e = ev("api('POST', '/api/entries', { name: 'SMK delete me', host: 'smk-del-01.example.com', port: 2201, protocol: 'ssh', username: 'opsdel', project: 'SMK folder', env: 'UAT', password: 'Pw-del-9' })")
+        i = e["id"]
+        ev("poll()"); pg.wait_for_function(f"!!byId('{i}')", timeout=8000)
+        ev("window.__askManual = true")
+        try:
+            ev(f"(deleteEntries([byId('{i}')]), 0)"); pg.wait_for_selector("dialog.askyes[open]", timeout=5000)
+            q = pg.inner_text("dialog.askyes[open]")
+            expect(all(x in q for x in ("SMK delete me", "opsdel@smk-del-01.example.com:2201", "UAT", "folder SMK folder", "password saved", "Recycle bin")), f"details: {q!r}")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_timeout(600)
+            expect(ev(f"!!byId('{i}')"), "No deleted it")
+            ev(f"(deleteEntries([byId('{i}'), ...S.entries.filter(x => x.id !== '{i}').slice(0, 13)]), 0)"); pg.wait_for_selector("dialog.askyes[open]", timeout=5000)
+            q = pg.inner_text("dialog.askyes[open]")
+            expect("these 14 connections" in q and "…and 2 more" in q, f"several: {q[:200]!r}")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_timeout(300)
+        finally:
+            ev("window.__askManual = false")
+        # 📋 beside host, username and the password's 👁 — copied, the password not shown
+        ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=URL.split("/?")[0])
+        ev(f"openEntryDialog(byId('{i}'))"); pg.wait_for_timeout(400)
+        for k, want in (("host", "smk-del-01.example.com"), ("username", "opsdel")):
+            pg.click(f"#entryForm [data-ecopy={k}]"); pg.wait_for_timeout(200)
+            expect(ev("navigator.clipboard.readText()") == want, f"{k} not copied")
+        if ev("$('#entryForm').password.value"):
+            pg.click("#entryForm [data-ecopy=password]"); pg.wait_for_timeout(200)
+            expect(ev("navigator.clipboard.readText()") == "Pw-del-9", "password not copied")
+            expect(ev("$('#entryForm').password.type") == "password", "copying showed the password")
+        expect(pg.locator("#entryForm .pwfield:has(#entryPwEye) [data-ecopy=password]").count() == 1, "no 📋 beside the 👁")
+        ev("document.querySelector('#entryDlg').close()")
+        ev(f"api('DELETE', '/api/entries/{i}')"); ev("poll()")
+
     @check("⏏ Disconnect all: small and in view with many SSH tabs")
     def _():
         if ssh_off():
@@ -1899,6 +2074,66 @@ with sync_playwright() as p:
         pg.click("#termTabs .xall"); pg.wait_for_timeout(800)
         expect(ev("Term.tabs.filter(t => !t.local && !t.closed).length") == 0, "SSH tabs left open")
         ev("EnvSwitch.set('')")
+
+    @check("SSH terminal: 🔍 find, ⌨ type in all, the folder on the tab copies / opens, reconnects by itself, ↑↓ history setting")
+    def _():
+        if ssh_off():
+            raise Skip("SSH is switched off")
+        envBefore = ev("EnvSwitch.v")
+        txt = "(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); s += (l.isWrapped ? '' : '\\n') + l.translateToString(true); } return s; })"  # a hidden tab is narrow: wrapped lines joined
+        ev("(() => { show('terminal'); EnvSwitch.set('ALL'); const e = S.entries.find(x => x.port === 2222); Term.open(e); Term.open(e); })()")
+        pg.wait_for_function("Term.tabs.filter(t => !t.closed).length >= 2", timeout=20000); pg.wait_for_timeout(1500)
+        # ⌨ type in all: one line typed, both terminals run it
+        pg.click("#termAll"); pg.wait_for_timeout(300)
+        expect(ev("Term.all") and ev("document.querySelector('#termAll').classList.contains('on')"), "⌨ didn't switch on")
+        ev("Term.active.term.focus()"); pg.keyboard.press("Enter"); pg.wait_for_timeout(600)  # every shell at its prompt
+        pg.keyboard.type("echo smoke-both-$((40+2))\n"); pg.wait_for_timeout(1500)
+        got = ev(f"Term.tabs.filter(t => !t.local).map(t => [t.closed, /smoke-both-42/.test({txt}(t))])")
+        expect(len(got) >= 2 and all(g[1] for g in got if not g[0]), f"not typed into every terminal: {got}")
+        pg.click("#termAll"); pg.wait_for_timeout(200)
+        expect(not ev("Term.all"), "⌨ didn't switch off")
+        ev("Term.active.term.focus()"); pg.keyboard.type("echo only-one-$((1+1))\n"); pg.wait_for_timeout(1200)
+        got = ev(f"Term.tabs.filter(t => !t.local).map(t => /only-one-2/.test({txt}(t)))")
+        expect(got.count(True) == 1, f"typed into more than the one: {got}")
+        # 🔍 find: Ctrl+Shift+F, counts, selects, Esc closes
+        ev("Term.active.term.focus()"); pg.keyboard.press("Control+Shift+F"); pg.wait_for_selector("#termFind:not([hidden]) input")
+        pg.keyboard.type("smoke-both"); pg.wait_for_timeout(300)
+        n = pg.inner_text("#termFind span")
+        expect(" of " in n, f"find count: {n!r}")
+        expect("smoke-both" in ev("Term.active.term.getSelection()"), "the match isn't selected")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        expect(ev("document.querySelector('#termFind').hidden"), "Esc didn't close find")
+        pg.click("#termFindBtn"); pg.wait_for_selector("#termFind:not([hidden])"); pg.keyboard.press("Escape")
+        # the folder on the tab: click → copy / open in Files
+        # (the lab server is a real shell on this computer — no /proc on a Mac — so the server's message is played here)
+        ev("Term.active.term.focus()"); pg.keyboard.type("cd /tmp && pwd -P\n"); pg.wait_for_timeout(800)
+        here = [l for l in ev(f"{txt}(Term.active)").split("\n") if l.startswith("/")][-1].strip()
+        ev(f"Term.active.ws.onmessage({{ data: JSON.stringify({{ t: 'dir', dir: {json.dumps(here)} }}) }})")
+        pg.wait_for_function(f"(document.querySelector('#termTabs .tab.active .tdir')?.textContent || '').includes({json.dumps(here)})", timeout=5000)
+        pg.click("#termTabs .tab.active .tdir"); pg.wait_for_timeout(300)
+        m = pg.inner_text("#ctxMenu")
+        expect("Copy the path" in m and "Open this folder in Files" in m, f"folder menu: {m!r}")
+        pg.click("#ctxMenu button:has-text('Open this folder in Files')")
+        pg.wait_for_function(f"Remote.path === {json.dumps(here)}", timeout=15000)
+        ev("Remote.disconnect(Remote.tab, true); show('terminal')")
+        # lost connection: tries again by itself
+        ev("(() => { const t = Term.active; t.dropped = true; t.ws.close(); })()")
+        pg.wait_for_function(f"/reconnecting in 5 s/.test({txt}(Term.active))", timeout=5000)
+        pg.wait_for_function("!Term.active.closed", timeout=15000)
+        # a closed-by-you terminal doesn't
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        # ↑ ↓ history: a setting on the connection, kept on Save (on a connection of its own: Save in the form re-guesses the environment)
+        e = ev("api('POST', '/api/entries', { name: 'SMK arrows', host: 'smk-arrows.example.com', port: 22, protocol: 'ssh', username: 'ops', env: 'UAT' })")
+        ev("poll()"); pg.wait_for_function(f"!!byId('{e['id']}')", timeout=8000)
+        ev(f"openEntryDialog(byId('{e['id']}'))"); pg.wait_for_timeout(300)
+        ev("document.querySelector('#entryForm [name=arrow_history]').checked = true; 0")
+        pg.click("#entryDlg button[value=save]"); pg.wait_for_timeout(500)
+        expect(ev(f"byId('{e['id']}').extra?.arrow_history") == "1", "↑↓ setting not saved")
+        ev(f"openEntryDialog(byId('{e['id']}'))"); pg.wait_for_timeout(300)
+        expect(ev("document.querySelector('#entryForm [name=arrow_history]').checked"), "↑↓ setting not shown on Edit")
+        ev("document.querySelector('#entryDlg').close()")
+        ev(f"api('DELETE', '/api/entries/{e['id']}')"); ev("poll()")
+        ev(f"EnvSwitch.set({json.dumps(envBefore)})")
 
     @check("the version in the title bar")
     def _():
@@ -1946,6 +2181,16 @@ with sync_playwright() as p:
         expect(pg.locator("#findLogsDlg .fl-srv").count() >= 3, "no servers to tick")
         cmd = ev("FindLogs.command(\"PAY'1\", '/var/log')")
         expect(cmd.startswith("grep -rIn -m 20 -F -- 'PAY'\\''1' /var/log"), f"grep command: {cmd}")
+        expect("xargs zgrep -n -F -- 'PAY'\\''1'" in ev("FindLogs.command(\"PAY'1\", '/var/log', true)") and "zgrep" not in cmd, "the .gz part")
+        # …and really, on the lab server: a match inside a rotated .gz log
+        if not ssh_off():
+            lab = ev("S.allEntries.find(e => e.port === 2222)")  # whatever the environment switch shows
+            mk = "mkdir -p smk-gz && printf 'x\\nPAY-GZ-77 failed\\n' | gzip > smk-gz/app.log.1.gz"
+            ev(f"api('POST', '/api/multirun', {{ ids: ['{lab['id']}'], command: {json.dumps(mk)}, timeout: 20 }})")
+            ev(f"FindLogs.picked = new Set(['{lab['id']}']); FindLogs.drawList()")
+            pg.fill("#flId", "PAY-GZ-77"); pg.fill("#flPaths", "smk-gz"); ev("document.querySelector('#flGz').checked = true; 0")
+            ev("window.__askManual = false; FindLogs.run(); 0")
+            pg.wait_for_function("/app.log.1.gz.*PAY-GZ-77/.test(document.querySelector('#findLogsDlg .fl-out').textContent)", timeout=20000)
         ev("document.querySelector('#findLogsDlg').close()")
         # ▶ Run steps on a Markdown runbook
         steps = ev("Runbook.parse('Intro\\n```\\nls\\n```\\nthen\\n```bash\\ndf -h\\nuptime\\n```').map(s => s.cmd || '#' + s.text)")
@@ -1953,6 +2198,15 @@ with sync_playwright() as p:
         ev("Ref.sel = 'Runbooks/Restart the batch.md'; Ref.open.add('Runbooks'); Ref.persist(); show('ref'); 0"); pg.wait_for_timeout(1200)
         pg.click("#refDetail [data-runbook]"); pg.wait_for_timeout(500)
         expect(pg.locator("#runbookDlg .rb-step").count() == 3, f"runbook panel: {pg.locator('#runbookDlg .rb-step').count()} steps")
+        ev("document.querySelector('#runbookDlg').close()")
+        # {{variables}}: asked once at the top, filled into every step; Send waits until they are
+        ev("localStorage.removeItem('rbvars:SMK vars'); Runbook.open('SMK vars', 'Restart\\n```\\nsystemctl restart {{service}}\\n```\\n```\\ngrep ERROR /var/log/{{service}}/{{date}}.log\\n```'); 0"); pg.wait_for_timeout(300)
+        expect(pg.locator("#runbookDlg [data-rbv]").count() == 2, "variables not asked")
+        expect(pg.input_value("#runbookDlg [data-rbv=date]") == ev("new Date().toISOString().slice(0, 10)"), "{{date}} not today")
+        pg.fill("#runbookDlg [data-rbv=service]", "pay-batch")
+        pres = ev("[...document.querySelectorAll('#runbookDlg .rb-step pre')].map(p => p.textContent)")
+        expect(pres[0] == "systemctl restart pay-batch" and pres[1].startswith("grep ERROR /var/log/pay-batch/20"), f"filled: {pres}")
+        expect(ev("Runbook.fill('x {{service}} {{nope}}')") == "x pay-batch {{nope}}", "fill")
         ev("document.querySelector('#runbookDlg').close()")
         # 🚨 an incident: start, a line on its timeline, end, post-mortem
         ev("Incident.start(); 0"); pg.wait_for_selector("dialog.askbox[open]")
@@ -1963,12 +2217,18 @@ with sync_playwright() as p:
         ev("show('dashboard')"); pg.wait_for_timeout(500)
         expect(pg.locator("#today [data-inc=go]").count() == 1, "no 🚨 tile on the dashboard")
         ev("show('tasks'); Work.open(Incident.cur().id)"); pg.wait_for_timeout(800)
+        pg.click("#taskMain [data-inc=add]"); pg.wait_for_selector("dialog.askbox[open]")  # 📝 a line of your own, with the time
+        pg.keyboard.type("Called the DBA"); pg.keyboard.press("Enter"); pg.wait_for_timeout(1200)
+        expect("Called the DBA" in pg.inner_text("#tposts"), "📝 line not on the timeline")
         pg.click("#taskMain [data-inc=end]"); pg.wait_for_selector("dialog.askbox[open]")
         pg.fill("dialog.askbox[open] input", "restarted the batch"); pg.click("dialog.askbox[open] [data-ask=ok]"); pg.wait_for_timeout(2000)
         expect(not ev("!!Incident.cur()") and ev("Work.current.status") == "done", "incident didn't end")
         pg.click("#taskMain [data-inc=pm]"); pg.wait_for_timeout(800)
         pm = ev("$('#pmText').value")
-        expect("## Timeline" in pm and "Connected to smoke" in pm and "## Root cause" in pm, f"post-mortem: {pm[:300]!r}")
+        expect("## Timeline" in pm and "Connected to smoke" in pm and "Called the DBA" in pm and "## Root cause" in pm, f"post-mortem: {pm[:300]!r}")
+        with pg.expect_download() as dl:
+            pg.click("#pmDlg [data-pm=md]")
+        expect(dl.value.suggested_filename.endswith("-post-mortem.md"), f"download: {dl.value.suggested_filename}")
         ev("document.querySelector('#pmDlg').close()")
         # Tools menu: compare between servers, find in logs, incident
         pg.click("#menubar [data-menu=Tools]"); pg.wait_for_timeout(300)

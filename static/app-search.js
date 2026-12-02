@@ -992,6 +992,13 @@ const External = {
 };
 $('#extBtn').onclick = () => External.settings();
 $('#showPwBtn').onclick = () => { S.showPw = !S.showPw; $('#showPwBtn').textContent = S.showPw ? '🙈 Hide passwords' : '👁 Show passwords'; renderBoard(); renderClips(); Groups.render?.(); };
+// 📋 beside the host, the username and the password (the password is copied without being shown)
+$('#entryForm').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-ecopy]'); if (!b) return;
+  const k = b.dataset.ecopy, v = $('#entryForm')[k].value;
+  if (!v) return toast(`No ${k === 'host' ? 'host name' : k} to copy`, true);
+  copyText(v, { host: 'Host name copied', username: 'Username copied', password: 'Password copied' }[k]);
+});
 $('#entryPwEye').onclick = () => { const i = $('#entryForm').password; i.type = i.type === 'password' ? 'text' : 'password'; $('#entryPwEye').classList.toggle('on', i.type === 'text'); };
 $('#extCancel').onclick = () => $('#extDlg').close();
 $('#extSave').onclick = async () => {
@@ -1212,7 +1219,7 @@ $('#bulkBar').addEventListener('click', async ev => {
     case 'tag': { const t = await askText('Add tag(s), comma separated:'); const add = (t || '').split(',').map(x => x.trim()).filter(Boolean); if (add.length) await Bulk.each('Tagged', e => Bulk.save(e, { tags: [...new Set([...(e.tags || []), ...add])] })); break; }
     case 'test': return retest(Bulk.entries());
     case 'key': return Bulk.each('Marked as key login', e => Bulk.save(e, { extra: { ...(e.extra || {}), auth: 'key' } }));
-    case 'delete': { const list = Bulk.entries(); if (list.length < 10 || await askYes(`Delete ${list.length} entries?`)) { Bulk.picked.clear(); await deleteEntries(list); } break; }
+    case 'delete': { if (await deleteEntries(Bulk.entries())) Bulk.picked.clear(); break; } // it asks, with the details
     case 'clear': Bulk.picked.clear(); renderBoard(); break;
   }
 });
@@ -1357,7 +1364,8 @@ async function openEntryDialog(e) {
   f.commands.value = ex.commands || '';
   f.run_macros.checked = ex.run_macros === '1';
   f.key_auth.checked = ex.auth === 'key';
-  delete ex.commands; delete ex.run_macros; delete ex.auth;
+  f.arrow_history.checked = ex.arrow_history === '1';
+  delete ex.commands; delete ex.run_macros; delete ex.auth; delete ex.arrow_history;
   f.is_sid.checked = !!ex.sid && !(ex.service || ex.service_name || ex.database);
   for (const k of DB_KEYS) delete ex[k];
   delete ex.color; // the tree colour: kept on save, not shown as a field
@@ -1415,6 +1423,7 @@ function entryFormBody() {
   if (cmds) extra.commands = cmds;
   if (cmds && f.run_macros.checked) extra.run_macros = '1';
   if (f.key_auth.checked) extra.auth = 'key';
+  if (f.arrow_history.checked) extra.arrow_history = '1';
   const db = f.dbname.value.trim();
   if (db && $('#dbNameRow').style.display !== 'none') {
     const p = f.protocol.value.trim().toLowerCase();

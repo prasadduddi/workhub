@@ -240,7 +240,7 @@ const HELP_TOPICS = [
     'Delete the copy removes the downloaded pages from this laptop. The copy is encrypted and left out of backups.'] },
   { t: 'Sub-threads (a thread under another)', k: 'sub thread child parent tree nest drag drop under move top level search', v: 'tasks', s: [
     'In the thread list, drag a thread onto another: it moves under it (indented). ▾ / ▸ folds the sub-threads.',
-    'Drop it on a section heading (Threads, Starred, Done) to make it a top-level thread again — or right-click → ↳ Put under another thread… / ↰ Move to the top level.',
+    'Drop it on a section heading (Threads, Starred, Done) to make it a top-level thread again — or right-click → ↳ Move thread… (pick the thread to put it under) / ↰ Move to the top level.',
     'Searching inside a thread (🔍) also searches all its sub-threads: their matches are listed under the header; click one to open it.'] },
   { t: 'Open one thread or one connection in its own window', k: 'new window pop out popout single thread connection own window dock', v: 'tasks', s: [
     'A thread: ⧉ Only this thread in its header (⧉ New window opens the Tasks page with the thread list).',
@@ -374,6 +374,70 @@ const HELP_TOPICS = [
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
     'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'Delete a connection', k: 'delete remove connection recycle bin undo restore', v: 'terminal', s: [
+    'Right-click it in a tree → Delete (or select it and press Del), or ⋯ → Delete on its card. Several: select them (Ctrl+click) and do the same.',
+    'QuietSignal always asks first, listing what will be deleted (name, user@host:port, environment, folder, password saved). No keeps everything.',
+    'Deleted connections stay in the 🗑 Recycle bin (File menu) for 30 days; Undo in the message right after brings them back at once.',
+  ] },
+  { t: 'Find text in an SSH terminal', k: 'find search terminal ssh output scrollback ctrl shift f', v: 'terminal', s: [
+    'Press Ctrl+Shift+F in the terminal, or 🔍 above it. Type the text: the newest match is selected.',
+    'Enter goes to the next one up (older), Shift+Enter back down, Esc closes. It searches everything the session printed (20,000 lines).',
+    'Ctrl+F is left to the shell (in bash and ksh it moves the cursor).',
+  ] },
+  { t: 'Type into several terminals at once', k: 'type all terminals broadcast same command several servers', v: 'terminal', s: [
+    'Open the terminals, then press ⌨ above them: what you type goes to every open SSH terminal (command prompts on this PC are left out).',
+    'The terminal gets an orange frame while it is on. Press ⌨ again to stop. If a PROD server is open, it asks first.',
+    'For a command with the outputs side by side, use ▶ Run a command on all (right-click several servers) instead.',
+  ] },
+  { t: 'A terminal that reconnects', k: 'reconnect dropped lost connection vpn network keepalive', v: 'terminal', s: [
+    'If the connection is lost (network, VPN, the server restarted), the terminal says so and tries again by itself — 3 times, 5 seconds apart.',
+    'Typing exit, or closing the tab, doesn’t reconnect. Enter on a closed terminal reconnects at once.',
+  ] },
+  { t: '↑ ↓ don’t bring back earlier commands', k: 'arrow keys up down history ksh aix emacs vi set -o', v: 'terminal', s: [
+    'QuietSignal sends the arrow keys as they are; the command history belongs to the server’s shell. ksh (AIX, Solaris, some Linux) has none on the arrows unless it is in emacs mode.',
+    'Edit connection → tick “↑ ↓ bring back earlier commands (ksh)”, then reconnect. The shell starts with -o emacs.',
+    'In vi mode (set -o vi): press Esc, then k / j.',
+  ] },
+  { t: 'Several threads at once', k: 'select several threads ctrl shift click merge done archive delete move snooze', v: 'tasks', s: [
+    'Ctrl+click adds or removes a thread, Shift+click selects a range, Esc clears.',
+    'Right-click one of them: ↳ Move threads, 🔀 Merge them into one, Status (Done…), 💤 Snooze, 🗄 Archive, 🗑 Delete (Del).',
+    'F2 renames the open thread, Del deletes it (asks first; the Recycle bin keeps it 30 days).',
+  ] },
+  { t: 'Merge two threads', k: 'merge threads combine join same incident', v: 'tasks', s: [
+    'Right-click the thread → 🔀 Merge into another thread…, and pick the one to keep.',
+    'Its messages go in by time with the others (each marked “Merged from …”), with its files, tags, ticket link and sub-threads. The empty thread goes to the 🗑 Recycle bin.',
+  ] },
+  { t: 'Snooze a thread', k: 'snooze later remind hide until tomorrow monday', v: 'tasks', s: [
+    'Right-click → 💤 Snooze, or ⋯ → 💤 Snooze in an open thread: for an hour, until 14:00, tomorrow 9:00, Monday 9:00, a week, or a date you type.',
+    'It waits under 💤 Snoozed at the bottom of the list, and comes back marked “💤 back” (with a message) when the time comes. ⏰ Wake now brings it back early.',
+  ] },
+  { t: 'Thread templates', k: 'template new thread incident release change uat defect checklist', v: 'tasks', s: [
+    '+ New thread ▾: Incident, Release / change, UAT defect — each starts with its checklist, status and tag.',
+    'Make your own: set up a thread the way you like (its first message is the checklist), then ⋯ → 📋 Save as a template….',
+  ] },
+  { t: 'Create a Jira issue from a thread', k: 'jira create issue new ticket thread', v: 'tasks', s: [
+    'Open the thread, ⋯ → ◆ Create a Jira issue…. The summary is the thread’s name; the description is its pinned messages (or the first ones), with passwords hidden.',
+    'Edit anything, then ◆ Create in Jira. Nothing goes to Jira before that. The thread is then linked to the new issue, and ⋯ offers ⑂ Branch for it.',
+    'Needs Jira set up with a token (Tickets → ◆ Jira → ⚙ Settings).',
+  ] },
+  { t: 'Runbook variables', k: 'runbook variables placeholders {{ }} date host', v: 'ref', s: [
+    'Write {{name}} in a runbook’s commands, e.g. systemctl restart {{service}}. The runbook panel asks for each one at the top and fills it into every step.',
+    '{{date}} starts as today and {{host}} as the open SSH tab’s server. Values are remembered for that runbook. ▶ Send waits until they are filled in.',
+  ] },
+  { t: 'Duplicate connections', k: 'duplicate connections same host user cleanup', v: 'terminal', s: [
+    'Edit → 🧹 Find duplicate connections…: connections with the same protocol, user, host and port (or web address).',
+    'The one with a saved password (then the most recently used) is ticked to keep; Keep the ticked one deletes the others into the 🗑 Recycle bin.',
+  ] },
+  { t: 'Rename a thread', k: 'rename thread name title change', v: 'tasks', s: [
+    'Right-click the thread in the list → ✏️ Rename…, or open it and use ⋯ → Rename thread….',
+    'You can also type over the name at the top of an open thread.',
+    'Only the name changes: the status, tags, linked ticket and messages stay.',
+  ] },
+  { t: 'Where am I? The folder on the SSH tab', k: 'current folder path directory pwd cd prompt tab ssh linux', v: 'terminal', s: [
+    'An SSH tab shows the folder the shell is in after the host: user@host:/opt/app/logs. It follows cd a few seconds later, even when the server prompt shows only $.',
+    'Hover it for the full path. Next time you connect, the terminal (and Files) start in that folder.',
+    'It works on Linux and Solaris servers; on AIX and HP-UX the tab shows only user@host.',
+  ] },
   { t: 'Keys in the connection trees', k: 'tree keyboard keys f2 delete del enter arrows type jump find rename', v: 'terminal', s: [
     'Click a connection to select it; double-click or Enter connects. ↑ ↓ move, → ← open and fold folders, Home / End.',
     'F2 renames in the row itself (Enter keeps it, Esc goes back). Del deletes (it asks; deleted connections go to the 🗑 Recycle bin). Type the first letters of a name to jump to it.',

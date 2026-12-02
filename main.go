@@ -692,6 +692,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/jira", a.handleJiraAdd)
 	mux.HandleFunc("POST /api/jira/refresh", a.handleJiraRefresh)
 	mux.HandleFunc("POST /api/jira/mine", a.handleJiraMine)
+	mux.HandleFunc("POST /api/jira/create", a.handleJiraCreate) // only when "◆ Create in Jira" is pressed
 	mux.HandleFunc("GET /api/jira/browser", a.handleJiraBrowserStatus)
 	mux.HandleFunc("POST /api/jira/browser", a.handleJiraBrowserOpen)
 	mux.HandleFunc("DELETE /api/jira/{key}", a.handleJiraRemove)
@@ -740,6 +741,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/work/{id}/read", a.handleWorkRead)
 	mux.HandleFunc("POST /api/work/{id}/star", a.handleWorkStar)
 	mux.HandleFunc("POST /api/work/{id}/parent", a.handleWorkParent)
+	mux.HandleFunc("POST /api/work/{id}/merge", a.handleWorkMerge)
+	mux.HandleFunc("POST /api/work/{id}/snooze", a.handleWorkSnooze)
 	mux.HandleFunc("GET /api/work/{id}/subsearch", a.handleSubSearch)
 	mux.HandleFunc("POST /api/work/{id}/email", a.handleWorkEmail)
 	mux.HandleFunc("POST /api/work/{id}/import", a.handleWorkDocxInto)

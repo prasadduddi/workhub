@@ -2430,4 +2430,26 @@ dialog.runbook-dlg { position: fixed; inset: 70px 16px auto auto; margin: 0; wid
 #termTabs .xall:hover { color: var(--bad, #c0392b); border-color: currentColor; }
 /* ✏️ Rename in the row itself */
 .tnode .tree-rename { font: inherit; padding: 0 4px; margin: -1px 0; min-width: 12em; width: calc(100% - 60px); border: 1px solid var(--accent, #2563eb); border-radius: 4px; background: var(--bg); color: var(--fg); }
+/* the shell's current folder on an SSH tab (Linux / Solaris servers) */
+#termTabs .tdir { color: var(--muted); max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; display: inline-block; vertical-align: bottom; }
+/* 🔍 find in the terminal; ⌨ typing into all terminals */
+#termWrap { position: relative; }
+.termfind { position: absolute; top: 6px; right: 18px; z-index: 5; display: flex; gap: 4px; align-items: center; padding: 4px 6px; background: var(--panel, #fff); border: 1px solid var(--border, #ccc); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.termfind input { width: 16em; }
+#termAll.on { background: #b45309; color: #fff; border-radius: 4px; }
+#termWrap.typeall { outline: 2px solid #b45309; outline-offset: -2px; }
+#termTabs .tdir { cursor: pointer; }
+/* threads: several selected; + New thread ▾ */
+#workList .tli.msel { background: color-mix(in srgb, var(--accent, #2563eb) 18%, transparent); outline: 1px solid var(--accent, #2563eb); }
+#workList:focus { outline: none; }
+#workNew + .tplbtn { margin-left: -6px; padding: 0 6px; border-left: 1px solid rgba(255,255,255,.35); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* ▶ runbook {{variables}} */
+.rb-vars { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 0; }
+.rb-vars label { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.rb-vars input { width: 11em; }
+/* 🧹 duplicate connections */
+.dp-list { max-height: 60vh; overflow: auto; }
+.dp-group { border: 1px solid var(--border, #ddd); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.dp-head { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.dp-row { display: block; padding: 2px 0; }
 
