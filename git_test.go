@@ -87,6 +87,7 @@ func TestGitBrowse(t *testing.T) {
 }
 
 func TestLocalShell(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	a := &App{}
 	srv := httptest.NewServer(httpHandlerFunc(a.handleLocalTerm))
 	defer srv.Close()

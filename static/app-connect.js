@@ -47,13 +47,14 @@ const Term = {
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(el);
-    const t = { id: Math.random().toString(36).slice(2), entry: e, creds, term, fit, el, ws: null, closed: true, local };
+    const t = { id: Math.random().toString(36).slice(2), entry: e, creds, term, fit, el, ws: null, closed: true, local, openedAt: Date.now() };
     if (!local && e.notes?.trim()) { const ls = e.notes.trim().split(/\r?\n/); term.write(`\x1b[30;43m 📝 Note \x1b[0m \x1b[33m${ls.slice(0, 6).join('\r\n          ')}${ls.length > 6 ? '\r\n          …' : ''}\x1b[0m\r\n`); }
     this.tabs.push(t);
     // PuTTY-style: selecting copies, right-click pastes, Enter on a dead session reconnects.
     term.onSelectionChange(() => { const s = term.getSelection(); if (s && !t.finding) navigator.clipboard.writeText(s).catch(() => {}); });
     term.attachCustomKeyEventHandler(ev => { // Ctrl+Shift+F finds (Ctrl+F stays the shell's)
       if (ev.type === 'keydown' && ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === 'f') { ev.preventDefault(); TermFind.open(); return false; }
+      if (ev.type === 'keydown' && ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === 't') { ev.preventDefault(); TermReopen.last(); return false; } // ↺
       return true;
     });
     el.addEventListener('mousedown', () => { if (this.split && this.active !== t) this.activate(t); }); // ⫿ a click in a pane works there
@@ -65,6 +66,8 @@ const Term = {
       if (t.closed) { if (d === '\r') { clearTimeout(t.retryTimer); t.retries = 0; this.connect(t); } return; }
       if (d.length > 1 && !await this.pasteOK(t, d)) return; // Ctrl+V of several lines on PROD
       if (typeof CmdHist !== 'undefined') CmdHist.feed(t, d); // 🕘 only with the setting on
+      t.lastKey = Date.now(); // ⏱ idle PROD terminals
+      if (d.includes('\r') && typeof TermBell !== 'undefined') TermBell.started(t); // 🔔
       for (const x of this.targets(t)) if (!x.closed) x.ws.send(JSON.stringify({ t: 'd', d }));
     });
     term.onResize(({ cols, rows }) => { if (!t.closed) t.ws.send(JSON.stringify({ t: 'r', cols, rows })); });
@@ -100,6 +103,7 @@ const Term = {
       if (!t.local && typeof TermColour !== 'undefined' && TermColour.on()) t.term.write(TermColour.paint(t, new Uint8Array(m.data))); // 🎨 ERROR red, WARN yellow…
       else t.term.write(new Uint8Array(m.data));
       t.macroKick?.();
+      if (typeof TermBell !== 'undefined') TermBell.output(t);
       if (t.retries && !t.retryReset) t.retryReset = setTimeout(() => { t.retries = 0; t.retryReset = null; }, 30000); // stayed up: start counting again
     };
     ws.onclose = () => {
@@ -152,12 +156,12 @@ const Term = {
     });
     $('#termWrap').classList.toggle('split', !!sp);
     $('#termSplit')?.classList.toggle('on', !!sp);
-    if (sp) requestAnimationFrame(() => [sp.l, sp.r].forEach(x => x.fit.fit()));
+    if (sp) requestAnimationFrame(() => [sp.l, sp.r].filter(x => this.tabs.includes(x)).forEach(x => x.fit.fit()));
     $('#termWrap').classList.toggle('prod', !!t && !t.local && t.entry.env === 'PROD');
     $('#termEmpty').style.display = t ? 'none' : '';
     if (!t) this.emptyHTML();
     this.renderTabs();
-    if (t) requestAnimationFrame(() => { t.fit.fit(); t.term.focus(); });
+    if (t) requestAnimationFrame(() => { if (!this.tabs.includes(t)) return; t.fit.fit(); t.term.focus(); }); // closed meanwhile (several closed at once): nothing to fit
   },
 
   // With no session open: the servers you used last, one click to reconnect.
@@ -169,9 +173,10 @@ const Term = {
 
   close(t) {
     t.closed = true; t.userClosed = true; clearTimeout(t.retryTimer);
+    if (typeof TermReopen !== 'undefined') TermReopen.remember(t); // ↺ Ctrl+Shift+T
     t.ws?.close();
-    t.term.dispose();
     t.el.remove();
+    setTimeout(() => t.term.dispose(), 1000); // after xterm's own pending redraws (disposing at once made them fail when several tabs closed together)
     this.tabs = this.tabs.filter(x => x !== t);
     this.activate(this.tabs.at(-1) || null);
     Tree.render();
@@ -202,9 +207,9 @@ const Term = {
   },
 
   renderTabs() {
-    $('#termTabs').innerHTML = this.tabs.map(t => `<div class="tab ${t === this.active ? 'active' : ''} ${!t.local && t.entry.env === 'PROD' ? 'prod' : ''}" data-t="${t.id}" ${!t.local && t.entry.env === 'PROD' ? 'title="PRODUCTION server"' : ''}>
-      <span style="color:${t.closed ? 'var(--muted)' : 'var(--ok)'}">●</span>${!t.local && t.entry.env === 'PROD' ? '<span class="badge PROD">PROD</span>' : ''}${typeof Groups !== 'undefined' ? Groups.chip(t.local ? t.local.label + ' ' + t.local.dir : Groups.entryText(t.entry)) : ''}${t.local ? '⌨ ' + esc(t.local.label) : esc((t.creds.username || t.entry.username || '') + '@' + t.entry.host)}${!t.local && t.dir ? `<span class="tdir" data-tdir="${t.id}" title="Current folder: ${esc(t.dir)} — click to copy it or open it in Files">&lrm;:${esc(t.dir)}&lrm;</span>` : ''}
-      <span class="x" data-x="${t.id}">✕</span></div>`).join('')
+    $('#termTabs').innerHTML = this.tabs.map(t => `<div class="tab ${t === this.active ? 'active' : ''} ${!t.local && t.entry.env === 'PROD' ? 'prod' : ''} ${!t.local && t.entry.env ? 'env-' + esc(t.entry.env.toUpperCase().replace(/[^A-Z]/g, '')) : ''}" data-t="${t.id}" draggable="true" ${!t.local && t.entry.env === 'PROD' ? 'title="PRODUCTION server"' : 'title="Double-click to rename · drag to move"'}>
+      <span style="color:${t.closed ? 'var(--muted)' : 'var(--ok)'}">●</span>${!t.local && t.entry.env === 'PROD' ? '<span class="badge PROD">PROD</span>' : ''}${typeof Groups !== 'undefined' ? Groups.chip(t.local ? t.local.label + ' ' + t.local.dir : Groups.entryText(t.entry)) : ''}${t.label ? `<b title="Renamed — double-click to change">${esc(t.label)}</b>` : t.local ? '⌨ ' + esc(t.local.label) : esc((t.creds.username || t.entry.username || '') + '@' + t.entry.host)}${!t.local && t.dir ? `<span class="tdir" data-tdir="${t.id}" title="Current folder: ${esc(t.dir)} — click to copy it or open it in Files">&lrm;:${esc(t.dir)}&lrm;</span>` : ''}
+      ${t.bell ? '<span title="🔔 A notice when a long command finishes">🔔</span>' : ''}<span class="x" data-x="${t.id}">✕</span></div>`).join('')
       + (this.tabs.filter(t => !t.local && !t.closed).length > 1 ? '<button class="icon tabs-end xall" data-xall title="Disconnect all — close every SSH terminal (command prompts on this PC stay)" aria-label="Disconnect all">⏏</button>' : '');
     $('#termCount').textContent = this.tabs.filter(t => !t.closed).length || '';
     $('#termAll')?.classList.toggle('on', !!this.all);
@@ -261,9 +266,27 @@ const TermFind = {
   },
   close() { const bar = $('#termFind'); if (bar) bar.hidden = true; Term.active?.term.clearSelection(); Term.active?.term.focus(); },
 };
-function fitActiveTerm() { if (Term.active) requestAnimationFrame(() => (Term.split ? [Term.split.l, Term.split.r] : [Term.active]).forEach(t => t.fit.fit())); }
+function fitActiveTerm() { if (Term.active) requestAnimationFrame(() => (Term.split ? [Term.split.l, Term.split.r] : [Term.active]).filter(t => t && Term.tabs.includes(t)).forEach(t => t.fit.fit())); }
 window.addEventListener('resize', fitActiveTerm);
 $('#termFindBtn').onclick = () => TermFind.open();
+// tabs: double-click renames (empty: back to user@host), drag one onto another to move it there
+Term.renameTab = async t => {
+  const v = await askText('Tab name (empty: back to user@host)', t.label || '', 'Rename');
+  if (v === null) return;
+  t.label = v.trim(); Term.renderTabs();
+};
+{ let dragT = '';
+  $('#termTabs').addEventListener('dragstart', e => { const el = e.target.closest('[data-t]'); if (el) { dragT = el.dataset.t; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-qs-tab', dragT); } });
+  $('#termTabs').addEventListener('dragover', e => { if (dragT && e.target.closest('[data-t]')) e.preventDefault(); });
+  $('#termTabs').addEventListener('drop', e => {
+    const el = e.target.closest('[data-t]'); if (!dragT || !el) return;
+    e.preventDefault();
+    const from = Term.tabs.findIndex(x => x.id === dragT), to = Term.tabs.findIndex(x => x.id === el.dataset.t); dragT = '';
+    if (from < 0 || to < 0 || from === to) return;
+    const [t] = Term.tabs.splice(from, 1); Term.tabs.splice(to, 0, t); Term.renderTabs();
+  });
+  $('#termTabs').addEventListener('dragend', () => { dragT = ''; });
+}
 $('#termAll').onclick = () => Term.setAll(!Term.all);
 $('#termSplit').onclick = () => Term.toggleSplit();
 $('#termTabs').addEventListener('click', e => {
@@ -273,6 +296,8 @@ $('#termTabs').addEventListener('click', e => {
   const x = e.target.closest('[data-x]');
   if (x) return Term.close(Term.tabs.find(t => t.id === x.dataset.x));
   const tab = e.target.closest('[data-t]');
+  // a double-click renames it (the click count, as the first click redraws the tabs)
+  if (tab && e.detail === 2) { const t = Term.tabs.find(x => x.id === tab.dataset.t); return t && Term.renameTab(t); }
   if (tab) Term.activate(Term.tabs.find(t => t.id === tab.dataset.t));
 });
 
@@ -315,7 +340,7 @@ function makePane(root, loader) {
       const { key, dir } = pane.sortBy;
       const col = (k, label, i) => `<span class="${k === key ? 'on' : ''}" data-sort="${k}">${label}${k === key ? (dir < 0 ? ' ▼' : ' ▲') : ''}${i < 3 ? `<i class="fgrip" data-fcol="${i}" title="Drag to resize · double-click: default widths"></i>` : ''}</span>`;
       const head = `<div class="fhead">${col('name', 'Name', 0)}${col('type', 'Type', 1)}${col('size', 'Size', 2)}${col('mtime', 'Modified', 3)}</div>`;
-      $('.listing', root).innerHTML = head + (pane.sorted().map(f => `<div class="frow ${f.dir ? 'dir' : 'file'} ${pane.sel.has(f.name) ? 'sel' : ''}" data-n="${esc(f.name)}">
+      $('.listing', root).innerHTML = head + (pane.sorted().map(f => `<div class="frow ${f.dir ? 'dir' : 'file'} ${pane.sel.has(f.name) ? 'sel' : ''}" data-n="${esc(f.name)}"${pane.dragRows ? ' draggable="true"' : ''}>
         <span class="nm" title="${esc(f.name)}">${esc(f.name)}</span><span class="ty">${esc(fileType(f))}</span><span class="sz">${f.dir ? '' : fmtSize(f.size)}</span><span class="mt">${fmtDateTime(f.mtime)}</span></div>`).join('') || '<div class="empty">Empty folder</div>');
       xferHint();
     },
@@ -408,7 +433,7 @@ Remote.show = t => {
   if (Remote.tab && Remote.tab !== t) Remote.tab.path = Remote.path; // remember where the tab you leave was
   Remote.tab = t; Remote.sid = t.sid; Remote.entry = t.entry;
   Remote.sel.clear();
-  $$('#remotePane [data-needs-conn]').forEach(b => { b.disabled = false; b.title = ''; });
+  $$('#remotePane [data-needs-conn]').forEach(b => { b.disabled = false; b.title = b.dataset.title || ''; });
   $('#sftpLabel').textContent = t.label;
   $('#sftpDisconnect').hidden = false;
   Remote.renderTabs(); Tree.render();
@@ -476,7 +501,7 @@ function disconnectAll() {
 $('#remotePane').addEventListener('click', e => {
   const m = e.target.closest('[data-ftpmore]'); if (!m) return;
   const r = m.getBoundingClientRect(), hidden = a => () => $(`#remotePane [data-act=${a}]`).click();
-  setTimeout(() => Tree.showMenu({ clientX: r.left - 120, clientY: r.bottom }, [['Rename…', hidden('rename')], ['Delete…', hidden('delete')]]));
+  setTimeout(() => Tree.showMenu({ clientX: r.left - 120, clientY: r.bottom }, [['Rename…', hidden('rename')], ['Delete…', hidden('delete')]])); // filesplus.js adds Edit / Copy to another server
 });
 $('#remotePane').addEventListener('click', async e => {
   const a = e.target.closest('[data-act]')?.dataset.act;

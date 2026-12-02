@@ -6,11 +6,37 @@ Only test data is used: the demo's pretend servers, Jira and files.
 """
 import glob, json, os, sys, time, traceback
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
+
+# The fixed pauses (wait_for_timeout) were set for a slow PC; a fast one needs less.
+# UITEST_PAUSE scales every one of them (default 0.5; 1 = as written). Waits for
+# something to appear (wait_for_function / _selector) are not affected.
+PAUSE = float(os.environ.get("UITEST_PAUSE", "0.5"))
+_pause = Page.wait_for_timeout
+Page.wait_for_timeout = lambda self, ms: _pause(self, ms * PAUSE)
 
 URL, SIM = sys.argv[1], sys.argv[2]
 results = []
 
+
+# UITEST_SHARD="2/2": only that part of the checks, in their order (run.sh runs the parts at the same
+# time, each against its own demo). Checks that depend on each other sit next to each other.
+_k, _n = (int(x) for x in os.environ.get("UITEST_SHARD", "1/1").split("/"))
+_total = open(__file__, encoding="utf-8").read().count("\n    @check(")
+SHARD = {"n": 0, "from": (_k - 1) * _total // _n, "to": _k * _total // _n, "cur": 1}
+# Parts of equal time, from how long each check took last time (run.sh keeps dist/uitest-times.json);
+# a new check goes with the one before it.
+try:
+    _times = json.load(open(os.environ.get("UITEST_TIMES", ""), encoding="utf-8")) if _n > 1 else None
+except (OSError, ValueError):
+    _times = None
+PART = {}
+if _times:
+    _sum, _acc = sum(t for _, t in _times) or 1, 0.0
+    for _name, _t in _times:
+        PART[_name] = min(_n, int((_acc + _t / 2) * _n / _sum) + 1); _acc += _t
+TIMES_OUT = []  # [name, seconds] of this run, in order
+JIRA = os.environ.get("UITEST_JIRA", "47990")  # this demo's pretend Jira
 
 BEFORE = []  # run before every check (closes dialogs that open by themselves, e.g. What's new)
 
@@ -25,11 +51,19 @@ def check(name):
         only = [x for x in os.environ.get("UITEST_ONLY", "").split("|") if x]  # UITEST_ONLY="find|thread" runs just those (while working on them)
         if only and not any(x in name for x in only):
             return fn
+        idx = SHARD["n"]; SHARD["n"] += 1
+        if PART:
+            SHARD["cur"] = PART.get(name, SHARD["cur"])
+            if SHARD["cur"] != _k:
+                return fn
+        elif not (SHARD["from"] <= idx < SHARD["to"]):  # another part runs it (run.sh starts the parts at the same time)
+            return fn
         try:
             for f in BEFORE:
                 f()
             fn()
             results.append((name, True, ""))
+            TIMES_OUT.append([name, round(time.time() - t, 1)])
             print(f"  ✓ {name}  ({time.time() - t:.1f}s)")
         except Skip as e:
             print(f"  – {name}: skipped ({e})")
@@ -41,6 +75,10 @@ def check(name):
                 traceback.print_exc()
         return fn
     return wrap
+
+
+def settle_side():  # the left menu slides open / closed: wait until it has (clicks while it slides are ignored)
+    pg.wait_for_function("!document.body.classList.contains('side-anim')", timeout=3000)
 
 
 def expect(cond, what):
@@ -63,7 +101,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 1400, "height": 900}, accept_downloads=True)
     pg = ctx.new_page()
     errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("pageerror", lambda e: errors.append(str(e) + " @ " + " ".join(l.strip() for l in (e.stack or "").split("\n")[1:3])))  # where in the page's code
     native = []  # the browser's own pop-ups ("127.0.0.1 says") — there should be none
     pg.on("dialog", lambda d: (native.append(d.type + ": " + d.message[:80]), d.accept()))
     # QuietSignal's own yes/no box (askYes) replaces the browser's confirm(): OK it like the browser's was,
@@ -272,11 +310,11 @@ with sync_playwright() as p:
         for step, want in (("first", not was), ("second", was)):
             pt = ev(empty)
             expect(pt, f"no empty space found in the menu ({step} double-click)")
-            pg.mouse.dblclick(pt[0], pt[1]); pg.wait_for_timeout(300)
+            pg.mouse.dblclick(pt[0], pt[1]); settle_side()
             expect(ev("document.body.classList.contains('side-collapsed')") == want, f"the {step} double-click didn't toggle the menu")
         # (a page entry is not empty space: clicking the page you are on already toggles the menu, so it's left out here)
         if ev("document.body.classList.contains('side-collapsed')"):
-            pg.click("#sideToggle"); pg.wait_for_timeout(200)  # leave the menu open for the next checks
+            pg.click("#sideToggle"); settle_side()  # leave the menu open for the next checks
 
     @check("Files: columns resize by dragging a heading's edge (kept); a drag doesn't sort")
     def _():
@@ -331,9 +369,9 @@ with sync_playwright() as p:
         pg.click("#sideToggle")
         tr = ev("getComputedStyle(document.querySelector('.side')).transitionProperty")
         expect("width" in tr, f"no slide: transition {tr}")
-        pg.wait_for_timeout(400)
+        settle_side()
         expect(ev("getComputedStyle(document.querySelector('.side')).transitionProperty") in ("all", "none") or not ev("document.body.classList.contains('side-anim')"), "still animating afterwards")
-        pg.click("#sideToggle"); pg.wait_for_timeout(400)
+        pg.click("#sideToggle"); settle_side()
 
     @check("💬 Assistant starts below the search bar and resizes by its left edge (remembered)")
     def _():
@@ -951,9 +989,9 @@ with sync_playwright() as p:
           return ['#sideToggle', '#sidePin'].filter(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.width < 10 || r.right > s.right - 2; }) })()""")
         ev(f"document.documentElement.style.setProperty('--side-w', {old_w!r} || '')")
         expect(not out, f"cut off at the menu's edge: {out}")
-        pg.click("#sideToggle"); pg.wait_for_timeout(300)
+        pg.click("#sideToggle"); settle_side()
         expect(pg.is_visible("#sideToggle"), "» not visible on the rail")
-        pg.click("#sideToggle"); pg.wait_for_timeout(300)
+        pg.click("#sideToggle"); settle_side()
         expect(not ev("document.body.classList.contains('side-collapsed')"), "menu didn't expand again")
 
     @check("Others (default) hides UAT and PROD everywhere — trees, full list, search — until picked at the top")
@@ -1016,7 +1054,7 @@ with sync_playwright() as p:
     def _():
         ev("show('api')"); pg.wait_for_timeout(400)
         ev("Api.edit(Api.blank(), true)")
-        pg.fill("#apiURL", "http://127.0.0.1:47990/rest/api/2/serverInfo")
+        pg.fill("#apiURL", f"http://127.0.0.1:{JIRA}/rest/api/2/serverInfo")
         pg.click("#apiSend")
         pg.wait_for_function("Api.resp && Api.resp.status > 0", timeout=15000)
         pg.wait_for_timeout(300)
@@ -1063,7 +1101,7 @@ with sync_playwright() as p:
     def _():
         if ssh_off():
             raise Skip("SSH is switched off")
-        lab = os.path.join(SIM, "lab")
+        lab = os.path.join(os.environ.get("UITEST_LAB", SIM), "lab")  # the pretend servers' files (shared by the parts of the test)
         for n, v in (("acme-app-01", "1"), ("acme-bat-01", "2")):
             os.makedirs(os.path.join(lab, n, "conf"), exist_ok=True)
             open(os.path.join(lab, n, "conf", "smoke.properties"), "w").write(f"x={v}\npassword=p{v}\n")
@@ -1667,6 +1705,8 @@ with sync_playwright() as p:
             w.close()
         pg.wait_for_timeout(500)
         d = os.path.join(SIM, "data", "reference", "smoke")
+        for x, v in (("A", "2"), ("B", "3")):  # made here too: "compare two folders" may run in the other part
+            os.makedirs(os.path.join(d, x), exist_ok=True); open(os.path.join(d, x, "x.properties"), "w").write(f"a=1\nb={v}\n")
         ev("Compare.st = null; Compare.openFiles(Compare.ref('smoke/A/x.properties'), Compare.ref('smoke/B/x.properties'))")
         pg.wait_for_function("Compare.st && Compare.st.mode === 'file'", timeout=10000)
         with ctx.expect_page(timeout=8000) as pop:
@@ -1936,7 +1976,7 @@ with sync_playwright() as p:
         n = ev("document.querySelectorAll('#view-terminal .tnode.item').length")
         pg.locator(f"#view-terminal .tnode.item[data-id='{e['id']}']").first.dblclick(); pg.wait_for_timeout(1500)
         expect(ev("document.querySelector('#view-terminal .tree-tools input').value") == "", "the filter got text")
-        expect(ev("document.querySelectorAll('#view-terminal .tnode.item').length") == n, "rows disappeared from the tree")
+        expect(ev("document.querySelectorAll('#view-terminal .tnode.item').length") >= n, "rows disappeared from the tree")  # (a connected server may also be listed as open)
         ev("Term.tabs.filter(t => !t.closed).forEach(t => Term.close(t)); EnvSwitch.set('')")
 
     @check("tree like any tree: Rename / Edit first in the menu, Del asks, typing jumps to a name")
@@ -2024,8 +2064,7 @@ with sync_playwright() as p:
         expect(ev(f"document.querySelector('#dupesDlg input[value=\"{a}\"]').checked"), "not keeping the one with the password")
         g.locator("button[data-dp=keep]").click()
         pg.wait_for_function(f"!byId('{b}') && !!byId('{a}')", timeout=8000)
-        pg.wait_for_timeout(900)
-        expect(pg.locator("#dupesDlg .dp-group:has-text('smk-dup-01.example.com')").count() == 0, "group still shown")
+        pg.wait_for_function("![...document.querySelectorAll('#dupesDlg .dp-group')].some(g => g.textContent.includes('smk-dup-01.example.com'))", timeout=5000)  # redrawn a moment later
         ev("document.querySelector('#dupesDlg').close()")
         ev(f"api('DELETE', '/api/entries/{a}')"); ev("poll()")
 
@@ -2114,12 +2153,12 @@ with sync_playwright() as p:
         m = pg.inner_text("#ctxMenu")
         expect("Copy the path" in m and "Open this folder in Files" in m, f"folder menu: {m!r}")
         pg.click("#ctxMenu button:has-text('Open this folder in Files')")
-        pg.wait_for_function(f"Remote.path === {json.dumps(here)}", timeout=15000)
+        pg.wait_for_function(f"Remote.path === {json.dumps(here)}", timeout=30000)
         ev("Remote.disconnect(Remote.tab, true); show('terminal')")
         # lost connection: tries again by itself
         ev("(() => { const t = Term.active; t.dropped = true; t.ws.close(); })()")
-        pg.wait_for_function(f"/reconnecting in 5 s/.test({txt}(Term.active))", timeout=5000)
-        pg.wait_for_function("!Term.active.closed", timeout=15000)
+        pg.wait_for_function(f"/reconnecting in 5 s/.test({txt}(Term.active))", timeout=10000)
+        pg.wait_for_function("!Term.active.closed", timeout=30000)  # 5 s, then a new login (slower while other parts run)
         # a closed-by-you terminal doesn't
         ev("Term.tabs.slice().forEach(t => Term.close(t))")
         # ↑ ↓ history: a setting on the connection, kept on Save (on a connection of its own: Save in the form re-guesses the environment)
@@ -2202,8 +2241,7 @@ with sync_playwright() as p:
         pg.wait_for_function(f"Work.list.find(w => w.id === '{T}')?.due === Work.ymd(new Date())", timeout=5000)
         expect("due today" in pg.inner_text(f"#workList [data-work='{T}']"), "no 'due today' chip")
         expect(any(o["title"] == "📅 SMK due thread" for o in ev("Cal.occurrences(new Date(new Date().setHours(0,0,0,0)), new Date(new Date().setHours(23,59,0,0))).map(o => ({ title: o.title }))")), "not in the calendar")
-        ev("show('dashboard')"); pg.wait_for_timeout(800)
-        expect(pg.locator("#today [data-tneed=due]").count() == 1, "no 📅 tile under Needs you")
+        ev("show('dashboard')"); pg.wait_for_selector("#today [data-tneed=due]", timeout=5000)  # "no 📅 tile under Needs you"
         # 🗓 weekly summary
         ev("(Weekly.open(), 0)"); pg.wait_for_selector("#weeklyDlg[open]")
         wk = pg.input_value("#weeklyText")
@@ -2286,6 +2324,207 @@ with sync_playwright() as p:
         ev(f"Tree.multi.clear(); EnvSwitch.set({json.dumps(envBefore)})")
         ev(f"api('DELETE', '/api/work/{T}').then(() => Work.loadList())")
 
+    @check("more 4: 🔔 notice when done, ↺ reopen, ⏱ idle PROD close, 🔁 repeat, tab colours, 🔎 find files, 🔗 #thread links, 📌 SQL results to a thread")
+    def _():
+        # 🔗 #thread links: # and a word offers threads; the link opens it; the other lists "Mentioned in"
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        A = ev("(async () => { const w = await api('POST', '/api/work', { title: 'SMK target zebra', status: 'doing' }); return w.id; })()")
+        B = ev("(async () => { const w = await api('POST', '/api/work', { title: 'SMK source thread', status: 'doing' }); await Work.loadList(); await Work.open(w.id); return w.id; })()")
+        pg.wait_for_timeout(400)
+        pg.click("#tbox"); pg.keyboard.type("see #zebr"); pg.wait_for_timeout(300)
+        expect("SMK target zebra" in pg.inner_text("#ctxMenu"), f"no suggestion: {pg.inner_text('#ctxMenu')!r}")
+        pg.click("#ctxMenu button:has-text('SMK target zebra')"); pg.wait_for_timeout(200)
+        expect(pg.locator(f"#tbox a[href='#tasks/{A}']").count() == 1, "link not put in")
+        pg.keyboard.press("Enter"); pg.wait_for_timeout(800)
+        pg.click(f"#tposts a[href='#tasks/{A}']"); pg.wait_for_timeout(800)
+        expect(ev("Work.current.id") == A, "the link didn't open the thread")
+        pg.wait_for_function("!document.querySelector('#tMentions').hidden", timeout=5000)
+        expect("SMK source thread" in pg.inner_text("#tMentions"), "no 'Mentioned in'")
+        ev("(() => { const b = document.querySelector('#tbox'); b.textContent = ''; b.focus(); })()"); pg.keyboard.type("AB#12 and #4103"); pg.wait_for_timeout(300)
+        expect(ev("document.querySelector('#ctxMenu').hidden"), "ADO numbers offered threads")
+        ev("document.querySelector('#tbox').textContent = ''; 0")
+        # 📌 SQL results to a thread (a result as the SQL page holds it)
+        ev("window._sqlBefore = SQL.active; SQL.active = { entry: S.allEntries.find(e => e.port === 2222) || S.allEntries[0], result: { columns: ['status', 'n'], rows: [['SETTLED', 12], ['FAILED', null]], row_count: 2 } }; 0")
+        ev("postSQLResult(document.querySelector('#sqlPost')); 0"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('SMK target zebra')"); pg.wait_for_timeout(800)
+        html = ev(f"api('GET', '/api/work/{A}').then(w => w.posts.map(p => p.html || '').join(''))")
+        expect("<table>" in html and "SETTLED" in html and "2 rows" in html, f"SQL post: {html[:300]}")
+        ev("SQL.active = window._sqlBefore; 0")
+        for i in (A, B):
+            ev(f"api('DELETE', '/api/work/{i}')")
+        ev("Work.current = null; Work.loadList()")
+        if ssh_off():
+            raise Skip("SSH is switched off (the rest needs the lab server)")
+        envBefore = ev("EnvSwitch.v")
+        txt = "(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); s += (l.isWrapped ? '' : '\\n') + l.translateToString(true); } return s; })"
+        mk = lambda n, env: ev(f"api('POST', '/api/entries', {{ name: {json.dumps(n)}, host: '127.0.0.1', port: 2222, protocol: 'ssh', username: 'deploy', password: 'Demo#2026', env: {json.dumps(env)} }}).then(r => r.id)")
+        U, P = mk("SMK lab uat", "UAT"), mk("SMK lab prod", "PROD")
+        ev("poll()"); pg.wait_for_function(f"!!byId('{U}') && !!byId('{P}')", timeout=8000)
+        # tab colour by environment; 🔔 a notice when a 5 s+ command finishes
+        ev("show('terminal')"); ev(f"Term.open(byId('{U}'))"); pg.wait_for_function("Term.tabs.some(t => !t.closed)", timeout=15000); pg.wait_for_timeout(1500)
+        expect(pg.locator("#termTabs .tab.env-UAT").count() == 1, "UAT tab not coloured")
+        pg.click("#termBell"); pg.wait_for_timeout(200)
+        expect("🔔" in pg.inner_text("#termTabs .tab.active"), "no 🔔 on the tab")
+        last = ev("api('GET', '/api/notifications?since=0').then(r => r.last)")
+        ev("Term.active.term.focus()"); pg.keyboard.press("Enter"); pg.wait_for_timeout(500)
+        pg.keyboard.type("sleep 6; echo bell-done\n")
+        pg.wait_for_function(f"api('GET', '/api/notifications?since={last}').then(r => r.notices.some(n => n.title.startsWith('✅ Finished on SMK lab uat')))", timeout=20000, polling=1000)
+        # 🔁 repeat: runs by itself, marks what changed
+        pg.click("#termRepeat"); pg.wait_for_selector("#repeatDlg[open]")
+        pg.fill("#rpCmd", "date +%s%N"); ev("document.querySelector('#rpEvery').innerHTML += '<option value=\"1\">1</option>'; document.querySelector('#rpEvery').value = '1'; 0")
+        pg.click("#repeatDlg [data-rp=go]")
+        pg.wait_for_function("/Run [2-9].*changed/.test(document.querySelector('#rpState').textContent)", timeout=15000)
+        expect(pg.locator("#rpOut mark").count() >= 1, "change not marked")
+        pg.click("#repeatDlg [data-rp=close]")
+        # ↺ reopen: close it, Ctrl+Shift+T brings it back
+        ev("Term.tabs.slice().forEach(t => Term.close(t))"); pg.wait_for_timeout(300)
+        expect(ev("TermReopen.list()[0]") == U, "not remembered")
+        ev("document.activeElement?.blur(); document.body.focus(); 0"); pg.keyboard.press("Control+Shift+T")
+        pg.wait_for_function(f"Term.tabs.some(t => t.entry.id === '{U}')", timeout=10000)
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        # ⏱ idle PROD terminal closes (the setting on here only; its clock moved back)
+        ev(f"Term.open(byId('{P}'), {{ confirmed: true }})"); pg.wait_for_function("Term.tabs.some(t => !t.closed)", timeout=15000); pg.wait_for_timeout(800)
+        ev("(() => { window._idle = S.settings.prod_idle_min; S.settings.prod_idle_min = 30; Term.active.lastKey = Date.now() - 31 * 6e4; TermIdle.check(); S.settings.prod_idle_min = window._idle; })()")
+        pg.wait_for_function("Term.active.closed", timeout=5000)
+        expect("closed after 30 minutes without typing" in ev(f"{txt}(Term.active)"), "no reason shown")
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        # 🔎 find files on the server, then show it in Files
+        ev(f"api('POST', '/api/multirun', {{ ids: ['{U}'], command: 'mkdir -p smk-ff && touch smk-ff/smk-find-me.log', timeout: 20 }})")
+        ev(f"Remote.connect(byId('{U}'))"); pg.wait_for_function("!!Remote.sid", timeout=15000); pg.wait_for_timeout(500)
+        pg.click("#findFilesBtn"); pg.wait_for_selector("#findFilesDlg[open]")
+        pg.fill("#ffName", "smk-find"); pg.click("#findFilesDlg [data-ff=go]")
+        pg.wait_for_selector("#findFilesDlg [data-ff=open]", timeout=20000)
+        expect("smk-find-me.log" in pg.inner_text("#findFilesDlg .ff-list"), "not found")
+        pg.click("#findFilesDlg [data-ff=open]"); pg.wait_for_function("Remote.path.endsWith('/smk-ff')", timeout=10000)
+        expect('-mmin -60' in ev("FindFiles.command('/opt', '', 60)") and "-iname '*a b*'" in ev("FindFiles.command('/opt', 'a b', '')"), "find command")
+        ev("Remote.disconnect(Remote.tab, true)")
+        for i in (U, P):
+            ev(f"api('DELETE', '/api/entries/{i}')")
+        ev(f"poll(); EnvSwitch.set({json.dumps(envBefore)})")
+
+    @check("SQL page looks like TOAD: Courier New in the editor and output, Segoe UI / Tahoma in the data grid")
+    def _():
+        ev("show('sql')"); pg.wait_for_timeout(300)
+        ed = ev("getComputedStyle(document.querySelector('.sql-editor .CodeMirror') || document.body).fontFamily")
+        out = ev("getComputedStyle(document.querySelector('#sqlOut')).fontFamily")
+        grid = ev("(() => { const t = document.createElement('table'); t.className = 'grid'; document.body.append(t); const f = getComputedStyle(t).fontFamily; t.remove(); return f; })()")
+        expect(ed.startswith('"Courier New"') and out.startswith('"Courier New"'), f"editor / output font: {ed} / {out}")
+        expect(grid.startswith('"Segoe UI"') and "Tahoma" in grid, f"grid font: {grid}")
+
+    @check("Start in folder: set in Edit connection; Files and the SSH terminal open there")
+    def _():
+        if ssh_off():
+            raise Skip("SSH is switched off")
+        envBefore = ev("EnvSwitch.v")
+        i = ev("api('POST', '/api/entries', { name: 'SMK start dir', host: '127.0.0.1', port: 2222, protocol: 'sftp', username: 'deploy', password: 'Demo#2026', env: 'UAT' }).then(r => r.id)")
+        ev("poll()"); pg.wait_for_function(f"!!byId('{i}')", timeout=8000)
+        out = ev(f"api('POST', '/api/multirun', {{ ids: ['{i}'], command: 'mkdir -p smk-start/in && cd smk-start/in && pwd -P', timeout: 20 }}).then(r => r.results[0].output.trim())")
+        expect(out.startswith("/"), f"lab folder: {out!r}")
+        ev(f"openEntryDialog(byId('{i}'))"); pg.wait_for_timeout(300)
+        expect(pg.is_visible("#entryForm [name=start_dir]"), "no Start in folder field")
+        pg.fill("#entryForm [name=start_dir]", out); pg.click("#entryDlg button[value=save]"); pg.wait_for_timeout(600)
+        expect(ev(f"byId('{i}').extra?.start_dir") == out, "not saved")
+        ev(f"Remote.connect(byId('{i}'))"); pg.wait_for_function("!!Remote.sid", timeout=15000)
+        expect(ev("Remote.path") == out, f"Files opened {ev('Remote.path')!r}, not {out!r}")
+        ev("Remote.disconnect(Remote.tab, true)")
+        ev(f"show('terminal'); Term.open(byId('{i}'))"); pg.wait_for_function("Term.tabs.some(t => !t.closed)", timeout=15000); pg.wait_for_timeout(1500)
+        ev("Term.active.term.focus()"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400); pg.keyboard.type("pwd -P\n"); pg.wait_for_timeout(800)
+        txt = ev("(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); s += (l.isWrapped ? '' : '\\n') + l.translateToString(true); } return s; })(Term.active)")
+        expect(out in txt, "the terminal didn't start there")
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        ev(f"openEntryDialog(byId('{i}')); document.querySelector('#entryForm [name=protocol]').value = 'oracle'; dbFieldsVisible(); 0")
+        expect(not pg.is_visible("#entryForm [name=start_dir]"), "shown for a database")
+        ev("document.querySelector('#entryDlg').close()")
+        ev(f"api('DELETE', '/api/entries/{i}')"); ev(f"poll(); EnvSwitch.set({json.dumps(envBefore)})")
+
+    @check("more 5: SQL TOAD colours, ✨ format, names offered (Ctrl+Space, alias.), grid sort / filter; Files ✎ edit + ⇄ copy between servers; terminal tabs rename / move")
+    def _():
+        # ✨ format
+        f = ev("SqlFormat.format('select a,b from t where x=1 and y between 1 and 2 order by a')")
+        expect(f.startswith("SELECT a,\n    b\nFROM t\nWHERE x = 1\n    AND y BETWEEN 1 AND 2\nORDER BY a"), f"format: {f!r}")
+        # the SQL page with a pretend connection (its names already looked up) and a result
+        ev("""(() => { show('sql'); document.querySelector('#sqlWork').hidden = false; window._sqlA = SQL.active;
+            SQL.active = { sid: 'smk', kind: 'oracle', entry: S.allEntries[0], out: '', cols: {}, acTables: [{ schema: 'PAY', name: 'PAYMENTS', type: 'TABLE' }, { schema: 'PAY', name: 'MERCHANTS', type: 'TABLE' }],
+              acCols: { 'PAY.PAYMENTS': [{ name: 'STATUS', type: 'VARCHAR2(20)' }, { name: 'AMOUNT', type: 'NUMBER(12,2)' }] },
+              result: { columns: ['STATUS', 'AMOUNT'], types: ['VARCHAR2', 'NUMBER'], rows: [['SETTLED', 12], ['FAILED', 100], ['PENDING', 9], ['SETTLED', 40]], row_count: 4 } };
+            SQL.cm.refresh(); })()""")
+        pg.wait_for_timeout(300)
+        # TOAD colours: a keyword is bold blue
+        ev("SQL.cm.setValue('select 1 from dual'); SQL.cm.refresh(); 0"); pg.wait_for_timeout(200)
+        kc = ev("(() => { const k = document.querySelector('.sql-editor .cm-keyword'); return k ? [getComputedStyle(k).color, getComputedStyle(k).fontWeight] : null; })()")
+        expect(kc and kc[0] in ("rgb(0, 0, 255)", "rgb(110, 168, 255)") and int(kc[1]) >= 700, f"keyword colour: {kc}")
+        # names offered: after "p." the columns of PAYMENTS (p is its alias); Enter puts it in
+        ev("SQL.cm.setValue('select p. from payments p'); SQL.cm.setCursor({ line: 0, ch: 9 }); SQL.cm.focus(); 0")
+        ev("(SqlAuto.show(SQL.cm, false), 0)"); pg.wait_for_selector(".sqlac", timeout=3000)
+        expect("STATUS" in pg.inner_text(".sqlac") and "AMOUNT" in pg.inner_text(".sqlac"), f"columns: {pg.inner_text('.sqlac')!r}")
+        pg.keyboard.press("ArrowDown"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+        expect(ev("SQL.cm.getValue()") == "select p.AMOUNT from payments p", f"picked: {ev('SQL.cm.getValue()')!r}")
+        ev("SQL.cm.setValue('select * from pay'); SQL.cm.setCursor({ line: 0, ch: 17 }); 0")
+        ev("(SqlAuto.show(SQL.cm, false), 0)"); pg.wait_for_selector(".sqlac", timeout=3000)
+        expect("PAYMENTS" in pg.inner_text(".sqlac") and "MERCHANTS" not in pg.inner_text(".sqlac"), "tables by what is typed")
+        pg.keyboard.press("Escape"); expect(pg.locator(".sqlac").count() == 0, "Esc didn't close it")
+        # grid: sort by a heading (numbers as numbers), filter by typing
+        ev("SQL.showOut('res'); SQL.renderResult(); 0"); pg.wait_for_timeout(200)
+        pg.click("#sqlRes th[data-sortcol='1']"); pg.wait_for_timeout(100)
+        col = lambda: ev("[...document.querySelectorAll('#sqlGrid tbody tr')].map(r => r.children[2].textContent)")
+        expect(col() == ["9", "12", "40", "100"], f"sorted: {col()}")
+        pg.click("#sqlRes th[data-sortcol='1']"); expect(col()[0] == "100", "not descending")
+        pg.fill("#sqlFilter", "settled"); pg.wait_for_timeout(100)
+        expect(len(col()) == 2 and "2 of 4 rows" in pg.inner_text("#sqlShown"), f"filter: {col()}")
+        ev("SQL.active = window._sqlA; document.querySelector('#sqlWork').hidden = !SQL.active; 0")
+        if ssh_off():
+            raise Skip("SSH is switched off (the rest needs the lab server)")
+        envBefore = ev("EnvSwitch.v")
+        mk = lambda n: ev(f"api('POST', '/api/entries', {{ name: {json.dumps(n)}, host: '127.0.0.1', port: 2222, protocol: 'sftp', username: 'deploy', password: 'Demo#2026', env: 'UAT' }}).then(r => r.id)")
+        A, B = mk("SMK files A"), mk("SMK files B")
+        ev("poll()"); pg.wait_for_function(f"!!byId('{A}') && !!byId('{B}')", timeout=8000)
+        base = ev(f"api('POST', '/api/multirun', {{ ids: ['{A}'], command: 'rm -rf smk-ed smk-ed2; mkdir -p smk-ed smk-ed2 && printf \"port=1\\n\" > smk-ed/app.conf && cd smk-ed && pwd -P', timeout: 20 }}).then(r => r.results[0].output.trim())")
+        ev(f"Remote.connect(byId('{B}'))"); pg.wait_for_function("!!Remote.sid", timeout=15000)
+        ev(f"Remote.load('{base}2')"); pg.wait_for_timeout(400)
+        ev(f"Remote.connect(byId('{A}'))"); pg.wait_for_function(f"Remote.tab?.entry.id === '{A}'", timeout=15000)
+        ev(f"Remote.load('{base}')"); pg.wait_for_selector("#remotePane .frow[data-n='app.conf']", timeout=8000)
+        # ✎ edit: ⋯ → Edit, change, Save → written, old one kept as .bak
+        pg.click("#remotePane .frow[data-n='app.conf']")
+        pg.click("#remotePane [data-ftpmore]"); pg.wait_for_timeout(200)
+        pg.click("#ctxMenu button:has-text('Edit in QuietSignal')"); pg.wait_for_selector("#redDlg[open]")
+        expect(ev("RemoteEdit.cm.getValue()") == "port=1\n", "not the file's text")
+        ev("RemoteEdit.cm.setValue('port=2\\n'); 0"); pg.click("#redDlg [data-red=save]"); pg.wait_for_timeout(800)
+        ev("document.querySelector('#redDlg').close()")
+        got = ev(f"api('POST', '/api/multirun', {{ ids: ['{A}'], command: 'cat {base}/app.conf {base}/app.conf.bak', timeout: 20 }}).then(r => r.results[0].output)")
+        expect(got == "port=2\nport=1\n", f"saved / .bak: {got!r}")
+        # ⇄ drag it onto the other server's tab: copied into the folder that tab is in
+        pg.click("#remotePane .frow[data-n='app.conf']")
+        tabB = ev(f"Remote.tabs.findIndex(t => t.entry.id === '{B}')")
+        pg.drag_and_drop("#remotePane .frow[data-n='app.conf']", f"#ftpTabs [data-ftab='{tabB}']"); pg.wait_for_timeout(1200)
+        got = ev(f"api('POST', '/api/multirun', {{ ids: ['{A}'], command: 'cat {base}2/app.conf', timeout: 20 }}).then(r => r.results[0].output)")
+        expect(got == "port=2\n", f"copied: {got!r}")
+        ev("Remote.tabs.slice().forEach(t => Remote.disconnect(t, true))")
+        # terminal tabs: double-click renames, drag moves
+        ev(f"show('terminal'); Term.open(byId('{A}')); Term.open(byId('{B}'))"); pg.wait_for_function("Term.tabs.filter(t => !t.closed).length >= 2", timeout=15000)
+        ids = ev("Term.tabs.map(t => t.id)")
+        pg.dblclick(f"#termTabs [data-t='{ids[0]}']"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.keyboard.type("batch tail"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+        expect("batch tail" in pg.inner_text(f"#termTabs [data-t='{ids[0]}']"), "tab not renamed")
+        pg.drag_and_drop(f"#termTabs [data-t='{ids[0]}']", f"#termTabs [data-t='{ids[1]}']"); pg.wait_for_timeout(200)
+        expect(ev("Term.tabs.map(t => t.id)") == [ids[1], ids[0]], f"not moved: {ev('Term.tabs.map(t => t.id)')}")
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        for i in (A, B):
+            ev(f"api('DELETE', '/api/entries/{i}')")
+        ev(f"poll(); EnvSwitch.set({json.dumps(envBefore)})")
+
+    @check("Windows 7 browsers (no CSS color-mix): the colours are worked out and added — a selected file shows selected")
+    def _():
+        out = ev("""ColorMixFix.build(`.frow.sel { background: color-mix(in srgb, #0078d7 22%, transparent); outline: 1px solid color-mix(in srgb, var(--x) 50%, white); color: red; }
+            @media (prefers-color-scheme: dark) { .tli.msel { background: color-mix(in srgb, #ffffff 10%, transparent) } }
+            @media (max-width: 800px) { .a { border-color: color-mix(in srgb, red 50%, blue) } } .plain { color: blue }`, v => v.replace('var(--x)', '#000000'))""")
+        expect(".frow.sel { background: rgba(0, 120, 215, 0.22); outline: 1px solid rgba(128, 128, 128, 1) }" in out, f"mix: {out!r}")
+        expect(':root[data-theme="dark"] .tli.msel { background: rgba(255, 255, 255, 0.1) }' in out, "dark rule not scoped like Theme")
+        expect("@media (max-width: 800px) { .a { border-color: rgba(128, 0, 128, 1) } }" in out and ".plain" not in out, f"media / plain: {out!r}")
+        # run on the real style sheet (here forced; a Windows 7 browser does it by itself): the Files selection has a colour
+        ev("ColorMixFix.run(true)"); pg.wait_for_function("(document.getElementById('colorMixFix')?.textContent || '').includes('#view-files .frow.sel')", timeout=5000)
+        expect(ev("ColorMixFix.needed()") is False, "this browser knows color-mix: nothing should be needed")
+        ev("document.getElementById('colorMixFix').remove(); 0")
+
     @check("the version in the title bar")
     def _():
         # set and read at once: the 2.5 s refresh puts the real version ("dev") back
@@ -2365,8 +2604,7 @@ with sync_playwright() as p:
         expect(ev("!!Incident.cur()") and pg.locator("#taskMain .incbar.on").count() == 1, "incident didn't start")
         ev("Incident.note('🔌 Connected to <b>smoke</b>')"); pg.wait_for_timeout(1200)
         expect("Connected to smoke" in pg.inner_text("#tposts"), "not on the timeline")
-        ev("show('dashboard')"); pg.wait_for_timeout(500)
-        expect(pg.locator("#today [data-inc=go]").count() == 1, "no 🚨 tile on the dashboard")
+        ev("show('dashboard')"); pg.wait_for_selector("#today [data-inc=go]", timeout=5000)  # else "no 🚨 tile on the dashboard"
         ev("show('tasks'); Work.open(Incident.cur().id)"); pg.wait_for_timeout(800)
         pg.click("#taskMain [data-inc=add]"); pg.wait_for_selector("dialog.askbox[open]")  # 📝 a line of your own, with the time
         pg.keyboard.type("Called the DBA"); pg.keyboard.press("Enter"); pg.wait_for_timeout(1200)
@@ -2423,8 +2661,10 @@ with sync_playwright() as p:
             ev(f"Work.open('{tid}')"); pg.wait_for_timeout(600)
             expect(pg.locator("#taskMain .tprs .tpr").count() >= 1, "no pull requests under the thread header")
         # Azure DevOps: Resolved → ✓ Close it (state changed here only); ⑂ Branch
-        ev("show('ado'); const it = Ado.items.find(x => x.id === 4101); it._was = it.state; it.state = 'Resolved'; Ado.sel = 'i:4101'; Ado.render(); 0"); pg.wait_for_timeout(1200)
-        expect(pg.locator("#adoDetail [data-aa=close]").count() == 1, "no ✓ Close it on a Resolved item")
+        ev("Ado.items.some(x => x.id === 4101) ? 0 : api('POST', '/api/ado/mine').then(() => Ado.load())")  # my work items (another check may not have added them in this part)
+        pg.wait_for_function("Ado.items.some(x => x.id === 4101)", timeout=10000)
+        ev("(async () => { show('ado'); await Ado.load(); const it = Ado.items.find(x => x.id === 4101); it._was = it.state; it.state = 'Resolved'; Ado.sel = 'i:4101'; Ado.render(); })()")  # after the page's own reload
+        pg.wait_for_selector("#adoDetail [data-aa=close]", timeout=8000)  # once its states have loaded — else "no ✓ Close it on a Resolved item"
         ev("(() => { const it = Ado.items.find(x => x.id === 4101); it.state = it._was; delete it._was; Ado.render(); })()")
         pg.click("#adoDetail [data-aa=branch]"); pg.wait_for_timeout(300)
         m = pg.inner_text("#ctxMenu")
@@ -2653,5 +2893,7 @@ with sync_playwright() as p:
     b.close()
 
 failed = [r for r in results if not r[1]]
+if os.environ.get("UITEST_TIMES_OUT"):
+    json.dump(TIMES_OUT, open(os.environ["UITEST_TIMES_OUT"], "w", encoding="utf-8"))
 print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

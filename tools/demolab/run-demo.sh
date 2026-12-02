@@ -6,8 +6,11 @@
 #   tools/demolab/run-demo.sh reset    stop and delete the demo data
 set -e
 cd "$(dirname "$0")/../.."
-SIM="$PWD/dist/sim"
-PORT=47950
+# SIM / PORT / JIRA_PORT / LAB=0 let the browser test run a second demo next to this one
+# (its own data and pretend Jira; the pretend SSH servers are shared).
+SIM="${SIM:-$PWD/dist/sim}"
+PORT="${PORT:-47950}"
+JIRA_PORT="${JIRA_PORT:-47990}"; export JIRA_PORT
 export PATH="$HOME/sdk/go/bin:$PATH"
 
 stop() {
@@ -28,12 +31,12 @@ case "$1" in
 esac
 stop
 mkdir -p "$SIM"
-go build -o "$SIM/workhub" . && go build -o "$SIM/demolab" ./tools/demolab
+[ -n "$PREBUILT" ] && cp "$PREBUILT/workhub" "$PREBUILT/demolab" "$SIM/" || { go build -o "$SIM/workhub" . && go build -o "$SIM/demolab" ./tools/demolab; }
 fresh=0; [ -d "$SIM/data" ] || fresh=1
 [ $fresh = 1 ] && python3 tools/demolab/seed.py home "$SIM"
 
-"$SIM/demolab" -dir "$SIM/lab" > "$SIM/demolab.log" 2>&1 & echo $! > "$SIM/demolab.pid"
-python3 tools/demolab/fake_jira.py 47990 > "$SIM/jira.log" 2>&1 & echo $! > "$SIM/jira.pid"
+[ "${LAB:-1}" = 1 ] && { "$SIM/demolab" -dir "$SIM/lab" > "$SIM/demolab.log" 2>&1 & echo $! > "$SIM/demolab.pid"; }
+python3 tools/demolab/fake_jira.py "$JIRA_PORT" > "$SIM/jira.log" 2>&1 & echo $! > "$SIM/jira.pid"
 HOME="$SIM/home" "$SIM/workhub" -data "$SIM/data" -port $PORT -no-browser > "$SIM/workhub.log" 2>&1 & echo $! > "$SIM/workhub.pid"
 for i in $(seq 1 100); do grep -q "Open:" "$SIM/workhub.log" 2>/dev/null && break; sleep 0.1; done
 URL=$(grep -o 'http://[^ ]*' "$SIM/workhub.log" | head -1)

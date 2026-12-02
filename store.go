@@ -117,6 +117,7 @@ type Settings struct {
 	PwMaxDays        int              `json:"pw_max_days,omitempty"`      // 🔑 a password older than this is flagged (0: 90 days)
 	CmdHistoryOn     bool             `json:"cmd_history_on,omitempty"`   // 🕘 keep the commands typed in SSH terminals (off unless ticked)
 	ServerFacts      bool             `json:"server_facts,omitempty"`     // 🖥 read OS / uptime / disk when connecting (off unless ticked; never PROD)
+	ProdIdleMin      int              `json:"prod_idle_min,omitempty"`    // ⏱ close a PROD terminal after this many minutes without typing (0: never)
 	NoBrowserSync    bool             `json:"no_browser_sync"`
 	Repos            []string         `json:"repos"`
 	Groups           []Group          `json:"groups"`

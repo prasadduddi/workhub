@@ -79,6 +79,15 @@ Work items as documents + Word copies
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
   [ ] Trees on Windows: Ctrl+click / Shift+click / Ctrl+A select several; right-click them -> run command, find in logs, move, delete (Del asks for all); drag several onto a folder; F2 renames in the row (Enter / Esc)
+  [ ] Windows 7 (Chrome / Edge 109): Files -> click a file: it shows selected (blue); tree / thread selections and badges show their colours too
+  [ ] SQL on a real Oracle: Ctrl+Space offers your tables; "p." after FROM payments p offers its columns; ✨ Format keeps the statement working
+  [ ] ✎ Edit a real config file over SFTP and FTP: saved; .bak next to it; PROD asks
+  [ ] ⇄ Copy a folder from UAT to PROD over SFTP (PROD asks) and over FTP
+  [ ] FTP on a real server: Edit connection -> Start in folder /some/dir -> Files opens there; a wrong folder falls back to the last one / home; imported FileZilla site opens in its default remote directory
+  [ ] SQL page on Windows: the editor in Courier New and the results grid in Segoe UI look like TOAD; A- / A+ still change the size
+  [ ] Desktop: 🔔 on a terminal, run a 10 s command, switch to another program -> a Windows notification; clicking it brings QuietSignal to that tab
+  [ ] ⏱ Settings -> Close idle PROD terminals after 15 minutes: a real PROD terminal left alone closes with the reason; Enter reconnects (asks for PROD as usual?)
+  [ ] 🔎 Find files on a real server with many files: fast enough; AIX (find has no -iname: falls back to the name as typed, case-sensitive)
   [ ] Import on Windows: MobaXterm (installed and portable), SecureCRT Sessions folder, WinSCP.ini (WinSCP set to keep its settings in an INI file) — hosts, users, folders right; WinSCP passwords work
   [ ] 🕘 history on a real ksh / bash server: sudo password prompt not kept; commands edited with arrows / Tab kept as run
   [ ] 🖥 server facts on a real Linux and an AIX server (AIX: no nproc / free — shown without them)

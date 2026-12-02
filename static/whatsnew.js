@@ -4,6 +4,23 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.9', title: 'A notice when a command finishes, reopen closed terminals, #thread links', items: [
+    ['🔔', 'Tell me when it’s done', '🔔 above the terminal: when a command that runs 5 s or more finishes (the prompt is back), a notice “Finished on pay-app-01” — a Windows notification on Desktop. Click it to go to that terminal.', 'terminal'],
+    ['↺', 'Reopen a closed terminal', 'Ctrl+Shift+T reopens the last terminal you closed, in the folder it was in; 🗂 → Recently closed lists the last ten.', 'terminal'],
+    ['⏱', 'Idle PROD terminals close', '⚙ Settings → Connections → Close idle PROD terminals (off unless chosen): no typing for 15 / 30 / 60 minutes and it disconnects, saying why. Enter reconnects.', 'terminal'],
+    ['🔁', 'Repeat a command', '🔁 above the terminal: run a command every 5 s – 1 min on that server (like watch, also where watch isn’t installed); lines that changed are marked. PROD asks once.', 'terminal'],
+    ['🎨', 'Tabs coloured by environment', 'PROD red as before; UAT orange, DEV green, TEST / SIT blue, STAGE purple, DR grey — a line along the top of the tab.', 'terminal'],
+    ['🔎', 'Find files on the server', 'Files page → 🔎 Find: by name and / or changed in the last hour / day / week, under the folder you are in. 📂 Show opens its folder with it selected.', 'files'],
+    ['🔗', '#thread links', 'In a message, type # and part of a thread’s name: pick it to put a link. The link opens that thread, and it shows “🔗 Mentioned in …”. (#4103 and AB#12 stay Azure DevOps numbers.)', 'tasks'],
+    ['🪟', 'Windows 7: selections show again', 'On Windows 7 (Chrome / Edge 109) a selected file in Files — and other highlights — didn’t show, because that browser doesn’t know a colour feature QuietSignal uses. QuietSignal now works those colours out itself there.', 'files'],
+    ['🗄', 'SQL like TOAD: colours, names, Format', 'Keywords bold blue, strings red, comments green. Ctrl+Space (and typing “alias.”) offers table and column names. ✨ Format or Ctrl+Shift+F lays the SQL out. Click a results heading to sort; type in Filter rows to narrow them.', 'sql'],
+    ['✎', 'Edit a file on the server', 'Files → select a text file → ⋯ → ✎ Edit in QuietSignal: Save writes it back and keeps the old one as .bak. PROD asks first.', 'files'],
+    ['⇄', 'Copy between servers', 'Open two servers in Files, then drag files onto the other server’s tab (or ⋯ → Copy to another server): copied into the folder that tab is in. PROD asks first.', 'files'],
+    ['🏷', 'Rename and move terminal tabs', 'Double-click a terminal tab to name it (“batch tail”); drag tabs to put them in another order.', 'terminal'],
+    ['📂', 'Start in folder', 'Edit connection → Start in folder (e.g. /data/inbound): Files (FTP / SFTP), the SSH terminal and Open in FileZilla start there. Empty: the folder you used last time. Sites imported from FileZilla bring their default remote folder.', 'files'],
+    ['🗄', 'The SQL page looks like TOAD', 'Courier New in the SQL editor and output (as TOAD for Oracle), and a plain Segoe UI / Tahoma font in the results grid, easier to read across many columns. A− / A+ still change the size.', 'sql'],
+    ['📌', 'SQL results to a thread', 'SQL page → 📌 To a thread: the results as a table (the first 100 rows) in a thread you pick.', 'sql'],
+  ] },
   { v: '1.26.8', title: 'Checklists you tick, output to a thread, your command history', items: [
     ['☑', 'Checklists you can tick', 'In a thread, list items starting with ☐ (or [ ]) are boxes: click to tick. “2 of 7 done” shows above the list. The thread templates’ checklists work this way.', 'tasks'],
     ['📌', 'Terminal output to a thread', '📌 above the terminal posts the selected output (or what is on screen) to a thread you pick — passwords hidden there.', 'terminal'],

@@ -17,6 +17,7 @@ import (
 // TestPostgresQueryWindow runs the SQL page's API against a real, temporary
 // PostgreSQL server. Skipped with -short (it downloads PostgreSQL once).
 func TestPostgresQueryWindow(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	if testing.Short() {
 		t.Skip("needs a temporary PostgreSQL server")
 	}
@@ -108,6 +109,7 @@ func ptr(s string) *string { return &s }
 // TestPostgresTree checks the SQL page's object tree and DDL against a real,
 // temporary PostgreSQL server.
 func TestPostgresTree(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	if testing.Short() {
 		t.Skip("needs a temporary PostgreSQL server")
 	}

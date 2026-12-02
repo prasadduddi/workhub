@@ -10,6 +10,7 @@ import (
 )
 
 func TestPINLock(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	a := &App{lockPath: filepath.Join(t.TempDir(), "pin-lock.json")}
 	if _, err := a.setPIN("12a4", 10, ""); err == nil {
 		t.Fatal("letters accepted in a PIN")

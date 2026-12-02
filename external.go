@@ -171,8 +171,8 @@ func filezillaArgs(e Entry) []string {
 			u.User = url.User(e.Username)
 		}
 	}
-	if e.LastDir != "" {
-		u.Path = e.LastDir
+	if dir := orDefault(strings.TrimSpace(e.Extra["start_dir"]), e.LastDir); dir != "" {
+		u.Path = dir
 	}
 	return []string{u.String()}
 }

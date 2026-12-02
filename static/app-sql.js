@@ -237,9 +237,25 @@ const SQL = {
   renderResult() {
     const r = this.active?.result, el = $('#sqlRes');
     if (!r) { el.innerHTML = '<div class="empty">Run a query to see results.</div>'; return; }
+    const t = this.active;
+    if (t.viewOf !== r) { t.viewOf = r; t.sortCol = -1; t.sortDir = 1; t.filter = ''; } // a new result: as it came
+    el.innerHTML = `<div class="sqlgridbar"><input id="sqlFilter" type="search" placeholder="Filter rows… (any column)" value="${esc(t.filter)}" autocomplete="off"><span id="sqlShown" class="muted tiny"></span><span class="muted tiny">Click a heading to sort</span></div><div id="sqlGrid"></div>`;
+    this.renderGrid();
+  },
+  // the rows shown: filtered (any cell contains the text) and sorted by a heading (numbers as numbers); # stays the row's number
+  renderGrid() {
+    const t = this.active, r = t?.result, el = $('#sqlGrid'); if (!r || !el) return;
     const isNum = (r.types || []).map(ty => /NUMBER|NUMERIC|INT|DECIMAL|FLOAT|DOUBLE|REAL|MONEY/i.test(ty || ''));
-    el.innerHTML = `<table class="grid"><thead><tr><th class="rn">#</th>${r.columns.map((c, i) => `<th>${esc(c)}<small>${esc((r.types || [])[i] || '')}</small></th>`).join('')}</tr></thead><tbody>` +
-      r.rows.map((row, ri) => `<tr><td class="rn">${ri + 1}</td>${row.map((v, ci) => v === null ? '<td class="null">(null)</td>' : `<td class="${isNum[ci] ? 'num' : ''}" title="${esc(String(v).slice(0, 500))}">${esc(String(v).slice(0, 2000))}</td>`).join('')}</tr>`).join('') +
+    const q = (t.filter || '').toLowerCase();
+    let rows = r.rows.map((row, i) => [row, i]);
+    if (q) rows = rows.filter(([row]) => row.some(v => v !== null && String(v).toLowerCase().includes(q)));
+    if (t.sortCol >= 0) {
+      const c = t.sortCol, num = isNum[c];
+      rows.sort(([a], [b]) => { const x = a[c], y = b[c]; if (x === null || y === null) return (x === null) - (y === null); return (num ? Number(x) - Number(y) : String(x).localeCompare(String(y), undefined, { numeric: true })) * t.sortDir; });
+    }
+    $('#sqlShown').textContent = q ? `${rows.length} of ${r.rows.length} rows` : '';
+    el.innerHTML = `<table class="grid"><thead><tr><th class="rn">#</th>${r.columns.map((c, i) => `<th data-sortcol="${i}" title="Click to sort">${esc(c)}${t.sortCol === i ? (t.sortDir > 0 ? ' ▲' : ' ▼') : ''}<small>${esc((r.types || [])[i] || '')}</small></th>`).join('')}</tr></thead><tbody>` +
+      rows.map(([row, ri]) => `<tr><td class="rn">${ri + 1}</td>${row.map((v, ci) => v === null ? '<td class="null">(null)</td>' : `<td class="${isNum[ci] ? 'num' : ''}" title="${esc(String(v).slice(0, 500))}">${esc(String(v).slice(0, 2000))}</td>`).join('')}</tr>`).join('') +
       '</tbody></table>' + (r.rows.length ? '' : '<div class="empty">No rows.</div>');
   },
 
@@ -557,6 +573,22 @@ function resultAs(sep) {
   const cell = v => v === null ? '' : sep === ',' && /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v).replace(/[\t\n\r]/g, ' ');
   return [r.columns.map(cell).join(sep), ...r.rows.map(row => row.map(cell).join(sep))].join('\r\n');
 }
+// 📌 the results to a thread, as a table (the first 100 rows)
+async function postSQLResult(btn) {
+  const r = SQL.active?.result; if (!r) return toast('No results', true);
+  const rows = r.rows.slice(0, 100), cell = v => v === null ? '<i>null</i>' : esc(String(v));
+  const html = `<p>🗄 <b>${esc(rowName(SQL.active.entry))}</b> — ${r.rows.length} row${r.rows.length === 1 ? '' : 's'}${r.rows.length > 100 ? ' (the first 100 here)' : ''}</p><table><tr>${r.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map(row => `<tr>${row.map(v => `<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+  if (!Work.list.length) await Work.loadList();
+  Work.pick({ target: btn }, async (id, title) => { try { await Work.post('note', { html }, id); toast(`📌 Posted ${rows.length} row${rows.length === 1 ? '' : 's'} to “${title}”`); } catch (err) { toast(err.message, true); } });
+}
+$('#sqlPost').onclick = e => postSQLResult(e.currentTarget);
+$('#sqlRes').addEventListener('click', e => { // sort: ▲, ▼, then as it came
+  const h = e.target.closest('[data-sortcol]'); const t = SQL.active; if (!h || !t) return;
+  const c = +h.dataset.sortcol;
+  if (t.sortCol !== c) { t.sortCol = c; t.sortDir = 1; } else if (t.sortDir > 0) t.sortDir = -1; else t.sortCol = -1;
+  SQL.renderGrid();
+});
+$('#sqlRes').addEventListener('input', e => { if (e.target.id === 'sqlFilter' && SQL.active) { SQL.active.filter = e.target.value; SQL.renderGrid(); } });
 $('#sqlCopy').onclick = () => SQL.active?.result ? copyText(resultAs('\t'), `Copied ${SQL.active.result.row_count} row(s) — paste into Excel`) : toast('No results', true);
 $('#sqlCsv').onclick = () => {
   if (!SQL.active?.result) return toast('No results', true);

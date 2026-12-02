@@ -668,6 +668,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/sftp/upload", a.handleSFTPUpload)
 	mux.HandleFunc("POST /api/sftp/op", a.handleSFTPOp)
 	mux.HandleFunc("POST /api/sftp/transfer", a.handleSFTPTransfer)
+	mux.HandleFunc("GET /api/sftp/text", a.handleSFTPTextGet)
+	mux.HandleFunc("POST /api/sftp/text", a.handleSFTPTextPut)
+	mux.HandleFunc("POST /api/sftp/copy", a.handleSFTPCopy)
 	mux.HandleFunc("GET /api/sessionlogs", a.handleSessionLogs)
 	mux.HandleFunc("POST /api/sessionlogs/open", a.handleSessionLogOpen)
 	mux.HandleFunc("POST /api/review", a.handleReview) // fetches the PR read-only; nothing is sent
@@ -744,6 +747,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/work/{id}/merge", a.handleWorkMerge)
 	mux.HandleFunc("POST /api/work/{id}/snooze", a.handleWorkSnooze)
 	mux.HandleFunc("POST /api/work/{id}/due", a.handleWorkDue)
+	mux.HandleFunc("GET /api/work/{id}/mentions", a.handleWorkMentions)
+	mux.HandleFunc("POST /api/notify", a.handlePageNotify)
 	mux.HandleFunc("GET /api/cmdhist", a.handleCmdHistGet)
 	mux.HandleFunc("POST /api/cmdhist", a.handleCmdHistAdd)
 	mux.HandleFunc("DELETE /api/cmdhist", a.handleCmdHistClear)

@@ -63,6 +63,7 @@ func fakeMicrosoft(t *testing.T) (*httptest.Server, *sync.Map) {
 }
 
 func TestTeamsConnection(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	srv, seen := fakeMicrosoft(t)
 	defer srv.Close()
 	oldLogin, oldGraph, oldHTTP := teamsLogin, teamsGraph, teamsHTTP

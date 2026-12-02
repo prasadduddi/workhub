@@ -46,9 +46,16 @@ copied text, and more. One Go program serves a local web UI.
 
 - **Go is at `~/sdk/go/bin` and is not on PATH**: start commands with `export PATH=$HOME/sdk/go/bin:$PATH`.
 - **There is no Node / npm.** JavaScript is checked by the browser test (and a syntax check in Chromium).
-- `go vet ./... && go test -count=1 ./...` — Go tests.
-- `tools/uitest/run.sh` — builds a fresh demo and runs every browser check (about 3 minutes; must end
-  `N passed, 0 failed`). Set up once with `tools/uitest/setup.sh`.
+- **`tools/check.sh` — everything before a release, at the same time** (about 1½ minutes): go vet, both Windows
+  builds, the Go tests and the browser test; prints each one's time and ends `OK` or `FAILED` (logs in `dist/check/`).
+  The known local Go failures below don't count as failures there.
+- `go vet ./... && go test -count=1 ./...` — Go tests (the slow ones that share nothing run with `t.Parallel()`).
+- `tools/uitest/run.sh` — builds fresh demos and runs every browser check (must end `N passed, 0 failed`). Set up
+  once with `tools/uitest/setup.sh`. The checks run in 4 parts at once (`UITEST_SHARDS`), each against its own demo
+  (own data, port 4795x and pretend Jira 4799x; the pretend SSH servers are shared), split by how long each took last
+  time (`dist/uitest-times.json`). `UITEST_ONLY="name|name"` runs a few; `UITEST_PAUSE` scales the fixed pauses
+  (default 0.5, `1` = as written). A check must set up what it needs itself — it may run in another part than the
+  checks before it — and should wait for what it checks (`wait_for_function` / `wait_for_selector`), not a pause.
 - `tools/demolab/run-demo.sh` — start the demo (`reset` first for fresh data, `stop` to stop). The URL with the
   sign-in token is printed and in `dist/sim/workhub.log`.
 - `GOOS=windows GOARCH=amd64 go build -tags desktop -o /dev/null .` and the same without `-tags desktop` —

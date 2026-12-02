@@ -103,3 +103,17 @@ func TestDueAndPasswordChanged(t *testing.T) {
 		t.Fatal("a new password didn't move the time")
 	}
 }
+
+// 🔗 a thread linked from another one lists it under "Mentioned in".
+func TestMentions(t *testing.T) {
+	s, _ := OpenStore(t.TempDir())
+	a := s.SaveWorkItem(WorkItem{Title: "PAY-1 refunds"})
+	b := s.SaveWorkItem(WorkItem{Title: "Release 4.2"})
+	_, _ = s.AddPost(b.ID, Post{Kind: "note", HTML: `<p>see <a href="#tasks/` + a.ID + `">#PAY-1 refunds</a></p>`})
+	if m := s.Mentions(a.ID); len(m) != 1 || m[0]["id"] != b.ID {
+		t.Fatalf("mentions: %v", m)
+	}
+	if m := s.Mentions(b.ID); len(m) != 0 {
+		t.Fatalf("b: %v", m)
+	}
+}

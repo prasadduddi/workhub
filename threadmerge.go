@@ -172,3 +172,39 @@ func (a *App) handleWorkSnooze(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
+
+// Mentions: the threads with a message linking to this one (🔗 #thread links: …#tasks/<id>).
+func (s *Store) Mentions(id string) []map[string]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []map[string]string{}
+	ref := "#tasks/" + id
+	for _, w := range s.st.WorkItems {
+		if w.ID == id {
+			continue
+		}
+		for _, p := range w.Posts {
+			if strings.Contains(p.HTML, ref) {
+				out = append(out, map[string]string{"id": w.ID, "title": w.Title})
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (a *App) handleWorkMentions(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, a.store.Mentions(r.PathValue("id")))
+}
+
+// POST /api/notify: a notice raised by the page (🔔 a command finished in a terminal),
+// so it also shows as a Windows notification in the Desktop version.
+func (a *App) handlePageNotify(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Title, Body, View, Ref string }
+	if err := readJSON(r, &in); err != nil || strings.TrimSpace(in.Title) == "" {
+		writeErr(w, 400, errors.New("a title is needed"))
+		return
+	}
+	a.notify("terminal", in.Title, in.Body, orDefault(in.View, "terminal"), in.Ref)
+	writeJSON(w, map[string]bool{"ok": true})
+}

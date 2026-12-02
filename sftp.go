@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -80,12 +81,7 @@ func (a *App) handleSFTPOpen(w http.ResponseWriter, r *http.Request) {
 		a.store.SetCredentials(e.ID, in.Username, in.Password)
 	}
 	a.store.Touch(e.ID)
-	home := rfs.Home()
-	if e.LastDir != "" {
-		if isDir, _, err := rfs.Stat(e.LastDir); err == nil && isDir {
-			home = e.LastDir
-		}
-	}
+	home := startFolder(e, rfs.Home(), func(p string) bool { isDir, _, err := rfs.Stat(p); return err == nil && isDir })
 	sid := randomHex(8)
 	a.sftp.mu.Lock()
 	a.sftp.m[sid] = &sftpSess{fs: rfs, entry: e}
@@ -95,6 +91,18 @@ func (a *App) handleSFTPOpen(w http.ResponseWriter, r *http.Request) {
 		proto = orDefault(e.Protocol, "ftp")
 	}
 	writeJSON(w, map[string]string{"sid": sid, "home": home, "protocol": proto})
+}
+
+// startFolder: where Files opens — the connection's "Start in folder" (Edit connection,
+// or FileZilla's default remote directory when imported), else the last folder used,
+// else the server's home; a folder that isn't there (any more) is skipped.
+func startFolder(e Entry, home string, isDir func(string) bool) string {
+	for _, p := range []string{strings.TrimSpace(e.Extra["start_dir"]), e.LastDir} {
+		if p != "" && isDir(p) {
+			return p
+		}
+	}
+	return home
 }
 
 func (a *App) handleSFTPClose(w http.ResponseWriter, r *http.Request) {

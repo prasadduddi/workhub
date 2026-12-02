@@ -239,6 +239,7 @@ const Notices = {
     }
   },
   open(n) {
+    if (n.kind === 'terminal' && n.ref) { show('terminal'); const t = Term.tabs.find(x => x.id === n.ref); if (t) return Term.activate(t); }
     if (n.kind === 'reminder' && n.ref) { const [t, p] = n.ref.split('/'); return Work.open(t, p); }
     if (n.kind === 'jira' && n.ref) { show('jira'); Jira.sel = 'i:' + n.ref; return Jira.render(); }
     if (n.kind === 'ado' && n.ref) { show('ado'); Ado.sel = 'i:' + n.ref; return Ado.load(); }

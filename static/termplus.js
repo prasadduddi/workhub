@@ -55,7 +55,8 @@ const TermSets = {
   menu(btn) {
     const r = btn.getBoundingClientRect(), open = [...new Set(Term.tabs.filter(t => !t.local).map(t => t.entry.id))].filter(byId);
     Tree.showMenu({ clientX: r.left, clientY: r.bottom + 4 }, ['#Sets of terminals', ...this.list().map(s => [`▶ ${s.name} (${s.ids.length})`, () => this.open(s)]),
-      ...(this.list().length ? [] : [['No sets yet — open the servers, then save them as a set', null]]), '-',
+      ...(this.list().length ? [] : [['No sets yet — open the servers, then save them as a set', null]]),
+      ...(TermReopen.items().length ? ['-', ['↺ Recently closed (Ctrl+Shift+T)', null, TermReopen.items()]] : []), '-',
       [`💾 Save the ${open.length || ''} open terminal${open.length === 1 ? '' : 's'} as a set…`, open.length ? () => this.save(open) : null],
       ...(this.list().length ? [['Remove a set', null, this.list().map((s, i) => [s.name, async () => { if (await askYes(`Remove the set “${s.name}”? (The connections stay.)`)) await saveSettings({ term_sets: this.list().filter((_, j) => j !== i) }); }])]] : [])]);
   },
@@ -203,4 +204,152 @@ document.addEventListener('click', e => {
   if (b.id === 'termPost') TermPost.post(b);
   if (b.id === 'termMark') termMark();
   if (b.id === 'termHist') CmdHist.open();
+});
+
+// ---- 🔔 tell me when it's done: after Enter, when the output stops and a prompt is back (5 s or longer) ----
+const TermBell = {
+  toggle() {
+    const t = Term.active; if (!t) return toast('Open a terminal first', true);
+    t.bell = !t.bell; Term.renderTabs();
+    toast(t.bell ? `🔔 On for ${t.local ? 'this command prompt' : rowName(t.entry)}: a notice when a command that runs 5 s or more finishes` : '🔔 Off for this terminal');
+  },
+  started(t) {
+    if (!t.bell) return;
+    const line = typeof CmdHist !== 'undefined' ? CmdHist.screenLine(t) : '';
+    t.bellRun = { at: Date.now(), cmd: line.replace(/^.*?[$#>%]\s+/, '').trim().slice(0, 80) };
+  },
+  output(t) {
+    if (!t.bellRun) return;
+    clearTimeout(t.bellTimer); t.bellTimer = setTimeout(() => this.check(t), 2000);
+  },
+  check(t) {
+    const r = t.bellRun; if (!r || t.closed) return;
+    const line = (typeof CmdHist !== 'undefined' ? CmdHist.screenLine(t) : '').trimEnd();
+    if (!/[$#>%]$/.test(line)) return; // still running (or asking something): wait for more output
+    t.bellRun = null;
+    const secs = Math.round((Date.now() - r.at) / 1000);
+    if (secs < 5) return;
+    const where = t.local ? 'This PC' : rowName(t.entry);
+    api('POST', '/api/notify', { title: `✅ Finished on ${where}`, body: `${r.cmd || 'The command'} — after ${secs < 90 ? secs + ' s' : Math.round(secs / 60) + ' min'}`, view: 'terminal', ref: t.id }).catch(() => {});
+  },
+};
+
+// ---- ↺ reopen a closed terminal (Ctrl+Shift+T, or 🗂 → Recently closed) ----
+const TermReopen = {
+  list() { try { return JSON.parse(localStorage.getItem('termClosed') || '[]'); } catch { return []; } },
+  remember(t) { if (t.local) return; try { localStorage.setItem('termClosed', JSON.stringify([t.entry.id, ...this.list().filter(x => x !== t.entry.id)].slice(0, 10))); } catch { /* ignore */ } },
+  open(id) {
+    const e = byId(id); if (!e) return toast('That connection is gone', true);
+    try { localStorage.setItem('termClosed', JSON.stringify(this.list().filter(x => x !== id))); } catch { /* ignore */ }
+    Term.open(e); // starts in the folder it was in last time
+  },
+  last() { const id = this.list().find(byId); if (id) this.open(id); else toast('No closed terminals to reopen'); },
+  items() { return this.list().map(byId).filter(Boolean).map(e => [rowName(e), () => this.open(e.id)]); },
+};
+
+// ---- ⏱ close idle PROD terminals (⚙ Settings → Connections; off unless chosen) ----
+const TermIdle = { check() {
+  const m = +S.settings?.prod_idle_min || 0; if (!m || typeof Term === 'undefined') return;
+  for (const t of Term.tabs) if (!t.local && !t.closed && isProd(t.entry) && Date.now() - (t.lastKey || t.openedAt || Date.now()) > m * 6e4) {
+    t.term.write(`\r\n\x1b[33m[PROD: closed after ${m} minutes without typing — ⚙ Settings → Connections · Enter reconnects]\x1b[0m\r\n`);
+    t.ws?.close();
+  }
+} };
+setInterval(() => TermIdle.check(), 30000);
+
+// ---- 🔁 repeat a command every N seconds (like watch): what changed since the last run is marked ----
+const TermRepeat = {
+  open() {
+    const t = Term.active; if (!t || t.local) return toast('Open an SSH terminal first — it runs on that server', true);
+    this.stop(); this.entry = t.entry; this.prev = null;
+    let d = $('#repeatDlg');
+    if (!d) {
+      d = Object.assign(document.createElement('dialog'), { id: 'repeatDlg', className: 'runbook-dlg' });
+      d.innerHTML = `<div class="rb-head"><b>🔁 Repeat</b><span class="muted tiny" id="rpWhere"></span><span class="spacer"></span><button type="button" class="icon" data-rp="close" title="Stop and close">✕</button></div>
+        <div class="row"><input id="rpCmd" placeholder="e.g. ls -l /opt/batch/in | wc -l" style="flex:1" spellcheck="false" autocomplete="off">
+          <select id="rpEvery"><option value="5">every 5 s</option><option value="10" selected>every 10 s</option><option value="30">every 30 s</option><option value="60">every minute</option></select>
+          <button type="button" class="primary" data-rp="go">▶ Start</button></div>
+        <div class="muted tiny" id="rpState"></div><pre id="rpOut" class="rp-out"></pre>`;
+      document.body.append(d);
+      d.addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (!b) return; if (b.dataset.rp === 'close') { this.stop(); d.close(); } else this.timer ? this.stop() : this.start(); });
+      $('#rpCmd', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.stop(); this.start(); } });
+    }
+    $('#rpWhere', d).textContent = ' on ' + rowName(t.entry) + (isProd(t.entry) ? ' (PROD)' : '');
+    $('#rpOut', d).textContent = ''; $('#rpState', d).textContent = 'Runs on the server by itself (not in your terminal); changed lines are marked.';
+    if (!d.open) d.show(); $('#rpCmd', d).focus();
+  },
+  async start() {
+    const d = $('#repeatDlg'), cmd = $('#rpCmd', d).value.trim(); if (!cmd) return $('#rpCmd', d).focus();
+    const prod = isProd(this.entry);
+    if (prod && !await askYes(`⚠ PROD — run this every ${$('#rpEvery', d).value} s on ${prodName(this.entry)} until you stop it?\n\n${cmd}`)) return;
+    this.cmd = cmd; this.prodOK = prod; this.prev = null; this.n = 0;
+    $('[data-rp=go]', d).textContent = '⏹ Stop';
+    const run = async () => {
+      if (this.busy) return; this.busy = true;
+      try {
+        const r = (await api('POST', '/api/multirun', { ids: [this.entry.id], command: this.cmd, prod_ok: this.prodOK, timeout: 30 })).results[0];
+        const lines = (r.err ? r.err : r.output).replace(/\s+$/, '').split('\n'), old = new Set(this.prev || []);
+        $('#rpOut', d).innerHTML = lines.map(l => this.prev && !old.has(l) ? `<mark>${esc(l)}</mark>` : esc(l)).join('\n');
+        const changed = this.prev && lines.some(l => !old.has(l));
+        this.prev = lines; this.n++;
+        $('#rpState', d).textContent = `Run ${this.n} at ${new Date().toLocaleTimeString()}${changed ? ' — changed' : this.n > 1 ? ' — no change' : ''}${r.exit ? ` · exit ${r.exit}` : ''}`;
+      } catch (err) { $('#rpState', d).textContent = err.message; }
+      this.busy = false;
+    };
+    run(); this.timer = setInterval(run, +$('#rpEvery', d).value * 1000);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; const b = $('#repeatDlg [data-rp=go]'); if (b) b.textContent = '▶ Start'; },
+};
+
+// ---- 🔎 find files on the server (Files page): by name and / or changed lately, under this folder ----
+const FindFiles = {
+  async open() {
+    const e = Remote.entry; if (!e) return toast('Connect to a server first', true);
+    if (!canSSH(e)) return toast('Finding files needs SSH (SFTP); this is an FTP connection', true);
+    let d = $('#findFilesDlg');
+    if (!d) {
+      d = Object.assign(document.createElement('dialog'), { id: 'findFilesDlg', className: 'standup-dlg' });
+      d.innerHTML = `<h3>🔎 Find files</h3><div class="muted tiny" id="ffWhere"></div>
+        <div class="row"><input id="ffName" placeholder="Name contains (e.g. settlement, .log)" style="flex:1" autocomplete="off" spellcheck="false">
+          <select id="ffAge"><option value="">changed any time</option><option value="60">in the last hour</option><option value="1440">in the last 24 h</option><option value="10080">in the last 7 days</option></select>
+          <button type="button" class="primary" data-ff="go">🔎 Find</button></div>
+        <div class="ff-list"></div><div class="row"><span class="spacer"></span><button type="button" data-ff="close">Close</button></div>`;
+      document.body.append(d);
+      d.addEventListener('click', e2 => {
+        const b = e2.target.closest('[data-ff]'); if (!b) return;
+        if (b.dataset.ff === 'close') return d.close();
+        if (b.dataset.ff === 'go') return this.run();
+        if (b.dataset.ff === 'open') { d.close(); const p = b.dataset.path, dir = p.slice(0, p.lastIndexOf('/')) || '/'; Remote.load(dir).then(() => { const n = p.slice(p.lastIndexOf('/') + 1); Remote.sel = new Set([n]); Remote.render?.(); }); }
+      });
+      $('#ffName', d).addEventListener('keydown', e2 => { if (e2.key === 'Enter') { e2.preventDefault(); this.run(); } });
+    }
+    $('#ffWhere', d).textContent = `Under ${Remote.path || '/'} on ${rowName(e)} — read-only (find), at most 300`;
+    $('.ff-list', d).innerHTML = ''; d.showModal(); $('#ffName', d).focus();
+  },
+  command(path, name, mins) {
+    const q = s => `'${s.replace(/'/g, `'\\''`)}'`;
+    const f = n => `find ${q(path || '/')} -type f${name ? ` ${n} ${q('*' + name + '*')}` : ''}${mins ? ` -mmin -${+mins}` : ''} 2>/dev/null`;
+    return `{ ${f('-iname')} || ${f('-name')}; } | head -n 300`; // AIX find has no -iname: then the name as typed
+  },
+  async run() {
+    const d = $('#findFilesDlg'), e = Remote.entry, name = $('#ffName', d).value.trim(), mins = $('#ffAge', d).value;
+    if (!name && !mins) return toast('Type part of a name, or choose how recent', true);
+    if (isProd(e) && !await askYes(`⚠ PROD — look for files on ${prodName(e)}? (find only reads)`)) return;
+    $('.ff-list', d).innerHTML = '<div class="muted">Looking…</div>';
+    try {
+      const r = (await api('POST', '/api/multirun', { ids: [e.id], command: this.command(Remote.path, name, mins), prod_ok: isProd(e), timeout: 60 })).results[0];
+      const files = [...new Set((r.output || '').split('\n').map(x => x.trim()).filter(x => x.startsWith('/')))];
+      $('.ff-list', d).innerHTML = files.length ? files.map(p => `<div class="ch-row"><code>${esc(p)}</code><span class="spacer"></span><button type="button" class="icon" data-ff="open" data-path="${esc(p)}" title="Open its folder in Files, with it selected">📂 Show</button></div>`).join('') : `<div class="empty">${esc(r.err || 'Nothing found.')}</div>`;
+    } catch (err) { $('.ff-list', d).innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+  },
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('#termBell, #termRepeat, #findFilesBtn'); if (!b) return;
+  if (b.id === 'termBell') TermBell.toggle();
+  if (b.id === 'termRepeat') TermRepeat.open();
+  if (b.id === 'findFilesBtn') FindFiles.open();
+});
+document.addEventListener('keydown', e => { // Ctrl+Shift+T on the SSH page (in a terminal it comes through xterm's key handler)
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 't' && $('#view-terminal')?.classList.contains('active') && !e.target.closest?.('input, textarea, .xterm')) { e.preventDefault(); TermReopen.last(); }
 });

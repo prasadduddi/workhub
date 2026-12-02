@@ -10,6 +10,7 @@ import (
 
 // A pretend sign-in window: requests carry its "session" until it ends.
 func TestJiraBrowserMode(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	signedIn, reloads := true, 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !signedIn {

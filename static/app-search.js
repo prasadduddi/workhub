@@ -1025,7 +1025,7 @@ const captureText = e => (c => c ? `${shortWhen(c.at)} · ${c.source ? sourceNam
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
 // Full details of one connection in a pop-up: every field with its own Copy button.
 // Every detail of an entry as [label, value] rows (details pop-up, Copy all).
-const EXTRA_LABELS = { commands: 'Commands after connecting', run_macros: 'Run macros', auth: 'Login' };
+const EXTRA_LABELS = { commands: 'Commands after connecting', run_macros: 'Run macros', auth: 'Login', start_dir: 'Start in folder', snippets: 'Snippets' };
 function detailRows(e) {
   const svc = dbService(e), when = t => t ? new Date(t).toLocaleString() : '';
   const rows = [
@@ -1373,6 +1373,8 @@ async function openEntryDialog(e) {
   f.key_auth.checked = ex.auth === 'key';
   f.arrow_history.checked = ex.arrow_history === '1';
   f.snippets.value = ex.snippets || '';
+  f.start_dir.value = ex.start_dir || '';
+  delete ex.start_dir;
   delete ex.commands; delete ex.run_macros; delete ex.auth; delete ex.arrow_history; delete ex.snippets;
   f.is_sid.checked = !!ex.sid && !(ex.service || ex.service_name || ex.database);
   for (const k of DB_KEYS) delete ex[k];
@@ -1406,6 +1408,7 @@ function dbFieldsVisible() {
   const f = $('#entryForm'), p = f.protocol.value.trim().toLowerCase(), port = +f.port.value;
   const kind = dbKindOf({ protocol: p, port });
   $('#dbNameRow').style.display = kind ? '' : 'none';
+  $('#startDirRow').style.display = kind ? 'none' : ''; // a folder means nothing for a database
   $('#sidRow').style.display = kind === 'oracle' ? '' : 'none';
   $('#macroRow').style.display = $('#macroOnRow').style.display = kind ? 'none' : '';
 }
@@ -1433,6 +1436,7 @@ function entryFormBody() {
   if (cmds && f.run_macros.checked) extra.run_macros = '1';
   if (f.key_auth.checked) extra.auth = 'key';
   if (f.arrow_history.checked) extra.arrow_history = '1';
+  if (f.start_dir.value.trim() && $('#startDirRow').style.display !== 'none') extra.start_dir = f.start_dir.value.trim();
   const snips = f.snippets.value.replace(/\r/g, '').split('\n').map(l => l.trimEnd()).filter(l => l.trim()).join('\n');
   if (snips) extra.snippets = snips;
   const db = f.dbname.value.trim();

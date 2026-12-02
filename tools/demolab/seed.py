@@ -217,14 +217,14 @@ def seed_api(sim, port):
     a.call("POST", "/api/notes", {"title": "Handover", "content": "Release 4.2.1 handover\n- pay-api deployed to UAT\n- batch EOD passed\n- PROD change CM-4411 scheduled\n"})
     # Jira (pretend server from fake_jira.py)
     try:
-        a.call("PUT", "/api/jira/config", {"base_url": "http://127.0.0.1:47990", "mode": "server", "token": "demo-token", "child_prefix": "CM-"})
+        a.call("PUT", "/api/jira/config", {"base_url": f"http://127.0.0.1:{os.environ.get('JIRA_PORT', '47990')}", "mode": "server", "token": "demo-token", "child_prefix": "CM-"})
         a.call("PUT", "/api/confluence/config", {"mode": "jira"})  # 🔎 Ask: the pretend Confluence at /wiki, same login
         a.call("POST", "/api/jira", {"ref": "PAY-123, PAY-130, OPS-77"})
     except Exception as e:
         print("jira:", e)
     # Azure DevOps (pretend, under /ado in fake_jira.py) — a demo token; the company sign-in needs Microsoft
     try:
-        a.call("PUT", "/api/ado/config", {"org_url": "http://127.0.0.1:47990/ado", "project": "Payments", "mode": "pat", "token": "demo-pat"})
+        a.call("PUT", "/api/ado/config", {"org_url": f"http://127.0.0.1:{os.environ.get('JIRA_PORT', '47990')}/ado", "project": "Payments", "mode": "pat", "token": "demo-pat"})
         a.call("POST", "/api/ado/mine", {})
     except Exception as e:
         print("ado:", e)

@@ -4,6 +4,8 @@ sub-tasks, linked CM- changes and pull requests. Token: "demo-token"."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 47990  # two run at once in the browser test (one per half)
+BASE = f"http://127.0.0.1:{PORT}"
 
 DONE = {"Done", "Closed", "Resolved", "Released"}
 
@@ -96,7 +98,7 @@ def hits(text, words, any_word):
     t = text.lower()
     return any(w in t for w in words) if any_word else all(w in t for w in words)
 
-# ---- a pretend Azure DevOps under /ado (organization "http://127.0.0.1:47990/ado", project Payments) ----
+# ---- a pretend Azure DevOps under /ado (organization "http://127.0.0.1:<port>/ado", project Payments) ----
 # Sign-in: personal access token "demo-pat". Made-up work items; changes stay in memory.
 import base64, re as _re
 ADO_AUTH = "Basic " + base64.b64encode(b":demo-pat").decode()
@@ -110,8 +112,8 @@ ADO = {
     4100: {"System.Title": "Refunds 2.0", "System.State": "Active", "System.WorkItemType": "Feature"},
     4090: {"System.Title": "Old refund report", "System.State": "Closed", "System.WorkItemType": "Bug", "System.AssignedTo": ME},
 }
-ADO_RELS = {4101: [{"rel": "System.LinkTypes.Hierarchy-Reverse", "url": "http://127.0.0.1:47990/ado/_apis/wit/workItems/4100"},
-                   {"rel": "System.LinkTypes.Hierarchy-Forward", "url": "http://127.0.0.1:47990/ado/_apis/wit/workItems/4102"},
+ADO_RELS = {4101: [{"rel": "System.LinkTypes.Hierarchy-Reverse", "url": BASE + "/ado/_apis/wit/workItems/4100"},
+                   {"rel": "System.LinkTypes.Hierarchy-Forward", "url": BASE + "/ado/_apis/wit/workItems/4102"},
                    {"rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/Payments%2Fpay-api%2F57", "attributes": {"name": "Pull Request"}}]}
 ADO_COMMENTS = {4101: [{"text": "<p>Risk team confirmed the tiers.</p>", "createdDate": "2026-11-27T09:12:00Z", "createdBy": {"displayName": "Ann Dev"}}]}
 
@@ -148,7 +150,7 @@ def ado(h, method):
         lines = [f"2026-11-30T02:0{i // 10}:{i % 10}0Z [test] {t}" for i, t in enumerate(["Running SettlementBatchTest"] * 3 + ["cutoff ... FAILED", "expected 02:00 but was 01:30", "Tests: 41 passed, 1 failed", "##[error]Process completed with exit code 1."])]
         return h.send({"count": len(lines), "value": lines})
     if path.endswith("/_apis/build/builds"):  # the latest run of each pipeline
-        web = lambda n: {"web": {"href": f"http://127.0.0.1:47990/ado/Payments/_build/results?buildId={n}"}}
+        web = lambda n: {"web": {"href": f"{BASE}/ado/Payments/_build/results?buildId={n}"}}
         return h.send({"value": [
             {"id": 904, "definition": {"name": "pay-api CI"}, "buildNumber": "20261130.4", "status": "completed", "result": "succeeded", "sourceBranch": "refs/heads/main", "finishTime": "2026-11-30T09:10:00Z", "_links": web(904)},
             {"id": 901, "definition": {"name": "batch-jobs nightly"}, "buildNumber": "20261130.1", "status": "completed", "result": "failed", "sourceBranch": "refs/heads/release/4.2.1", "finishTime": "2026-11-30T02:05:00Z", "_links": web(901)},
@@ -191,7 +193,7 @@ def ado(h, method):
             elif op["path"] == "/relations/-":
                 ADO_RELS.setdefault(i, []).append({"rel": op["value"]["rel"], "url": op["value"]["url"]})
                 pm = _re.search(r"/(\d+)$", op["value"]["url"])
-                if pm: ADO_RELS.setdefault(int(pm.group(1)), []).append({"rel": "System.LinkTypes.Hierarchy-Forward", "url": f"http://127.0.0.1:47990/ado/_apis/wit/workItems/{i}"})
+                if pm: ADO_RELS.setdefault(int(pm.group(1)), []).append({"rel": "System.LinkTypes.Hierarchy-Forward", "url": f"{BASE}/ado/_apis/wit/workItems/{i}"})
         ADO[i] = it
         return h.send({"id": i})
     h.send({"message": "not in the demo: " + path}, 404)
@@ -257,7 +259,7 @@ class H(BaseHTTPRequestHandler):
             start = int(q.get("cursor", "0")); chunk = mine[start:start + 2]
             res = [{"id": pid, "type": "page", "title": t, "version": {"number": 1, "when": "2026-11-18T09:00:00.000Z"}, "space": {"key": sp, "name": {"OPS": "Operations", "PAY": "Payments"}.get(sp, sp)},
                     "body": {"storage": {"value": body}}, "_links": {"webui": f"/spaces/{sp}/pages/{pid}"}} for pid, (t, sp, body) in chunk]
-            links = {"base": "http://127.0.0.1:47990/wiki"}
+            links = {"base": BASE + "/wiki"}
             if start + 2 < len(mine) and "lastmodified" not in cql:
                 links["next"] = "/rest/api/content/search?cql=" + quote(cql) + "&expand=body.storage,version,space&limit=50&cursor=" + str(start + 2)
             return self.send({"results": res if "lastmodified" not in cql else [], "_links": links})
@@ -271,7 +273,7 @@ class H(BaseHTTPRequestHandler):
                 if hits(title + " " + plain, words, False):
                     res.append({"content": {"id": pid, "type": "page", "title": title}, "title": title, "url": f"/spaces/{space}/pages/{pid}",
                         "excerpt": " ".join(plain.split())[:160], "lastModified": "2026-11-18T09:00:00.000Z", "resultGlobalContainer": {"title": space}})
-            return self.send({"results": res, "_links": {"base": "http://127.0.0.1:47990/wiki"}})
+            return self.send({"results": res, "_links": {"base": BASE + "/wiki"}})
         if u.path.startswith("/wiki/rest/api/content/"):
             pid = parts[5]
             if pid in PAGES:
@@ -316,4 +318,4 @@ class H(BaseHTTPRequestHandler):
             return self.send({"detail": [{"pullRequests": prs}]})
         self.send({}, 404)
 
-ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 47990), H).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

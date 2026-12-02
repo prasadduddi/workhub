@@ -374,6 +374,45 @@ const HELP_TOPICS = [
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
     'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'SQL: names as you type, Format, sort and filter', k: 'sql autocomplete columns tables format beautify sort filter grid toad ctrl space', v: 'sql', s: [
+    'Ctrl+Space offers table and view names (and the columns of the tables in your FROM / JOIN). After “alias.” or “table.” the columns of that table are offered by themselves. ↑ ↓ choose, Enter or Tab put it in, Esc closes.',
+    '✨ Format (or Ctrl+Shift+F, as in TOAD) lays out the SQL — or the selected part: keywords in capitals, one clause per line, AND / OR and select columns indented.',
+    'Results: click a heading to sort (▲, ▼, then as it came — numbers as numbers); type in “Filter rows…” to keep the rows that contain it. Copy / Export CSV still take all rows.',
+  ] },
+  { t: 'Edit a file on the server', k: 'edit remote file config properties save server text', v: 'files', s: [
+    'Files, connected: select one text file → ⋯ → ✎ Edit in QuietSignal. Change it, then 💾 Save to the server (or Ctrl+S).',
+    'The old file is kept next to it as <name>.bak. On PROD it asks first. Text files up to 2 MB; download bigger ones.',
+  ] },
+  { t: 'Copy files between two servers', k: 'copy between servers uat prod transfer drag tab', v: 'files', s: [
+    'Connect to both servers in Files (each gets a tab). Open the folder to copy into on the second one.',
+    'Go to the first, select files or folders, and drag them onto the second server’s tab — or ⋯ → ⇄ Copy to another server. They go through this PC. PROD asks first.',
+  ] },
+  { t: 'Start in a folder (FTP / SFTP / SSH)', k: 'start folder default remote directory ftp sftp home initial path', v: 'files', s: [
+    'Edit connection → Start in folder: e.g. /data/inbound. Files (FTP and SFTP), the SSH terminal and ↗ Open in FileZilla start there.',
+    'Empty: QuietSignal starts in the folder you used last time on that connection, else the server’s home. A folder that isn’t there (any more) is skipped the same way.',
+    'Sites imported from FileZilla bring their “Default remote directory” into this field.',
+  ] },
+  { t: 'A notice when a command finishes', k: 'notify done finished long command deploy bell notification', v: 'terminal', s: [
+    'Press 🔔 above the terminal (the tab shows 🔔). Run a long command and go do something else.',
+    'When a command that ran 5 seconds or more finishes — the output stops and the prompt is back — a notice says “Finished on …” with the command and how long it took (a Windows notification in the Desktop version). Clicking it brings you to that terminal.',
+    '🔔 again switches it off for that terminal.',
+  ] },
+  { t: 'Reopen a closed terminal', k: 'reopen closed terminal undo ctrl shift t', v: 'terminal', s: [
+    'Ctrl+Shift+T reopens the last SSH terminal you closed; it starts in the folder it was in. 🗂 → ↺ Recently closed lists the last ten.',
+  ] },
+  { t: 'Repeat a command (watch)', k: 'repeat watch every seconds refresh monitor command changed', v: 'terminal', s: [
+    'With an SSH terminal open, press 🔁: type the command (e.g. ls -l /opt/batch/in | wc -l), choose how often, ▶ Start.',
+    'It runs on that server by itself (not in your terminal). Lines that are new since the run before are marked yellow. ⏹ Stop or ✕ ends it. On PROD it asks once.',
+  ] },
+  { t: 'Find files on the server', k: 'find files name recent changed modified server files page', v: 'files', s: [
+    'Files page, connected to a server: 🔎 Find. Type part of a name, and / or choose “changed in the last hour / 24 h / 7 days”.',
+    'It looks under the folder you are in (find, read-only; at most 300). 📂 Show opens a file’s folder with it selected. Needs SSH (SFTP), not plain FTP. PROD asks first.',
+  ] },
+  { t: 'Links between threads', k: 'link thread mention # hash related', v: 'tasks', s: [
+    'In a message, type # and part of another thread’s name (e.g. #refund): the threads that match are offered; pick one to put a link.',
+    'Clicking the link opens that thread. The thread linked to shows “🔗 Mentioned in …” at the top.',
+    '# followed by a number (#4103) or AB#12 is left alone — those are Azure DevOps items.',
+  ] },
   { t: 'Checklists in threads', k: 'checklist tick box todo [ ] ☐ ☑ done', v: 'tasks', s: [
     'Write a list whose items start with ☐ or [ ] (type “- [ ] ” in the message box). Each one becomes a box: click it to tick, click again to untick.',
     '“☑ 2 of 7 done” shows above the list. The thread templates (+ New thread ▾) start with such a checklist.',

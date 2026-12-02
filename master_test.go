@@ -13,6 +13,7 @@ import (
 )
 
 func TestMasterPassword(t *testing.T) {
+	t.Parallel() // slow and shares nothing with the other parallel tests: run side by side
 	dir := t.TempDir()
 	s, _ := OpenStore(dir)
 	s.Ingest("ssh deploy@srv-01.example.com", "paste", "")

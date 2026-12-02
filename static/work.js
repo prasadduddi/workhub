@@ -36,6 +36,7 @@ function sanitizeHTML(html) {
         const own = h.match(/^https?:\/\/(?:127\.0\.0\.1|(?:[\w-]+\.)?localhost):\d+(\/api\/props\/files\/[0-9a-f]+(?:\?download=1)?)$/);
         if (own) el.setAttribute('href', h = own[1]); // a file link saved with the app's old address: keep it working at the new one
         if (/^\/api\/props\/files\/[0-9a-f]+(\?download=1)?$/.test(h)) { /* a file in QuietSignal (a recording's download link) */ }
+        else if (/^#tasks\/[0-9a-f]+(\/[0-9a-f]+)?$/.test(h)) { /* 🔗 a link to another thread (opens here) */ }
         else if (!/^(https?:|mailto:)/i.test(h)) el.removeAttribute('href'); else { el.target = '_blank'; el.rel = 'noopener'; }
       }
       if (['VIDEO', 'AUDIO'].includes(el.tagName)) { // only recordings kept in QuietSignal, never from the web
@@ -225,7 +226,7 @@ const Work = {
     const li = this.list.find(x => x.id === id);
     this.readMark = li?.unread ? this.current.read_at : ''; // the "New" line goes above what came since
     if (this.panel && !this.current.posts?.some(p => p.id === this.panel)) this.panel = '';
-    this.render(!pid);
+    this.render(!pid); ThreadLink.mentions(this.current); // 🔗
     if (pid) { const p = this.current.posts.find(x => x.id === pid); if (p?.parent) this.openPanel(p.parent); setTimeout(() => this.flash(pid), 50); }
     else if (this.readMark) setTimeout(() => $('#tposts .tnew')?.scrollIntoView({ block: 'center' }), 30);
     this.markRead(id);
@@ -359,7 +360,7 @@ const Work = {
         </div>
       </div>
       ${w.archived ? `<div class="tarch-bar">🗄 This thread is archived (hidden from the list). <button class="icon" data-tact="unarchive">Unarchive</button></div>` : ''}
-      ${typeof Incident !== 'undefined' ? Incident.barHTML(w) : ''}
+      ${typeof Incident !== 'undefined' ? Incident.barHTML(w) : ''}<div id="tMentions" class="tmentions" hidden></div>
       ${this.ticketDoneHTML(w)}
       ${this.ticketPRsHTML(w)}
       ${this.pinsHTML(w)}
@@ -907,6 +908,38 @@ const Work = {
   },
 };
 
+// 🔗 #thread links: typing # and a word in a message offers the threads whose name has it;
+// picking one puts a link to it (#tasks/<id>). That thread then shows "Mentioned in".
+const ThreadLink = {
+  check(box) {
+    const sel = getSelection(); if (!sel.rangeCount) return this.hide();
+    const r = sel.getRangeAt(0), n = r.startContainer;
+    if (n.nodeType !== 3 || !box.contains(n)) return this.hide();
+    const m = n.textContent.slice(0, r.startOffset).match(/(?:^|\s)#([A-Za-z][\w.-]*)$/); // #4103 (Azure DevOps) and AB#12 are left alone
+    if (!m) return this.hide();
+    const q = m[1].toLowerCase(), hits = Work.list.filter(w => w.id !== Work.current?.id && !w.archived && w.title.toLowerCase().includes(q)).slice(0, 8);
+    if (!hits.length) return this.hide();
+    const at = r.getBoundingClientRect(), from = r.startOffset - m[1].length - 1, to = r.startOffset;
+    this.shown = true;
+    Tree.showMenu({ clientX: at.left, clientY: at.bottom + 4 }, ['#Link a thread', ...hits.map(w => [w.title, () => this.insert(box, n, from, to, w)])]);
+  },
+  insert(box, node, from, to, w) {
+    box.focus();
+    const r = document.createRange(); r.setStart(node, from); r.setEnd(node, Math.min(to, node.textContent.length));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.execCommand('insertHTML', false, `<a href="#tasks/${w.id}">#${esc(w.title)}</a>&nbsp;`);
+    this.shown = false;
+  },
+  hide() { if (this.shown) { $('#ctxMenu').hidden = true; this.shown = false; } },
+  // "Mentioned in": the threads that link here
+  async mentions(w) {
+    const list = await api('GET', `/api/work/${w.id}/mentions`).catch(() => []), el = $('#tMentions');
+    if (!el || Work.current?.id !== w.id) return;
+    el.hidden = !list.length;
+    el.innerHTML = list.length ? `🔗 Mentioned in ${list.map(x => `<a href="#tasks/${x.id}">${esc(x.title)}</a>`).join(', ')}` : '';
+  },
+};
+
 // Insert HTML at the caret in the box being written (composer or an edited post).
 function insertAtCaret(html, box = $('#tbox')) {
   if (!box) return;
@@ -1079,6 +1112,7 @@ page.addEventListener('input', e => {
   const box = e.target.closest?.('.tbox, .tbody[contenteditable=true]'); if (!box) return;
   if (e.inputType === 'insertText' && e.data && /[*_~`:]/.test(e.data.slice(-1))) slackType(box, e.data.slice(-1));
   if (e.inputType === 'insertText' && e.data === ' ') slackList(box);
+  ThreadLink.check(box); // 🔗 #thread
   if (box.id === 'tbox' && Work.current) { clearTimeout(Work.draftT); Work.draftT = setTimeout(() => Drafts.set(Work.current.id, box.textContent.trim() || box.querySelector('img') ? box.innerHTML : ''), 400); }
 });
 page.addEventListener('click', async e => {
@@ -1135,6 +1169,8 @@ page.addEventListener('click', async e => {
         await api('DELETE', '/api/work/' + w.id); Work.current = null; await Work.loadList(); Work.show();
       }]]));
   }
+  const tl = e.target.closest('a[href^="#tasks/"]');
+  if (tl && !e.target.closest('[contenteditable=true]')) { e.preventDefault(); const [, id, pid] = tl.getAttribute('href').split('/'); return Work.open(id, pid); }
   const ck = e.target.closest('[data-chk]');
   if (ck && !e.target.closest('[contenteditable=true], a')) { const pe = ck.closest('[data-post]'), p = Work.current?.posts.find(x => x.id === pe?.dataset.post); if (p) return Work.toggleCheck(p, +ck.dataset.chk); }
   const go = e.target.closest('[data-gopost]'); if (go) return Work.flash(go.dataset.gopost);

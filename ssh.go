@@ -244,7 +244,7 @@ func (a *App) handleTerm(w http.ResponseWriter, r *http.Request) {
 	}
 	cols, rows := max(start.Cols, 20), max(start.Rows, 5)
 	t := &termSession{app: a, client: client, entryID: e.ID, send: send, sendMsg: sendMsg, cols: cols, rows: rows, emacs: e.Extra["arrow_history"] == "1"}
-	go t.run(e.LastDir, conn)
+	go t.run(orDefault(strings.TrimSpace(e.Extra["start_dir"]), e.LastDir), conn) // "Start in folder", else the last one (a folder that isn't there: home)
 
 	for {
 		_, data, err := conn.ReadMessage()
