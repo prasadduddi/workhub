@@ -4,6 +4,14 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.10', title: 'A jump server for every connection (two passwords), Jira and Confluence in one window', items: [
+    ['🪜', 'A jump server for every connection', '⚙ Settings → Connections → Jump server: ① its host / IP, user and password, and ② the second one if your way in asks for two passwords (a second server, or the same one asking twice). Once set up, every SSH server and database is reached through it (like ssh -J) — not this PC. 🔌 Test logs in; “Connect when QuietSignal starts” keeps it connected (again by itself after a drop). The 🪜 button at the top connects / disconnects and shows ⏳ which step, ✓ or ✕ why.', 'terminal'],
+    ['📝', 'The speech engine is asked about once', 'Answering “Record without transcript” is remembered: 📝 Write a transcript stays off for that kind of recording, so the download isn’t offered at every recording. Tick it when you want one. If an earlier download failed, the question now says why.', 'tasks'],
+    ['⇄', 'Tunnels say when they drop', 'A tunnel set to start with QuietSignal reconnects by itself after a drop (as before) — and now a notice says when it was lost, when it is back, and when it stopped because a password was refused.', 'terminal'],
+    ['🔌', 'One window for Jira and Confluence, with Test', 'Tickets → ◆ Jira → ⚙ Settings (or ⚙ Settings → Ask → Jira & Confluence settings…): ① set up Jira and press 🔌 Test Jira — it says who you are; ② press 🔌 Test Confluence to try the same sign-in. If that doesn’t work, “Use different settings for Confluence” gives it its own address and sign-in. Nothing is saved until Save.', 'jira'],
+    ['◆', 'Jira / Confluence: what went wrong', 'Instead of “invalid character ‘<’”, Check the connection now says Jira / Confluence answered with a web page — where it ended up and the page’s title — and what to change: usually Confluence’s own address (on Jira Server / Data Center it isn’t Jira + /wiki), or a sign-in (SSO) page in the way.', 'jira'],
+    ['🔗', 'Paste any Jira or Confluence link as the address', 'A pasted page link (…/secure/Dashboard.jspa, …/browse/PAY-1, …/display/…) is cut back to the site’s address when saved.', 'jira'],
+  ] },
   { v: '1.26.9', title: 'A notice when a command finishes, reopen closed terminals, #thread links', items: [
     ['🔔', 'Tell me when it’s done', '🔔 above the terminal: when a command that runs 5 s or more finishes (the prompt is back), a notice “Finished on pay-app-01” — a Windows notification on Desktop. Click it to go to that terminal.', 'terminal'],
     ['↺', 'Reopen a closed terminal', 'Ctrl+Shift+T reopens the last terminal you closed, in the folder it was in; 🗂 → Recently closed lists the last ten.', 'terminal'],

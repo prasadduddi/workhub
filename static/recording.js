@@ -83,7 +83,7 @@ const Recorder = {
 
   // 📝 Transcripts are written on this PC by a speech engine that is downloaded
   // once: ask first. false = record without a transcript.
-  async speechReady() {
+  async speechReady(kind) {
     let st;
     try { st = await api('GET', '/api/speech'); } catch { return false; }
     if (st.ready || st.setup.busy) return true;
@@ -93,8 +93,14 @@ const Recorder = {
     }
     const m = st.models.find(x => x.id === st.model) || st.models[0];
     const mb = n => Math.round(n / 1048576) + ' MB';
-    if (!await askYes(`📝 To write transcripts, QuietSignal downloads a speech engine once (whisper.cpp, open source${st.engine_size ? ', ' + mb(st.engine_size) + ' from GitHub' : ''}) and a speech model (${mb(m.size)} from Hugging Face).\n\nAfter that, transcripts are written on this PC — nothing about your meetings is sent anywhere. Download now? (Your recording starts right away; the transcript is written when the download is done.)`,
-      { ok: 'Download and record', no: 'Record without transcript', danger: false })) return false;
+    const failed = st.setup?.error ? `⚠ The download didn't work last time: ${st.setup.error}\n\n` : '';
+    if (!await askYes(failed + `📝 To write transcripts, QuietSignal downloads a speech engine once (whisper.cpp, open source${st.engine_size ? ', ' + mb(st.engine_size) + ' from GitHub' : ''}) and a speech model (${mb(m.size)} from Hugging Face).\n\nAfter that, transcripts are written on this PC — nothing about your meetings is sent anywhere. Download now? (Your recording starts right away; the transcript is written when the download is done.)`,
+      { ok: failed ? 'Try again and record' : 'Download and record', no: 'Record without transcript', danger: false })) {
+      // remembered: the box starts unticked from now on, so this isn't asked at every recording (tick it to be asked again)
+      try { const l = JSON.parse(localStorage.getItem('recLast2') || '{}'); (l[kind] ||= {}).txt = false; localStorage.setItem('recLast2', JSON.stringify(l)); } catch { /* ignore */ }
+      toast('No transcript — 📝 Write a transcript stays off until you tick it');
+      return false;
+    }
     await api('POST', '/api/speech/setup', { model: m.id }).catch(err => toast(err.message, true));
     return true;
   },
@@ -161,7 +167,7 @@ const Recorder = {
     if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder) return toast('This window can’t record. Open QuietSignal in Edge or Chrome and try there.', true);
     const o = preset || await this.ask(kind);
     if (!o) return;
-    if (o.txt && !preset) o.txt = await this.speechReady();
+    if (o.txt && !preset) o.txt = await this.speechReady(o.kind);
     const audioOnly = o.kind === 'audio', parts = [];
     const quit = msg => { parts.forEach(s => s.getTracks().forEach(t => t.stop())); if (msg !== '') toast(msg || 'Recording cancelled', !!msg); };
     let screen = null, micS = null;

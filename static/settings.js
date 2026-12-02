@@ -71,6 +71,7 @@ const Settings = {
       ]],
       ['connections', '🏷', 'Connections', [
         row('Naming rules', 'Name servers and links by what their host name contains (e.g. -BAT- → Batch); this workspace only', btn('namerules', 'Edit…')),
+        row('Jump server', typeof Jump !== 'undefined' && Jump.label() ? `🪜 ${esc(Jump.label())} — every SSH server and database goes through it (not this PC)` : 'None — connections go directly. Set one up and every SSH server and database goes through it (ssh -J)', btn('jumpset', typeof Jump !== 'undefined' && Jump.label() ? 'Change…' : 'Set up…')),
         row('Colour words in SSH terminals', 'ERROR, FATAL, …Exception red and WARN yellow as the output arrives — and words of your own', sw('tcolour', !S.settings.no_term_colour) + btn('twords', 'Words…')),
         row('Keep my command history', 'The commands you type in SSH terminals, per server — 🕘 above the terminal finds and sends them again. Kept on this PC; never what you type at a password prompt', sw('cmdhist', !!S.settings.cmd_history_on)),
         row('Server facts on connect', 'After you log in, read the OS, uptime, CPUs, disk and memory once (one read-only command) and show them in the server’s details. Never on PROD', sw('facts', !!S.settings.server_facts)),
@@ -124,6 +125,7 @@ $('#settingsBody').addEventListener('click', async e => {
     case 'backups': click('#backupBtn'); break;
     case 'slogopen': SessionLogs.open(); break;
     case 'twords': $('#settingsDlg').close(); TermColour.editWords(); break;
+    case 'jumpset': $('#settingsDlg').close(); Jump.open(); break;
     case 'import': $('#settingsDlg').close(); click('#importBtn'); break;
     case 'ext': click('#extBtn'); break;
     case 'install': Settings.install(); break;

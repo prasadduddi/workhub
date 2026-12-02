@@ -79,6 +79,8 @@ Work items as documents + Word copies
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
   [ ] Trees on Windows: Ctrl+click / Shift+click / Ctrl+A select several; right-click them -> run command, find in logs, move, delete (Del asks for all); drag several onto a folder; F2 renames in the row (Enter / Esc)
+  [ ] Jump server (Settings → Connections): ① host + password, ② host + password (or only ② password if the same server asks twice); 🔌 Test ✓; tick Connect when QuietSignal starts; restart -> 🪜 shows ⏳ then ✓; the DB saved as its own IP:1521 opens; an SSH server opens; pull the network -> lost / back notices; wrong password -> 🪜 ✕ with the reason
+  [ ] Company Jira / Confluence: ⚙ Jira settings -> 🔌 Test Jira shows you; 🔌 Test Confluence with the same sign-in; if it fails, Use different settings -> Confluence's address + PAT -> ✓; Save; 🔎 Ask finds pages
   [ ] Windows 7 (Chrome / Edge 109): Files -> click a file: it shows selected (blue); tree / thread selections and badges show their colours too
   [ ] SQL on a real Oracle: Ctrl+Space offers your tables; "p." after FROM payments p offers its columns; ✨ Format keeps the statement working
   [ ] ✎ Edit a real config file over SFTP and FTP: saved; .bak next to it; PROD asks

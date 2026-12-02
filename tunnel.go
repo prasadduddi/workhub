@@ -274,11 +274,24 @@ func (a *App) tunnelKeeper() {
 		stopped time.Time // entry's Updated when the login was refused
 	}
 	st := map[string]*state{}
+	up := map[string]bool{} // running at the last look: a notice when it drops and when it's back
 	for {
 		for _, v := range a.store.Entries() {
 			e, ok := a.store.Entry(v.ID)
-			if !ok || !tunnelsAuto(e) || a.tunnels.byEntry(e.ID) != nil {
+			if !ok || !tunnelsAuto(e) {
 				continue
+			}
+			if a.tunnels.byEntry(e.ID) != nil {
+				up[e.ID] = true
+				continue
+			}
+			if up[e.ID] {
+				up[e.ID] = false
+				a.notify("tunnel", "⇄ Tunnel lost — "+orDefault(e.Name, e.Host), "Reconnecting by itself ("+e.Extra["tunnels"]+")", "terminal", e.ID)
+				if s := st[e.ID]; s != nil {
+					s.next, s.wait = time.Time{}, 30*time.Second // try again now
+				}
+				st[e.ID+"/was"] = &state{} // it was up: say when it's back
 			}
 			s := st[e.ID]
 			if s == nil {
@@ -301,12 +314,18 @@ func (a *App) tunnelKeeper() {
 				log.Printf("tunnels %s: %v", e.Name, err)
 				if loginRefused(err) {
 					s.stopped = e.Updated
+					a.notify("tunnel", "⇄ Tunnel stopped — "+orDefault(e.Name, e.Host), "The login was refused: "+err.Error()+" — fix the password in Edit connection; it starts again after that", "terminal", e.ID)
 				} else {
 					s.next, s.wait = time.Now().Add(s.wait), min(s.wait*2, 10*time.Minute)
 				}
 				continue
 			}
 			s.wait = 30 * time.Second
+			if st[e.ID+"/was"] != nil {
+				delete(st, e.ID+"/was")
+				a.notify("tunnel", "⇄ Tunnel back — "+orDefault(e.Name, e.Host), e.Extra["tunnels"], "terminal", e.ID)
+			}
+			up[e.ID] = a.tunnels.byEntry(e.ID) != nil
 		}
 		time.Sleep(keeperTick)
 	}

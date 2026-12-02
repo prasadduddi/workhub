@@ -39,9 +39,51 @@ func sshPort(e Entry) int {
 // dialSSH connects with the entry's password and/or private key. user and
 // pass override the stored values when the user typed them at connect time.
 func (a *App) dialSSH(e Entry, user, pass string) (*ssh.Client, error) {
+	return a.dialSSHVia(e, user, pass, 0)
+}
+
+// dialSSHVia: when a jump server is set up (⚙ Settings → Connections) every SSH server
+// is reached through it — QuietSignal logs in to the jump server first (its own
+// login), then to this one, like ssh -J / ProxyJump. Not for this PC (localhost) and
+// not for the jump server itself.
+func (a *App) dialSSHVia(e Entry, user, pass string, depth int) (*ssh.Client, error) {
 	if sshOff { // see sshswitch.go: nothing is read (not even the key file)
 		return nil, errSSHOff
 	}
+	cfg, err := a.sshClientConfig(e, user, pass)
+	if err != nil {
+		return nil, err
+	}
+	addr := net.JoinHostPort(e.Host, strconv.Itoa(sshPort(e)))
+	if j := a.store.JumpServer(); depth == 0 && a.viaJump(e.Host, sshPort(e)) {
+		jc, err := a.jumpClient()
+		if err != nil {
+			return nil, err
+		}
+		conn, err := jc.Dial("tcp", addr)
+		if err != nil {
+			a.dropJump(jc) // it may have gone: the next one logs in again
+			return nil, fmt.Errorf("jump server %s couldn't reach %s: %w", j.Host, addr, err)
+		}
+		cc, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+		if err != nil {
+			conn.Close()
+			return nil, err
+		}
+		client := ssh.NewClient(cc, chans, reqs)
+		go keepAlive(client) // (the jump connection is shared, kept by jumpClient)
+		return client, nil
+	}
+	client, err := ssh.Dial("tcp", addr, cfg)
+	if err != nil {
+		return nil, err
+	}
+	go keepAlive(client)
+	return client, nil
+}
+
+// sshClientConfig: the login for e (its saved user / password / key file unless given).
+func (a *App) sshClientConfig(e Entry, user, pass string) (*ssh.ClientConfig, error) {
 	if user == "" {
 		user = e.Username
 	}
@@ -68,11 +110,18 @@ func (a *App) dialSSH(e Entry, user, pass string) (*ssh.Client, error) {
 		auths = append(auths, ssh.PublicKeys(signer))
 	}
 	if pass != "" {
+		round, second := 0, e.Extra["password2"] // the jump server asking a second time: its second password
 		auths = append(auths, ssh.Password(pass), ssh.KeyboardInteractive(
 			func(_, _ string, questions []string, _ []bool) ([]string, error) {
 				ans := make([]string, len(questions))
 				for i := range ans {
 					ans[i] = pass
+					if second != "" && (round > 0 || i > 0) {
+						ans[i] = second
+					}
+				}
+				if len(questions) > 0 {
+					round++
 				}
 				return ans, nil
 			}))
@@ -83,12 +132,7 @@ func (a *App) dialSSH(e Entry, user, pass string) (*ssh.Client, error) {
 		HostKeyCallback: a.hostKeyCallback(),
 		Timeout:         15 * time.Second,
 	}
-	client, err := ssh.Dial("tcp", net.JoinHostPort(e.Host, strconv.Itoa(sshPort(e))), cfg)
-	if err != nil {
-		return nil, err
-	}
-	go keepAlive(client)
-	return client, nil
+	return cfg, nil
 }
 
 // keepAlive stops idle sessions from being cut by corporate firewalls, and

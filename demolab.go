@@ -119,6 +119,13 @@ func (l *demoLab) tunnelTarget(host string, port int) string {
 	if port == 5432 || port == pg {
 		return fmt.Sprintf("127.0.0.1:%d", pg)
 	}
+	{ // another demo SSH server (any address on its port: the demo's pretend network) — one can be the jump server for another
+		for _, d := range demoHostDefs {
+			if p := l.port(d.key); p != 0 && p == port {
+				return fmt.Sprintf("127.0.0.1:%d", p)
+			}
+		}
+	}
 	return ""
 }
 

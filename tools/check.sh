@@ -12,10 +12,11 @@ run() { # name, command…: in the background, its output in dist/check/<name>.l
   local n=$1; shift
   ( s=$(date +%s); "$@" > "$L/$n.log" 2>&1; echo "$? $(( $(date +%s) - s ))" > "$L/$n.status" ) &
 }
-run vet go vet ./...
+# the packages by name, not ./...: the browser test deletes and remakes dist/sim* meanwhile, which ./... would walk
+run vet go vet . ./tools/...
 run win-web env GOOS=windows GOARCH=amd64 go build -o /dev/null .
 run win-desktop env GOOS=windows GOARCH=amd64 go build -tags desktop -o /dev/null .
-run gotest go test -count=1 ./...
+run gotest go test -count=1 . ./tools/...
 run browser tools/uitest/run.sh
 wait
 fail=0

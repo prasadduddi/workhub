@@ -184,6 +184,7 @@ type State struct {
 	Props        []*PropNode       `json:"props,omitempty"`             // Properties page tree
 	WorkItems    []*WorkItem       `json:"work_items,omitempty"`        // Notepad++ work item pages
 	CmdHistory   []CmdHist         `json:"cmd_history,omitempty"`       // 🕘 commands you typed in SSH terminals (only with the setting on)
+	Jump         JumpConfig        `json:"jump,omitempty"`              // 🪜 the jump server (one, in Settings → Connections; its password never goes to the page)
 	Jira         JiraConfig        `json:"jira"`
 	Teams        TeamsConfig       `json:"teams,omitempty"`
 	Confluence   ConfluenceConfig  `json:"confluence,omitzero"` // Ask: Confluence sign-in (the token never leaves the server)

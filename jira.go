@@ -109,7 +109,7 @@ func (s *Store) SetJiraConfig(c JiraConfig) {
 		c.Token = s.st.Jira.Token
 	}
 	c.Removed = s.st.Jira.Removed
-	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
+	c.BaseURL = siteRoot(c.BaseURL) // a pasted page link: its site
 	s.st.Jira = c
 	s.changed()
 }
@@ -222,6 +222,9 @@ func (c *jiraClient) get0(path string, out any) error {
 		return errors.New("not found in Jira (404): check the key and the Jira address")
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("Jira answered %s", resp.Status)
+	}
+	if err := webPageAnswer("Jira", resp.StatusCode, resp.Request.URL.String(), string(body), jiraPageHint); err != nil {
+		return err
 	}
 	return json.Unmarshal(body, out)
 }

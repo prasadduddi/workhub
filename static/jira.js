@@ -181,8 +181,58 @@ const Jira = {
     $('#jiraToken').value = ''; $('#jiraToken').placeholder = this.hasToken ? '(saved — leave blank to keep)' : 'API token / personal access token';
     $('#jiraPrefix').value = c.child_prefix || 'CM-';
     this.modeRows();
+    $('#jiraTestState').textContent = ''; $('#jiraTestState').className = 'muted tiny jira-test';
+    $('#confTestState2').textContent = ''; $('#confTestState2').className = 'muted tiny jira-test'; $('#confOwn').hidden = true;
     d.returnValue = '';
     d.showModal();
+    // ② Confluence (🔎 Ask): its saved settings
+    api('GET', '/api/confluence/config').then(r => {
+      const cc = r.config || {};
+      this.confHasToken = !!r.has_token; this.confBrowser = !!r.browser;
+      $('#confMode').value = cc.mode || 'jira'; $('#confUrl').value = cc.base_url || ''; $('#confUser').value = cc.user || '';
+      $('#confToken').value = ''; this.confRows();
+    }).catch(() => this.confRows());
+  },
+  confRows() {
+    const m = $('#confMode').value, j = $('#jiraUrl').value.trim().replace(/\/+$/, '');
+    $('#confUserRow').hidden = !['cloud', 'basic'].includes(m);
+    $('#confTokenRow').hidden = !['cloud', 'server', 'basic'].includes(m);
+    $('#confBrowserRow').hidden = m !== 'browser';
+    $('#confToken').placeholder = this.confHasToken ? '(saved — leave blank to keep)' : 'API token / personal access token';
+    $('#confUrl').placeholder = m === 'jira' ? (j ? `${j}/wiki — right for Atlassian Cloud; on Server / DC type Confluence's address` : '(your Jira address)/wiki') : 'e.g. https://confluence.example.com or https://acme.atlassian.net/wiki';
+  },
+  confValues() { return { base_url: $('#confUrl').value.trim(), mode: $('#confMode').value, user: $('#confUser').value.trim(), token: $('#confToken').value }; },
+  jiraValues() { return { base_url: $('#jiraUrl').value.trim(), mode: $('#jiraMode').value, user: $('#jiraUser').value.trim(), token: $('#jiraToken').value }; },
+  // 🔌 Test Confluence: the values in the window ("same as Jira": the Jira values above), before saving
+  async confTest() {
+    const st = $('#confTestState2'), b = $('#confTest'), same = $('#confMode').value === 'jira';
+    st.className = 'muted tiny jira-test'; st.textContent = '⏳ Trying…'; b.disabled = true; $('#confOwn').hidden = true;
+    try {
+      const r = await api('POST', '/api/confluence/try', { conf: this.confValues(), jira: this.jiraValues() });
+      st.className = 'jira-test ok'; st.textContent = `✓ Confluence works${same ? ' with the same sign-in as Jira' : ''} — ${r.base_url}`;
+    } catch (err) {
+      st.className = 'jira-test err'; st.textContent = '✕ ' + err.message;
+      $('#confOwn').hidden = !same; // the same sign-in didn't work: give Confluence its own
+    }
+    b.disabled = false;
+  },
+  // "Use different settings for Confluence": its own sign-in, of the same kind as Jira's to start with
+  confOwn() {
+    const jm = $('#jiraMode').value;
+    $('#confMode').value = ['server', 'cloud', 'basic', 'browser'].includes(jm) ? jm : 'server';
+    this.confRows(); $('#confOwn').hidden = true;
+    $('#confUrl').focus(); $('#confTestState2').textContent = 'Type Confluence’s own address and sign-in, then 🔌 Test Confluence';
+  },
+  // 🔌 Test: the values in the window, before saving
+  async test() {
+    const st = $('#jiraTestState'), b = $('#jiraTest');
+    st.className = 'muted tiny jira-test'; st.textContent = '⏳ Trying…'; b.disabled = true;
+    try {
+      const r = await api('POST', '/api/jira/test', { base_url: $('#jiraUrl').value.trim(), mode: $('#jiraMode').value, user: $('#jiraUser').value.trim(), token: $('#jiraToken').value });
+      st.className = 'jira-test ok'; st.textContent = `✓ Connected as ${r.display || r.user || 'you'}${r.user && r.display ? ' (' + r.user + ')' : ''} — ${r.base_url}`;
+      if (r.base_url !== $('#jiraUrl').value.trim().replace(/\/+$/, '')) $('#jiraUrl').value = r.base_url; // a page link: its site
+    } catch (err) { st.className = 'jira-test err'; st.textContent = '✕ ' + err.message; }
+    b.disabled = false;
   },
 };
 
@@ -200,10 +250,17 @@ $('#jiraMine').onclick = async () => {
 Jira.load(); setInterval(() => Jira.load(), 5 * 60 * 1000);
 $('#jiraRefreshAll').onclick = async () => { toast('Refreshing from Jira…'); Jira.issues = await api('POST', '/api/jira/refresh', {}).catch(err => (toast(err.message, true), Jira.issues)); Jira.render(); };
 $('#jiraMode').onchange = () => Jira.modeRows();
+$('#jiraTest').onclick = () => Jira.test();
+$('#confTest').onclick = () => Jira.confTest();
+$('#confOwn').onclick = () => Jira.confOwn();
+$('#confMode').onchange = () => Jira.confRows();
+$('#jiraUrl').addEventListener('input', () => Jira.confRows());
+$('#confSignIn').onclick = () => Ask.signIn(Jira.confValues());
 $('#jiraSignIn').onclick = () => Jira.signIn();
 $('#jiraSignBtn').onclick = () => Jira.signIn();
 $('#jiraDlg').addEventListener('close', async () => {
   if ($('#jiraDlg').returnValue !== 'save') return;
+  await api('PUT', '/api/confluence/config', Jira.confValues()).catch(err => toast(err.message, true)); // ② Confluence, saved with Jira
   await api('PUT', '/api/jira/config', { base_url: $('#jiraUrl').value.trim(), mode: $('#jiraMode').value, user: $('#jiraUser').value.trim(), token: $('#jiraToken').value, child_prefix: $('#jiraPrefix').value.trim() || 'CM-' });
   toast('Jira settings saved — refreshing…');
   setTimeout(() => Jira.load(), 2500);

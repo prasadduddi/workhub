@@ -182,6 +182,7 @@ func main() {
 			go app.binLoop()       // 🗑 empties what's older than 30 days
 			go app.reminderLoop()  // 🔔 reminders due
 			go app.tunnelKeeper()
+			go app.jumpKeeper() // 🪜 connect when QuietSignal starts, and again after a drop
 			go app.backupWatcher()
 			app.startDemoLab() // a demo workspace only: pretend servers on 127.0.0.1
 			go app.monitorLoop()
@@ -691,6 +692,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/test", a.handleTestConnection)
 	mux.HandleFunc("GET /api/jira/config", a.handleJiraConfigGet)
 	mux.HandleFunc("PUT /api/jira/config", a.handleJiraConfigPut)
+	mux.HandleFunc("POST /api/jira/test", a.handleJiraTest) // the settings window's Test (reads only)
 	mux.HandleFunc("GET /api/jira", a.handleJiraList)
 	mux.HandleFunc("POST /api/jira", a.handleJiraAdd)
 	mux.HandleFunc("POST /api/jira/refresh", a.handleJiraRefresh)
@@ -749,6 +751,13 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/work/{id}/due", a.handleWorkDue)
 	mux.HandleFunc("GET /api/work/{id}/mentions", a.handleWorkMentions)
 	mux.HandleFunc("POST /api/notify", a.handlePageNotify)
+	mux.HandleFunc("GET /api/jump", a.handleJumpGet)
+	mux.HandleFunc("PUT /api/jump", a.handleJumpPut)
+	mux.HandleFunc("POST /api/jump/test", a.handleJumpTest)       // logs in only
+	mux.HandleFunc("POST /api/jump/testlog", a.handleJumpTestLog) // the same, told line by line
+	mux.HandleFunc("GET /api/jump/status", a.handleJumpStatus)
+	mux.HandleFunc("POST /api/jump/connect", a.handleJumpConnect)
+	mux.HandleFunc("POST /api/jump/disconnect", a.handleJumpDisconnect)
 	mux.HandleFunc("GET /api/cmdhist", a.handleCmdHistGet)
 	mux.HandleFunc("POST /api/cmdhist", a.handleCmdHistAdd)
 	mux.HandleFunc("DELETE /api/cmdhist", a.handleCmdHistClear)
@@ -785,6 +794,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/confluence/config", a.handleConfluenceGet)
 	mux.HandleFunc("PUT /api/confluence/config", a.handleConfluencePut)
 	mux.HandleFunc("POST /api/confluence/test", a.handleConfluenceTest)
+	mux.HandleFunc("POST /api/confluence/try", a.handleConfluenceTry) // Test in the Jira & Confluence window (unsaved values, reads only)
 	mux.HandleFunc("POST /api/confluence/browser", a.handleConfluenceBrowser)
 	mux.HandleFunc("GET /api/confluence/spaces", a.handleConfSpaces)
 	mux.HandleFunc("GET /api/confindex", a.handleConfIndexStatus)

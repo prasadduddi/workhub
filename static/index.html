@@ -57,6 +57,7 @@
 <div id="sideSplit" class="vsplit" title="Drag to resize"></div>
 <main>
   <header class="appbar"><span id="pageTitle" class="apptitle"></span><span class="spacer"></span>
+    <button id="jumpBtn" class="jumpbtn" hidden title="Jump server">🪜</button>
     <div id="gsearch" class="gsearch"><button id="capBtn" class="capbtn" title="Clipboard capture">Capture</button><div id="envSwitch" class="seg envsw" title="Which environments QuietSignal shows, everywhere (lists, trees, search)"><button data-envsw="" class="active" title="Everything except UAT and PROD (DEV, SIT, TEST, no environment, links)">Others</button><button data-envsw="UAT" title="UAT only">UAT<span class="envn"></span></button><button data-envsw="PROD" title="PROD only">PROD<span class="envn"></span></button><button data-envsw="ALL" title="Every environment">All</button></div><input id="search" type="search" placeholder="Search all" title="Search everything: connections, threads, notes, links (Ctrl+K)"><button id="saveSearchBtn" hidden title="Keep this search in the sidebar, with a live count">☆</button><button id="settingsTop" class="gearbtn" title="Settings (Ctrl+,)" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.6h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
       <div id="searchHint" class="muted tiny search-hint" hidden><div id="recentSearches" hidden></div><a href="#" class="hint-all" data-homeall="1">☰ All connections and links<span id="hintAllN"></span></a> (or ↓) · <b>↵</b> connect / open the highlighted one · <b>Shift+↵</b> details · <b>↑↓</b> choose · <b>Alt+P</b> password · <b>Alt+U</b> user · <b>Alt+H</b> host · <b>Alt+J</b> JDBC/URL &nbsp;|&nbsp; Filters: <code>env:prod</code> <code>type:db</code> <code>user:ops</code> <code>app:batch</code> <code>port:1521</code> <code>has:password</code> <code>no:env</code> <code>is:fail</code> <code>needs:attention</code> <code>is:stale</code> <code>is:unsorted</code> <code>db:name</code> <code>added:today</code> <code>used:7d</code> <code>used:never</code> <code>-word</code> &nbsp;|&nbsp; Desktop: <b>Ctrl+Alt+W</b> anywhere opens this search</div></div>
   </header>
@@ -707,7 +708,9 @@
 
 <dialog id="jiraDlg">
   <form method="dialog">
-    <h3>Jira settings (this workspace)</h3>
+    <h3>Jira &amp; Confluence settings (this workspace)</h3>
+    <div class="jc-cols"><div class="jc-col">
+    <div class="jc-step"><b>① Jira</b> <span class="muted tiny">— set it up, then 🔌 Test</span></div>
     <label>Jira address<input id="jiraUrl" placeholder="https://yourcompany.atlassian.net  or  https://jira.company.com"></label>
     <label>Sign-in type<select id="jiraMode"><option value="cloud">Jira Cloud — email + API token</option><option value="server">Jira Server / Data Center — personal access token</option><option value="basic">Username + password</option><option value="browser">Sign in with browser — your normal Jira login, SSO too (Desktop version)</option></select></label>
     <label id="jiraUserRow">Email / username<input id="jiraUser" autocomplete="off"></label>
@@ -716,8 +719,18 @@
       <div class="row"><button type="button" id="jiraSignIn" class="primary">🔑 Sign in with browser…</button><span id="jiraSignState" class="muted"></span></div>
       <div class="muted tiny">A Jira window opens: log in as you normally do (SSO / MFA). QuietSignal notices when you're in and hides the window — closing it is fine too. Tick “Remember me” / “Stay signed in” if the login page offers it. QuietSignal keeps the session alive while it runs and signs in again by itself when it can.</div>
     </div>
-    <label>Show sub-tasks and linked issues whose key starts with<input id="jiraPrefix" placeholder="CM-"></label>
+    <label title="Show sub-tasks and linked issues whose key starts with this (e.g. CM- for change records)">Sub-task key prefix<input id="jiraPrefix" placeholder="CM-"></label>
     <div class="muted tiny">Jira Cloud: create an API token at id.atlassian.com → Security → API tokens. Jira Server/DC: your profile → Personal Access Tokens. The token is stored encrypted and never shown again.</div>
+    <div class="row"><button type="button" id="jiraTest" title="Try these settings now (before saving): reads who you are in Jira — nothing is changed">🔌 Test Jira</button><span id="jiraTestState" class="muted tiny jira-test"></span></div>
+    </div><div class="jc-col">
+    <div class="jc-step"><b>② Confluence</b> <span class="muted tiny">— for 🔎 Ask: try the same sign-in as Jira; if it doesn't work, give Confluence its own</span></div>
+    <label>Confluence sign-in<select id="confMode"><option value="jira">Same sign-in as Jira</option><option value="server">Its own: Server / Data Center — personal access token</option><option value="cloud">Its own: Confluence Cloud — email + API token</option><option value="basic">Its own: username + password</option><option value="browser">Its own: sign in with the browser (Desktop) — SSO / MFA</option></select></label>
+    <label>Confluence address<input id="confUrl" placeholder="" spellcheck="false"></label>
+    <label id="confUserRow">Email / username<input id="confUser" autocomplete="off"></label>
+    <label id="confTokenRow">Token / password<input id="confToken" type="password" autocomplete="new-password"></label>
+    <div id="confBrowserRow" class="row" hidden><button type="button" id="confSignIn" class="primary">🔑 Sign in to Confluence with the browser…</button><span id="confSignState" class="muted tiny"></span></div>
+    <div class="row"><button type="button" id="confTest" title="Try Confluence with these settings now (before saving) — reads one space, nothing is changed">🔌 Test Confluence</button><span id="confTestState2" class="muted tiny jira-test"></span><button type="button" id="confOwn" class="linklike" hidden>Use different settings for Confluence…</button></div>
+    </div></div>
     <div class="row end"><button value="cancel" formnovalidate>Cancel</button><button value="save" class="primary">Save</button></div>
   </form>
 </dialog>
@@ -836,6 +849,7 @@
 <script src="termplus.js"></script>
 <script src="weekly.js"></script>
 <script src="pwage.js"></script>
+<script src="jump.js"></script>
 <script src="sqlplus.js"></script>
 <script src="filesplus.js"></script>
 </body>

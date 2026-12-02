@@ -402,7 +402,7 @@ table.grid { display: table; border-collapse: collapse; /* not the dialog .grid 
 
 /* jira */
 .jira-layout { display: grid; grid-template-columns: minmax(320px, 40%) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; }
-#jiraDlg { width: min(520px, 94vw); } #jiraDlg label { margin-bottom: 8px; }
+#jiraDlg { width: min(1180px, 96vw); } #jiraDlg label { margin-bottom: 6px; }
 .tnode.jn .nm { overflow: hidden; text-overflow: ellipsis; }
 .tnode.jn.issue { font-size: calc(13px * var(--ui-scale)); } .tnode.jn.folder { color: var(--muted); }
 .jstat { font-size: calc(12px * var(--ui-scale)); border: 1px solid var(--border); border-radius: 8px; padding: 0 6px; color: var(--muted); white-space: nowrap; margin-left: auto; }
@@ -2510,4 +2510,31 @@ dialog.red-dlg:not([open]) { display: none; }
 .red-host { flex: 1; min-height: 0; position: relative; border: 1px solid var(--border, #ccc); }
 .red-host .CodeMirror { position: absolute; inset: 0; height: auto; font: var(--fs-editor)/1.5 var(--toad-mono); }
 .ftab.dropinto { outline: 2px dashed var(--accent, #2563eb); }
+/* 🔌 Test in Jira settings */
+.jira-test { max-width: 46em; overflow-wrap: anywhere; }
+.jira-test.ok { color: var(--ok); } .jira-test.err { color: var(--danger); }
+/* the Jira & Confluence window: ① then ② */
+/* wide and short: Jira on the left, Confluence on the right; each label beside its field */
+#jiraDlg .jc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+#jiraDlg .jc-col + .jc-col { border-left: 1px solid var(--border, #ddd); padding-left: 22px; }
+#jiraDlg .jc-step { margin: 0 0 8px; }
+#jiraDlg .jc-col > label { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); align-items: center; gap: 8px; }
+#jiraDlg .jc-col > label[hidden] { display: none; }
+#jiraDlg .jc-col > label > input, #jiraDlg .jc-col > label > select { min-width: 0; width: 100%; }
+#jiraDlg .jc-col > .muted.tiny { margin: 2px 0 6px; }
+@media (max-width: 860px) { #jiraDlg .jc-cols { grid-template-columns: 1fr; } #jiraDlg .jc-col + .jc-col { border-left: 0; padding-left: 0; border-top: 1px solid var(--border, #ddd); padding-top: 8px; } }
+dialog.jump-dlg { width: min(560px, 96vw); }
+dialog.jump-dlg details { margin: 4px 0 8px; }
+dialog.jump-dlg .jump-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+dialog.jump-dlg .jump-cols > div + div { border-left: 1px solid var(--border, #ddd); padding-left: 22px; }
+dialog.jump-dlg label { margin-bottom: 6px; }
+/* 🪜 the jump server button at the top */
+.jumpbtn { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 12px; border: 1px solid var(--border, #ccc); background: var(--panel); margin-right: 8px; font-size: calc(12px * var(--ui-scale)); white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+.jumpbtn[hidden] { display: none; }
+.jumpbtn.connected { border-color: var(--ok); color: var(--ok); }
+.jumpbtn.connecting { border-color: #b45309; color: #b45309; }
+.jumpbtn.failed { border-color: var(--danger); color: var(--danger); }
+/* 🔌 the jump server Test, like a terminal */
+.jump-log { background: #000; color: #bbb; font: 12px/1.45 var(--toad-mono); padding: 6px 8px; border-radius: 4px; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 6px 0; }
+.jump-log .ok { color: #55ff55; } .jump-log .err { color: #ff5555; } .jump-log .srv { color: #ffff55; }
 

@@ -40,7 +40,7 @@ func (s *Store) SetConfluenceConfig(c ConfluenceConfig) {
 	if c.Token == "" { // blank keeps the saved token
 		c.Token = s.st.Confluence.Token
 	}
-	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
+	c.BaseURL = siteRoot(c.BaseURL) // a pasted page link: its site
 	s.st.Confluence = c
 	s.changed()
 }
@@ -63,12 +63,15 @@ var confSess struct {
 
 // effective: the address and login actually used ("jira" borrows Jira's).
 func (a *App) confEffective() (ConfluenceConfig, error) {
-	c := a.store.ConfluenceConfig()
+	return confResolve(a.store.ConfluenceConfig(), a.store.JiraConfig())
+}
+
+// confResolve: the address and sign-in Confluence is reached with ("same as Jira": Jira's).
+func confResolve(c ConfluenceConfig, j JiraConfig) (ConfluenceConfig, error) {
 	if c.Mode == "" && c.BaseURL == "" { // never set up: try the Jira login (Atlassian Cloud: <site>/wiki)
 		c.Mode = "jira"
 	}
 	if c.Mode == "jira" {
-		j := a.store.JiraConfig()
 		if j.BaseURL == "" {
 			return c, errors.New("set up Jira first (or give Confluence its own sign-in)")
 		}
@@ -103,8 +106,14 @@ func (a *App) confGet0(path string, out any) error {
 	if err != nil {
 		return err
 	}
+	return a.confGetWith(c, path, out, true)
+}
+
+// confGetWith reads from Confluence with c; record: remember whether it worked (not for a Test of unsaved values).
+func (a *App) confGetWith(c ConfluenceConfig, path string, out any, record bool) error {
 	var st int
 	var body string
+	var err error
 	if c.Mode == "browser" {
 		if confWinFetch == nil {
 			return errors.New("“Sign in with browser” works in QuietSignal-Desktop.exe — in the web version use a token")
@@ -133,10 +142,22 @@ func (a *App) confGet0(path string, out any) error {
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 		st, body = resp.StatusCode, string(b)
+		if st < 300 {
+			if err := webPageAnswer("Confluence", st, resp.Request.URL.String(), body, confPageHint); err != nil {
+				if record {
+					confSess.Lock()
+					confSess.ok, confSess.at = false, time.Now()
+					confSess.Unlock()
+				}
+				return err
+			}
+		}
 	}
-	confSess.Lock()
-	confSess.ok, confSess.at = st < 300, time.Now()
-	confSess.Unlock()
+	if record {
+		confSess.Lock()
+		confSess.ok, confSess.at = st < 300, time.Now()
+		confSess.Unlock()
+	}
 	switch {
 	case st == 401:
 		return errors.New("not signed in to Confluence — ⚙ Settings → Ask")
@@ -296,4 +317,37 @@ func (a *App) handleConfluenceBrowser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// POST /api/confluence/try {conf, jira}: Test in the Jira & Confluence window — the values as typed
+// (blank tokens: the saved ones; "same as Jira" uses the Jira values typed there), not saved. Reads only.
+func (a *App) handleConfluenceTry(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Conf ConfluenceConfig `json:"conf"`
+		Jira JiraConfig       `json:"jira"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if in.Conf.Token == "" {
+		in.Conf.Token = a.store.ConfluenceConfig().Token
+	}
+	if in.Jira.Token == "" {
+		in.Jira.Token = a.store.JiraConfig().Token
+	}
+	in.Conf.BaseURL, in.Jira.BaseURL = siteRoot(in.Conf.BaseURL), siteRoot(in.Jira.BaseURL)
+	c, err := confResolve(in.Conf, in.Jira)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	var res struct {
+		Size int `json:"size"`
+	}
+	if err := a.confGetWith(c, "/rest/api/space?limit=1", &res, false); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	writeJSON(w, map[string]string{"base_url": c.BaseURL})
 }

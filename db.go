@@ -187,7 +187,13 @@ func (a *App) handleDBOpen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	driver, dsn, err := dbDSN(e, user, pass, in.Database)
+	de, err := a.dbThroughJump(e) // 🪜 the jump server, when one is set up
+	if err != nil {
+		a.store.SetStatus(e.ID, err)
+		writeErr(w, 502, err)
+		return
+	}
+	driver, dsn, err := dbDSN(de, user, pass, in.Database)
 	if err != nil {
 		writeErr(w, 400, err)
 		return

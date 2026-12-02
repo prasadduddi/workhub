@@ -847,7 +847,7 @@ function svcHTML(e) {
   if (e.has_password) rows.push(['Password', pwHTML(e.password)]);
   if (e.key_file) rows.push(['Key', esc(e.key_file)]);
   if (e.last_dir) rows.push(['Last folder', `<span class="copy" data-copy="${esc(e.last_dir)}">${esc(e.last_dir)}</span>`]);
-  Object.entries(e.extra || {}).filter(([k]) => k !== 'run_macros' && k !== 'color').forEach(([k, v]) => rows.push([esc(EXTRA_LABELS[k] || k) + (k === 'commands' ? (e.extra.run_macros === '1' ? ' ▶' : ' (off)') : ''), `<span class="copy" data-copy="${esc(v)}" style="white-space:pre-wrap">${esc(v)}</span>`]));
+  Object.entries(e.extra || {}).filter(([k]) => k !== 'run_macros' && k !== 'color').forEach(([k, v]) => rows.push([esc(EXTRA_LABELS[k] || k) + (k === 'commands' ? (e.extra.run_macros === '1' ? ' ▶' : ' (off)') : ''), `<span class="copy" data-copy="${esc(v)}" style="white-space:pre-wrap">${esc(k === 'jump' ? `yes${typeof Jump !== 'undefined' && Jump.label() ? ' — ' + Jump.label() : ''}` : v)}</span>`]));
   if (e.tags?.length) rows.push(['Tags', `<span class="tag">${e.tags.map(esc).join(', ')}</span>`]);
   if (e.notes) rows.push(['Notes', `<span class="muted">${esc(e.notes)}</span>`]);
   // where it was captured from is in Details (click the card)
@@ -1025,7 +1025,7 @@ const captureText = e => (c => c ? `${shortWhen(c.at)} · ${c.source ? sourceNam
 const COPY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
 // Full details of one connection in a pop-up: every field with its own Copy button.
 // Every detail of an entry as [label, value] rows (details pop-up, Copy all).
-const EXTRA_LABELS = { commands: 'Commands after connecting', run_macros: 'Run macros', auth: 'Login', start_dir: 'Start in folder', snippets: 'Snippets' };
+const EXTRA_LABELS = { commands: 'Commands after connecting', run_macros: 'Run macros', auth: 'Login', start_dir: 'Start in folder', snippets: 'Snippets', jump: 'Through the jump server' };
 function detailRows(e) {
   const svc = dbService(e), when = t => t ? new Date(t).toLocaleString() : '';
   const rows = [
@@ -1035,7 +1035,7 @@ function detailRows(e) {
     [svc?.sid ? 'SID' : dbKindOf(e) === 'postgres' ? 'Database' : 'Service name', svc?.name],
     ['Username', e.username], ['Password', e.password], [e.status === 'ok' ? 'Other passwords' : 'Previous passwords', (e.prev_passwords || []).join('\n')],
     ['Key file', e.key_file], ['Last folder', e.last_dir],
-    ...Object.entries(e.extra || {}).filter(([k]) => !DB_KEYS.includes(k) && k !== 'color').map(([k, v]) => EXTRA_LABELS[k] ? [EXTRA_LABELS[k], k === 'run_macros' ? 'yes' : k === 'auth' ? 'key / SSO (no password needed)' : v] : [k, v]),
+    ...Object.entries(e.extra || {}).filter(([k]) => !DB_KEYS.includes(k) && k !== 'color').map(([k, v]) => EXTRA_LABELS[k] ? [EXTRA_LABELS[k], k === 'run_macros' ? 'yes' : k === 'auth' ? 'key / SSO (no password needed)' : k === 'jump' ? `yes${typeof Jump !== 'undefined' && Jump.label() ? ' — ' + Jump.label() : ''}` : v] : [k, v]),
     ['Tags', (e.tags || []).join(', ')], ['Notes', e.notes],
     ['Last used', when(e.last_used)],
     ...(e.captures?.length ? e.captures.slice().reverse().map((c, i) => [i ? 'Also captured' : 'Captured', `${when(c.at)} · ${sourceName(c)}`]) : [['Captured', captureText(e)]]),
@@ -1404,9 +1404,19 @@ function entryMore(on) {
 }
 $('#entryMoreBtn').onclick = () => entryMore(!$('#entryForm').classList.contains('more'));
 const DB_KEYS = ['service', 'service_name', 'database', 'db_name', 'dbname', 'sid'];
+// The window's title names the type: Edit SQL connection, New SSH connection, Edit FTP connection…
+function entryDlgTitle() {
+  const f = $('#entryForm'), p = f.protocol.value.trim().toLowerCase(), port = +f.port.value;
+  const x = { protocol: p, port, host: f.host.value.trim(), url: f.url.value.trim() };
+  const type = dbKindOf(x) ? 'SQL' : /^(ftp|ftps)$/.test(p) || (!p && port === 21) ? 'FTP' : p === 'sftp' ? 'SFTP' : /^(ssh|)$/.test(p) && x.host && (!port || port === 22 || p === 'ssh') ? 'SSH'
+    : /^(rdp)$/.test(p) || port === 3389 ? 'RDP' : x.url || /^https?$/.test(p) ? 'web link' : '';
+  $('#entryDlgTitle').textContent = `${editing?.id ? 'Edit' : 'New'} ${type ? type + ' ' : ''}${type === 'web link' ? '' : 'connection'}`.replace(/\s+$/, '');
+}
+
 function dbFieldsVisible() {
   const f = $('#entryForm'), p = f.protocol.value.trim().toLowerCase(), port = +f.port.value;
   const kind = dbKindOf({ protocol: p, port });
+  entryDlgTitle();
   $('#dbNameRow').style.display = kind ? '' : 'none';
   $('#startDirRow').style.display = kind ? 'none' : ''; // a folder means nothing for a database
   $('#sidRow').style.display = kind === 'oracle' ? '' : 'none';
@@ -1414,6 +1424,7 @@ function dbFieldsVisible() {
 }
 // Typing a database port fills in Type (oracle/postgres) unless the user chose one.
 $('#entryForm').protocol.addEventListener('input', e => { delete e.target.dataset.auto; dbFieldsVisible(); });
+for (const k of ['host', 'url']) $('#entryForm')[k].addEventListener('input', () => entryDlgTitle()); // the title follows what it is
 $('#entryForm').port.addEventListener('input', () => {
   const f = $('#entryForm'), kind = dbKindByPort(+f.port.value);
   if (!f.protocol.value.trim() || f.protocol.dataset.auto) {

@@ -61,6 +61,9 @@ func (c *jiraClient) write(method, path string, body any, out ...any) error {
 		return err
 	}
 	if len(out) > 0 {
+		if err := webPageAnswer("Jira", resp.StatusCode, resp.Request.URL.String(), string(data), jiraPageHint); err != nil {
+			return err
+		}
 		return json.Unmarshal(data, out[0])
 	}
 	return nil

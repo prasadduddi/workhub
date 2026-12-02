@@ -374,6 +374,18 @@ const HELP_TOPICS = [
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
     'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'The jump server (two passwords on the way in)', k: 'jump server proxyjump ssh -J bastion two passwords database 1522 gitbash tunnel gateway', v: 'terminal', s: [
+    '⚙ Settings → Connections → Jump server → Set up…: ① the host / IP the first password is asked for, its user and password; ② only if a second password is asked — a second server: its host / IP, user and password; the same server asking a second time: just the password in ②. Passwords are saved encrypted and never shown again.',
+    '🔌 Test logs in with what is typed. “Connect when QuietSignal starts” connects it at start and again by itself when it drops (a notice says when it was lost and when it is back).',
+    'Once set up, every SSH server and every database is reached through it — your database can simply be saved as itself (e.g. its IP and port 1521); no ssh -L needed. This PC (localhost) and the jump server itself are connected to directly.',
+    'The 🪜 button at the top: ⏳ while connecting (which step), ✓ connected, ✕ failed (hover for why). Click it to connect, disconnect, or open the settings.',
+  ] },
+  { t: 'Set up Jira and Confluence (and test them)', k: 'jira confluence settings setup test sign in token address sso ask', v: 'jira', s: [
+    'Tickets → ◆ Jira → ⚙ Settings… (or ⚙ Settings → Ask → Jira & Confluence settings…) opens one window for both.',
+    '① Jira: its address, how you sign in and the token; 🔌 Test Jira says “✓ Connected as …” or what is wrong (e.g. a sign-in page in the way, a wrong address, 401).',
+    '② Confluence (for 🔎 Ask): first try “Same sign-in as Jira” with 🔌 Test Confluence. That is right for Atlassian Cloud (Confluence at your site + /wiki). If it fails — usual on Jira Server / Data Center — press “Use different settings for Confluence” and give its own address (e.g. https://confluence.example.com) and token, then test again.',
+    'Both are tried with what is typed in the window (blank token: the saved one) and only saved with Save. A pasted page link is cut back to the site’s address.',
+  ] },
   { t: 'SQL: names as you type, Format, sort and filter', k: 'sql autocomplete columns tables format beautify sort filter grid toad ctrl space', v: 'sql', s: [
     'Ctrl+Space offers table and view names (and the columns of the tables in your FROM / JOIN). After “alias.” or “table.” the columns of that table are offered by themselves. ↑ ↓ choose, Enter or Tab put it in, Esc closes.',
     '✨ Format (or Ctrl+Shift+F, as in TOAD) lays out the SQL — or the selected part: keywords in capitals, one clause per line, AND / OR and select columns indented.',

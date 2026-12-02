@@ -113,8 +113,9 @@ func TestPostgresTree(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs a temporary PostgreSQL server")
 	}
+	port := freePort() // not a fixed port: one left over (or another PostgreSQL) made this fail
 	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
-		Port(54330).Username("tester").Password("pw").Database("app").
+		Port(uint32(port)).Username("tester").Password("pw").Database("app").
 		RuntimePath(t.TempDir()).CachePath(os.TempDir() + "/workhub-pg-cache"))
 	if err := pg.Start(); err != nil {
 		t.Fatal(err)
@@ -122,7 +123,7 @@ func TestPostgresTree(t *testing.T) {
 	defer pg.Stop()
 	store, _ := OpenStore(t.TempDir())
 	a := &App{store: store, dbs: newDBManager()}
-	v, _ := store.SaveEntry(EntryInput{Host: "127.0.0.1", Port: 54330, Protocol: "postgres", Username: "tester", Password: ptr("pw"),
+	v, _ := store.SaveEntry(EntryInput{Host: "127.0.0.1", Port: port, Protocol: "postgres", Username: "tester", Password: ptr("pw"),
 		Extra: map[string]string{"database": "app"}})
 	rec := httptest.NewRecorder()
 	b, _ := json.Marshal(map[string]any{"id": v.ID})

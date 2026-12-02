@@ -76,13 +76,7 @@ const Ask = {
     const signed = this.conf?.signed_in ? '✓ connected' : '';
     return [
       row('🔎 Ask', 'Search Confluence pages, Jira issues, Azure DevOps work items and your own threads together from the 🔎 Ask page in the left menu. Jira and Azure DevOps use their own settings.', btn('ask-open', 'Open Ask')),
-      row('Confluence sign-in', 'Same as Jira works for Atlassian Cloud (Confluence at <site>/wiki). Server / Data Center: its own address and a personal access token, or sign in with the browser.',
-        sel('conf-mode', mode, [['jira', 'Same as my Jira login (Atlassian Cloud)'], ['browser', 'Sign in with browser (Desktop) — SSO / MFA'], ['cloud', 'Confluence Cloud — email + API token'], ['server', 'Server / Data Center — personal access token'], ['basic', 'Username + password']])),
-      row('Confluence address', mode === 'jira' ? 'Leave empty to use your Jira site + /wiki' : 'e.g. https://acme.atlassian.net/wiki or https://confluence.acme.com', inp('conf-url', c.base_url, mode === 'jira' ? '(your Jira site)/wiki' : 'https://…')),
-      ...(mode === 'cloud' || mode === 'basic' ? [row(mode === 'cloud' ? 'Email' : 'Username', '', inp('conf-user', c.user, mode === 'cloud' ? 'you@example.com' : 'username'))] : []),
-      ...(['cloud', 'server', 'basic'].includes(mode) ? [row(mode === 'basic' ? 'Password' : 'Token', 'Stored encrypted; never shown again. Cloud: id.atlassian.com → Security → API tokens. Server/DC: your profile → Personal Access Tokens.', inp('conf-token', '', this.conf?.has_token ? '(saved — leave blank to keep)' : 'token', 'password'))] : []),
-      ...(mode === 'browser' ? [row('Sign in', this.conf?.browser ? 'A Confluence window opens: log in as usual (SSO / MFA). QuietSignal notices when you are in and hides the window.' : 'Works in QuietSignal-Desktop.exe — in the web version pick a token sign-in.',
-        `<span id="confSignState" class="muted tiny">${signed}</span> ${btn('conf-signin', '🔑 Sign in with browser…', 'primary')}`)] : []),
+      row('Confluence sign-in', `${esc({ jira: 'Same sign-in as Jira', server: 'Its own — personal access token', cloud: 'Its own — email + API token', basic: 'Its own — username + password', browser: 'Its own — browser sign-in' }[mode] || mode)}${c.base_url ? ' · ' + esc(c.base_url) : ''} — set up and tested together with Jira`, btn('conf-open', 'Jira & Confluence settings…', 'primary')),
       row('Check the connection', '', `<span id="confTestState" class="muted tiny">${signed}</span> ${btn('conf-test', 'Test')}`),
       ...await this.indexRows(row, btn, sw, sel),
       row('✨ AI answers', 'Off by default. When on, the Ask page can write a short answer from the best matches: those pages and issues are sent to Anthropic (Claude) with your own API key — check that your company allows this.', sw('ask-ai', this.cfg.ai)),
@@ -141,13 +135,14 @@ const Ask = {
       d.close(); Settings.tab = 'ask'; Settings.render();
     });
   },
-  async saveConf() {
+  async saveConf(vals) {
+    if (vals) return api('PUT', '/api/confluence/config', vals); // from the Jira & Confluence window
     const v = k => $(`#settingsBody [data-set="${k}"]`)?.value ?? undefined;
     const c = this.conf?.config || {};
     await api('PUT', '/api/confluence/config', { base_url: (v('conf-url') ?? c.base_url ?? '').trim(), mode: v('conf-mode') || c.mode || 'jira', user: (v('conf-user') ?? c.user ?? '').trim(), token: v('conf-token') || '' });
   },
-  async signIn() {
-    await this.saveConf();
+  async signIn(vals) {
+    await this.saveConf(vals);
     try { await api('POST', '/api/confluence/browser', {}); } catch (err) { return toast(err.message, true); }
     const st = () => $('#confSignState');
     if (st()) st().textContent = '⏳ Waiting for you to log in in the Confluence window…';
@@ -223,6 +218,7 @@ $('#settingsBody').addEventListener('click', async e => {
       if (!await askYes('Delete the local copy of Confluence?\n\nThe downloaded pages are removed from this laptop; the local copy is switched off. Confluence itself is not touched.')) break;
       await api('DELETE', '/api/confindex'); toast('Local copy deleted'); Settings.tab = 'ask'; Settings.render(); break;
     case 'conf-signin': Ask.signIn(); break;
+    case 'conf-open': $('#settingsDlg').close(); show('jira'); Jira.settings(); break;
     case 'conf-test': {
       await Ask.saveConf();
       const s = $('#confTestState'); if (s) s.textContent = '⏳ …';

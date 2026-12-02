@@ -284,3 +284,83 @@ func TestDemoLabJiraMailMonitor(t *testing.T) {
 		t.Fatal("a normal workspace started the demo lab")
 	}
 }
+
+// The jump server (ssh -J): set up once in Settings — ① and ② (two logins) — then every SSH
+// server and database goes through it, except this PC (127.0.0.1 here is "this PC"; the
+// pretend "remote" servers are at 10.0.0.5, which the demo jump servers forward to their own ports).
+func TestJumpServer(t *testing.T) {
+	a, l := startTestLab(t)
+	a.tunnels = &tunnelManager{}
+	h1, h2, hb := l.hosts["app1"], l.hosts["app2"], l.hosts["batch"]
+	pb := hb.pass
+	remote := func(name, host string, port int, extra map[string]string) Entry {
+		v, _ := a.store.SaveEntry(EntryInput{Name: name, Host: host, Port: port, Protocol: "ssh", Username: hb.user, Password: &pb, Extra: extra})
+		e, _ := a.store.Entry(v.ID)
+		return e
+	}
+	behind := remote("behind", "10.0.0.5", l.port("batch"), nil)
+	if a.viaJump(behind.Host, 22) {
+		t.Fatal("through a jump server that isn't set up")
+	}
+	// ① then ②: two logins, both from the settings
+	a.store.SetJumpServer(JumpConfig{Host: "127.0.0.1", Port: l.port("app1"), User: h1.user, Password: h1.pass,
+		Host2: "10.0.0.5", Port2: l.port("app2"), User2: h2.user, Password2: h2.pass})
+	c, err := a.dialSSH(behind, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := c.NewSession()
+	out, _ := s.CombinedOutput("hostname")
+	s.Close()
+	c.Close()
+	if strings.TrimSpace(string(out)) != hb.name {
+		t.Fatalf("reached %q, want %q", out, hb.name)
+	}
+	_, st := call(t, a.handleJumpStatus, "GET", "/", "")
+	if st["state"] != "connected" || st["set_up"] != true {
+		t.Fatalf("status: %v", st)
+	}
+	// this PC stays direct, with the jump server set up
+	local := remote("local", "127.0.0.1", l.port("batch"), nil)
+	if c, err := a.dialSSH(local, "", ""); err != nil {
+		t.Fatalf("localhost: %v", err)
+	} else {
+		c.Close()
+	}
+	if a.viaJump("127.0.0.1", 22) || a.viaJump("localhost", 1521) || a.viaJump("127.0.0.1", l.port("app1")) || !a.viaJump("db.example.com", 1521) {
+		t.Fatal("which addresses go through the jump server")
+	}
+	// the page never gets the passwords
+	_, got := call(t, a.handleJumpGet, "GET", "/", "")
+	if j := got["jump"].(map[string]any); j["password"] != nil || j["password2"] != nil || got["has_password"] != true || got["has_password2"] != true {
+		t.Fatalf("jump config to the page: %v", got)
+	}
+	// a database at a remote address: a private port on this PC, through the jump server
+	db := Entry{Name: "db", Host: "10.0.0.5", Port: l.port("pg"), Protocol: "postgres", Username: "pay_app", Password: "Pay#App26", Extra: map[string]string{"database": demoDBName}}
+	de, err := a.dbThroughJump(db)
+	if err != nil || de.Host != "127.0.0.1" || de.Port == db.Port {
+		t.Fatalf("db through the jump server: %+v %v", de, err)
+	}
+	if label, err := a.testDB(db); err != nil {
+		t.Fatalf("%s through the jump server: %v", label, err)
+	}
+	// Disconnect, and Test in Settings (typed values; blank passwords = saved; nothing saved)
+	call(t, a.handleJumpDisconnect, "POST", "/", "")
+	if _, st := call(t, a.handleJumpStatus, "GET", "/", ""); st["state"] != "off" {
+		t.Fatalf("after disconnect: %v", st)
+	}
+	if code, out := call(t, a.handleJumpTest, "POST", "/", fmt.Sprintf(`{"host":"127.0.0.1","port":%d,"user":%q,"host2":"10.0.0.5","port2":%d,"user2":%q}`, l.port("app1"), h1.user, l.port("app2"), h2.user)); code != 200 || out["host2"] != "10.0.0.5" {
+		t.Fatalf("test: %d %v", code, out)
+	}
+	if code, out := call(t, a.handleJumpTest, "POST", "/", fmt.Sprintf(`{"host":"127.0.0.1","port":%d,"user":%q,"host2":"10.0.0.5","port2":%d,"user2":%q,"password2":"nope"}`, l.port("app1"), h1.user, l.port("app2"), h2.user)); code != 400 || !strings.Contains(out["error"].(string), "second step") {
+		t.Fatalf("wrong second password: %d %v", code, out)
+	}
+	// a wrong first password: the message names the jump server, the button says failed
+	a.store.SetJumpServer(JumpConfig{Host: "127.0.0.1", Port: l.port("app1"), User: h1.user, Password: "nope"})
+	if _, err := a.dialSSH(behind, "", ""); err == nil || !strings.Contains(err.Error(), "jump server 127.0.0.1") {
+		t.Fatalf("wrong jump password: %v", err)
+	}
+	if _, st := call(t, a.handleJumpStatus, "GET", "/", ""); st["state"] != "failed" {
+		t.Fatalf("status after a refused login: %v", st)
+	}
+}

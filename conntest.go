@@ -102,7 +102,11 @@ func (a *App) testDB(e Entry) (string, error) {
 	if e.Username == "" {
 		return label, errors.New("enter a username")
 	}
-	driver, dsn, err := dbDSN(e, e.Username, e.Password, "")
+	de, err := a.dbThroughJump(e) // 🪜 the jump server, when one is set up
+	if err != nil {
+		return label, err
+	}
+	driver, dsn, err := dbDSN(de, e.Username, e.Password, "")
 	if err != nil {
 		return label, err
 	}

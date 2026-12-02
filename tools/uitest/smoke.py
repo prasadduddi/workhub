@@ -77,6 +77,18 @@ def check(name):
     return wrap
 
 
+def fake_media():  # a pretend screen (a canvas) and pretend sounds stand in for the browser's picker and the microphone
+    ev("""(() => { const fake = (video, audio) => { const tr = [];
+              if (video) { const c = Object.assign(document.createElement('canvas'), { width: 320, height: 200 }), x = c.getContext('2d');
+                setInterval(() => { x.fillStyle = '#' + Math.floor(Math.random() * 4095).toString(16).padStart(3, '0'); x.fillRect(0, 0, 320, 200); }, 50);
+                tr.push(...c.captureStream(15).getVideoTracks()); }
+              if (audio) { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); tr.push(...d.stream.getAudioTracks()); }
+              return new MediaStream(tr); };
+            window.__rec = [];
+            navigator.mediaDevices.getDisplayMedia = async o => (__rec.push(['screen', !!o.audio, o.video.displaySurface]), fake(true, !!o.audio && !window.__noSys));
+            navigator.mediaDevices.getUserMedia = async () => (__rec.push(['mic']), fake(false, true)); })(); 0""")
+
+
 def settle_side():  # the left menu slides open / closed: wait until it has (clicks while it slides are ignored)
     pg.wait_for_function("!document.body.classList.contains('side-anim')", timeout=3000)
 
@@ -121,7 +133,8 @@ with sync_playwright() as p:
     except Exception:
         pass
     pg.wait_for_timeout(300)
-    BEFORE.append(lambda: (close_dialogs(), pg.keyboard.press("Escape")))
+    BEFORE.append(lambda: (close_dialogs(), pg.keyboard.press("Escape"),  # nothing left over from the check before
+                           ev("(() => { const m = document.querySelector('#ctxMenu'); if (m) m.hidden = true; if (typeof Recorder !== 'undefined' && Recorder.rec) { Recorder.rec.discard = true; Recorder.stop(); } })()")))
     ev("EnvSwitch.set('ALL')")  # most checks use the lab servers (UAT); the default (Others) is checked on its own
 
     @check("page loads without errors")
@@ -741,7 +754,7 @@ with sync_playwright() as p:
         pg.click("#ctxMenu button:has-text('Rename…')"); pg.wait_for_selector("dialog.askbox[open]")
         pg.fill("dialog.askbox[open] input", "SMOKE-1 renamed thread"); pg.keyboard.press("Enter")
         pg.wait_for_function(f"Work.list.find(w => w.id === '{w['id']}')?.title === 'SMOKE-1 renamed thread'", timeout=5000)
-        expect("SMOKE-1 renamed thread" in pg.inner_text(f"#workList [data-work='{w['id']}']"), "the list doesn't show the new name")
+        pg.wait_for_function(f"(document.querySelector(\"#workList [data-work='{w['id']}']\")?.textContent || '').includes('SMOKE-1 renamed thread')", timeout=5000)  # else "the list doesn't show the new name"
         expect(pg.input_value("#workTitle") == "SMOKE-1 renamed thread", "the open thread's name didn't change")
         after = ev(f"Work.list.find(w => w.id === '{w['id']}')")
         expect(after["status"] == w["status"] and after.get("jira") == w.get("jira"), f"rename changed more than the name: {after}")
@@ -1249,11 +1262,9 @@ with sync_playwright() as p:
         srch = pg.inner_text("#askOut .ask-srcs")
         expect("Confluence" in srch and "Jira" in srch, f"searched: {srch}")
         pg.click("#settingsTop"); pg.wait_for_timeout(400); pg.click("[data-settab=ask]"); pg.wait_for_timeout(400)
-        expect(pg.locator("#settingsBody select[data-set=conf-mode]").count() == 1 and "AI answers" in pg.inner_text("#settingsBody"), "no Ask settings")
-        pg.select_option("#settingsBody select[data-set=conf-mode]", "browser"); pg.wait_for_timeout(600)
-        expect(pg.locator("#settingsBody [data-set=conf-signin]").count() == 1, "no Sign in with browser button")
-        pg.select_option("#settingsBody select[data-set=conf-mode]", "jira"); pg.wait_for_timeout(600)
-        pg.click("#settingsBody [data-set=conf-test]"); pg.wait_for_timeout(1500)
+        expect(pg.locator("#settingsBody [data-set=conf-open]").count() == 1 and "AI answers" in pg.inner_text("#settingsBody"), "no Ask settings (Confluence: the Jira & Confluence window)")
+        ev("document.querySelector('#confTestState').textContent = ''; 0")  # the earlier "✓ connected" isn't this test's answer
+        pg.click("#settingsBody [data-set=conf-test]"); pg.wait_for_function("/connected|✕|rror/.test(document.querySelector('#confTestState').textContent)", timeout=8000)
         expect("connected" in pg.inner_text("#confTestState"), f"test: {pg.inner_text('#confTestState')}")
         expect(ev("api('GET', '/api/ask/config').then(c => c.ai)") is False, "AI must be off by default")
         close_dialogs()
@@ -1597,16 +1608,7 @@ with sync_playwright() as p:
 
     @check("⏺ record the screen (with sound) and 🎙 sound only: named and posted to the active thread")
     def _():
-        # a pretend screen (a canvas) and pretend sounds stand in for the browser's picker and the microphone
-        ev("""(() => { const fake = (video, audio) => { const tr = [];
-              if (video) { const c = Object.assign(document.createElement('canvas'), { width: 320, height: 200 }), x = c.getContext('2d');
-                setInterval(() => { x.fillStyle = '#' + Math.floor(Math.random() * 4095).toString(16).padStart(3, '0'); x.fillRect(0, 0, 320, 200); }, 50);
-                tr.push(...c.captureStream(15).getVideoTracks()); }
-              if (audio) { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); tr.push(...d.stream.getAudioTracks()); }
-              return new MediaStream(tr); };
-            window.__rec = [];
-            navigator.mediaDevices.getDisplayMedia = async o => (__rec.push(['screen', !!o.audio, o.video.displaySurface]), fake(true, !!o.audio && !window.__noSys));
-            navigator.mediaDevices.getUserMedia = async () => (__rec.push(['mic']), fake(false, true)); })(); 0""")
+        fake_media()  # a pretend screen and pretend sounds stand in for the browser's picker and the microphone
         ev("show('tasks')"); pg.wait_for_selector("#tplus")
         ev("Recorder.last = null; 0")
         pg.click("#tplus"); pg.wait_for_timeout(200)
@@ -1654,6 +1656,7 @@ with sync_playwright() as p:
 
     @check("📝 a meeting's transcript: each side's sound goes with the recording as WAV; the thread says how it went")
     def _():
+        fake_media()  # its own: "⏺ record the screen" may run in another part
         # the speech engine "ready"; catch what the page sends
         ev("""window._realApi2 = api; api = (m, u, b) => u === '/api/speech' && m === 'GET' ? Promise.resolve({ ready: true, setup: {}, models: [], done: [], pending: 1 }) : _realApi2(m, u, b);
             window._realFetch = window.fetch; window._sent = null;
@@ -2210,8 +2213,8 @@ with sync_playwright() as p:
         setsBefore = ev("JSON.stringify(S.settings.term_sets || [])")
         pg.click("#termSets"); pg.wait_for_timeout(300)
         pg.click("#ctxMenu button:has-text('💾 Save')"); pg.wait_for_selector("dialog.askbox[open]")
-        pg.keyboard.type("SMK morning"); pg.keyboard.press("Enter"); pg.wait_for_timeout(600)
-        expect(any(x["name"] == "SMK morning" for x in ev("S.settings.term_sets || []")), "set not saved")
+        pg.keyboard.type("SMK morning"); pg.keyboard.press("Enter")
+        pg.wait_for_function("(S.settings.term_sets || []).some(x => x.name === 'SMK morning')", timeout=5000)  # else "set not saved"
         ev("Term.tabs.slice().forEach(t => Term.close(t))")
         pg.click("#termSets"); pg.wait_for_timeout(300)
         pg.click("#ctxMenu button:has-text('▶ SMK morning')")
@@ -2525,6 +2528,112 @@ with sync_playwright() as p:
         expect(ev("ColorMixFix.needed()") is False, "this browser knows color-mix: nothing should be needed")
         ev("document.getElementById('colorMixFix').remove(); 0")
 
+    @check("Jira settings: 🔌 Test tries the typed values (before saving) — ✓ who you are, or what's wrong")
+    def _():
+        ev("show('jira'); Jira.settings(); 0"); pg.wait_for_selector("#jiraDlg[open]")
+        pg.click("#jiraTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#jiraTestState').textContent)", timeout=10000)
+        expect(pg.inner_text("#jiraTestState").startswith("✓ Connected as"), f"test: {pg.inner_text('#jiraTestState')!r}")
+        pg.fill("#jiraToken", "wrong-token"); pg.click("#jiraTest")
+        pg.wait_for_function("/✕/.test(document.querySelector('#jiraTestState').textContent)", timeout=10000)
+        expect("401" in pg.inner_text("#jiraTestState"), f"wrong token: {pg.inner_text('#jiraTestState')!r}")
+        pg.click("#jiraDlg button[value=cancel]"); pg.wait_for_timeout(200)
+        expect(ev("api('GET', '/api/jira/config').then(c => !!c.has_token)"), "the saved token was lost")
+
+    @check("one Jira & Confluence window: ① Test Jira, ② Test Confluence with the same sign-in; when that fails, its own settings")
+    def _():
+        before = ev("api('GET', '/api/confluence/config').then(r => r.config)")
+        pg.click("#settingsTop"); pg.wait_for_timeout(300); pg.click("[data-settab=ask]"); pg.wait_for_timeout(300)
+        pg.click("#settingsBody [data-set=conf-open]"); pg.wait_for_selector("#jiraDlg[open]")
+        expect("Confluence" in pg.inner_text("#jiraDlg h3"), "not the combined window")
+        pg.wait_for_function("document.querySelector('#confMode').value !== ''", timeout=5000)
+        pg.click("#jiraTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#jiraTestState').textContent)", timeout=10000)
+        expect(pg.inner_text("#jiraTestState").startswith("✓"), f"Jira: {pg.inner_text('#jiraTestState')!r}")
+        pg.select_option("#confMode", "jira"); pg.fill("#confUrl", "")
+        pg.click("#confTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#confTestState2').textContent)", timeout=10000)
+        expect("same sign-in as Jira" in pg.inner_text("#confTestState2"), f"Confluence: {pg.inner_text('#confTestState2')!r}")
+        # the same sign-in at a wrong address fails → "Use different settings" → its own sign-in fields
+        pg.fill("#confUrl", f"http://127.0.0.1:{JIRA}/nowhere")
+        pg.click("#confTest"); pg.wait_for_function("/✕/.test(document.querySelector('#confTestState2').textContent)", timeout=10000)
+        expect(pg.is_visible("#confOwn"), "no 'Use different settings for Confluence'")
+        pg.click("#confOwn")
+        expect(ev("document.querySelector('#confMode').value") == ev("document.querySelector('#jiraMode').value") and pg.is_visible("#confToken"), "own settings not offered")
+        pg.select_option("#confMode", "browser"); expect(pg.is_visible("#confSignIn"), "no browser sign-in for Confluence")
+        pg.click("#jiraDlg button[value=cancel]"); pg.wait_for_timeout(200)
+        after = ev("api('GET', '/api/confluence/config').then(r => r.config)")
+        expect(after == before, f"Cancel saved Confluence: {after} vs {before}")
+
+    @check("🪜 jump server in Settings (① and ②, Test, start with QuietSignal); the 🪜 button connects and shows progress / ✓ / ✕; for every connection")
+    def _():
+        pg.click("#settingsTop"); pg.wait_for_timeout(300); pg.click("[data-settab=connections]"); pg.wait_for_timeout(300)
+        pg.click("#settingsBody [data-set=jumpset]"); pg.wait_for_selector("#jumpDlg[open]")
+        expect(pg.locator("#jumpHost2").count() == 1 and pg.locator("#jumpPass2").count() == 1, "no ② (second password)")
+        pg.fill("#jumpHost", "127.0.0.1"); pg.fill("#jumpPort", "2222"); pg.fill("#jumpUser", "deploy"); pg.fill("#jumpPass", "wrong")
+        pg.click("#jumpTest"); pg.wait_for_function("/✓|✕/.test(document.querySelector('#jumpTestState').textContent)", timeout=15000)
+        expect(pg.inner_text("#jumpTestState").startswith("✕"), "a wrong password passed")
+        expect("unable to authenticate" in pg.inner_text("#jumpLog"), "the server's answer isn't in the log")
+        pg.fill("#jumpPass", "Demo#2026"); pg.click("#jumpTest")
+        pg.wait_for_function("/✓/.test(document.querySelector('#jumpTestState').textContent)", timeout=15000)
+        log = pg.inner_text("#jumpLog")
+        expect(all(x in log for x in ("Connecting to 127.0.0.1:2222", "host key", "password: (the first password)", "✓ Logged in to 127.0.0.1", "hostname; whoami")), f"live log: {log!r}")
+        ev("document.querySelector('#jumpAuto').checked = true; 0")
+        pg.click("#jumpSave")
+        r = ev("api('GET', '/api/jump')")
+        expect(r["jump"]["host"] == "127.0.0.1" and r["jump"]["auto_start"] and r["has_password"] and not r["jump"].get("password"), f"saved / password to the page: {r}")
+        # the 🪜 button: it connects by itself (start-up box ticked on Save) and shows ✓
+        pg.wait_for_selector("#jumpBtn:not([hidden])", timeout=5000)
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('connected')", timeout=15000)
+        pg.click("#jumpBtn"); pg.wait_for_timeout(300)
+        expect("Disconnect" in pg.inner_text("#ctxMenu"), f"menu: {pg.inner_text('#ctxMenu')!r}")
+        pg.click("#ctxMenu button:has-text('Disconnect')")
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('off')", timeout=5000)
+        pg.click("#jumpBtn"); pg.wait_for_timeout(300); pg.click("#ctxMenu button:has-text('Connect')")
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('connected')", timeout=15000)
+        # a wrong password: ✕ with the reason
+        ev("api('PUT', '/api/jump', { host: '127.0.0.1', port: 2222, user: 'deploy', password: 'wrong', auto_start: false }).then(() => api('POST', '/api/jump/disconnect')).then(() => Jump.load()).then(() => Jump.connect())")
+        pg.wait_for_function("document.querySelector('#jumpBtn').classList.contains('failed')", timeout=15000)
+        expect("unable to authenticate" in pg.get_attribute("#jumpBtn", "title"), f"no reason: {pg.get_attribute('#jumpBtn', 'title')!r}")
+        # nothing to tick per connection: it is for every SSH server and database
+        ev("openEntryDialog(S.allEntries.find(e => e.port === 2222)); 0"); pg.wait_for_timeout(300)
+        expect(pg.locator("#entryForm [name=jump]").count() == 0, "a per-connection jump choice is still there")
+        ev("document.querySelector('#entryDlg').close()")
+        ev("api('PUT', '/api/jump', { host: '' }).then(() => api('POST', '/api/jump/disconnect')).then(() => Jump.load()).then(() => Jump.poll())")
+        pg.wait_for_selector("#jumpBtn[hidden]", state="attached", timeout=5000)
+
+    @check("speech engine: “Record without transcript” is remembered (asked once, not at every recording); a failed download says why")
+    def _():
+        ev("""window._realApi3 = api; window._spErr = ''; api = (m, u, b) => u === '/api/speech' && m === 'GET' ? Promise.resolve({ ready: false, engine: false, can_download_engine: true, engine_size: 9168428, model: 'base.en', models: [{ id: 'base.en', size: 147964211 }], setup: { busy: false, error: window._spErr }, done: [] }) : _realApi3(m, u, b); 0""")
+        ev("localStorage.removeItem('recLast2'); window.__askManual = true; 0")
+        try:
+            ev("Recorder.speechReady('audio').then(v => window._sp = v); 0"); pg.wait_for_selector("dialog.askyes[open]")
+            expect("downloads a speech engine once" in pg.inner_text("dialog.askyes[open]"), "not the download question")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_function("window._sp === false", timeout=3000)
+            expect(ev("JSON.parse(localStorage.getItem('recLast2')).audio.txt") is False, "the choice wasn't remembered")
+            # the next recording box starts with the transcript unticked: no question
+            ev("Recorder.ask('audio').then(v => window._o = v); 0"); pg.wait_for_selector("dialog.recask[open]")
+            expect(not ev("document.querySelector('dialog.recask [data-snd=txt]').checked"), "the transcript is ticked again")
+            ev("document.querySelector('dialog.recask').close(); 0")
+            # a failed download: the question says why
+            ev("window._spErr = 'download blocked by the proxy (403)'; Recorder.speechReady('audio').then(v => window._sp2 = v); 0"); pg.wait_for_selector("dialog.askyes[open]")
+            expect("didn't work last time: download blocked by the proxy" in pg.inner_text("dialog.askyes[open]"), "no reason for the earlier failure")
+            pg.click("dialog.askyes[open] [data-ask=no]"); pg.wait_for_function("window._sp2 === false", timeout=3000)
+        finally:
+            ev("api = window._realApi3; window.__askManual = false; localStorage.removeItem('recLast2'); 0")
+
+    @check("Edit window title names the type: Edit SSH / SQL / FTP connection, New … as you type")
+    def _():
+        t = lambda: pg.inner_text("#entryDlgTitle").strip()
+        ev("openEntryDialog(S.allEntries.find(e => e.port === 2222)); 0"); pg.wait_for_timeout(200)
+        expect(t() == "Edit SSH connection", f"ssh: {t()!r}")
+        ev("document.querySelector('#entryDlg').close(); openEntryDialog(S.allEntries.find(e => ['oracle', 'postgres'].includes(e.protocol))); 0"); pg.wait_for_timeout(200)
+        expect(t() == "Edit SQL connection", f"db: {t()!r}")
+        ev("document.querySelector('#entryDlg').close(); openEntryDialog(null); 0"); pg.wait_for_timeout(200)
+        expect(t() == "New connection", f"new: {t()!r}")
+        pg.fill("#entryForm [name=host]", "ftp-01.example.com"); pg.fill("#entryForm [name=protocol]", "ftp"); pg.wait_for_timeout(100)
+        expect(t() == "New FTP connection", f"ftp: {t()!r}")
+        pg.fill("#entryForm [name=protocol]", "oracle"); pg.wait_for_timeout(100)
+        expect(t() == "New SQL connection", f"oracle: {t()!r}")
+        ev("document.querySelector('#entryDlg').close(); 0")
+
     @check("the version in the title bar")
     def _():
         # set and read at once: the 2.5 s refresh puts the real version ("dev") back
@@ -2565,7 +2674,7 @@ with sync_playwright() as p:
         expect("In your repositories" in pg.inner_text("#jiraDetail"), "no ⎇ In your repositories")
         ev("show('git')"); pg.wait_for_timeout(1200)
         expect(pg.locator("#gitLog .tchip[data-tkt='PAY-123']").count() >= 1, "no ticket chips in the Git history")
-        expect(ev("Git.ab && 'base' in Git.ab"), "ahead/behind not asked")
+        pg.wait_for_function("Git.ab && 'base' in Git.ab", timeout=8000)  # asked when the page opens — else "ahead/behind not asked"
         # Find in logs: the dialog and a safe command
         ev("FindLogs.open([])"); pg.wait_for_timeout(300)
         expect(pg.locator("#findLogsDlg .fl-srv").count() >= 3, "no servers to tick")
