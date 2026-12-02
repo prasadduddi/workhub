@@ -374,6 +374,36 @@ const HELP_TOPICS = [
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
     'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'Coloured words in the terminal', k: 'colour color highlight error warn exception words terminal', v: 'terminal', s: [
+    'SSH terminals show ERROR, FATAL, SEVERE, FAILED, …Exception and ORA-00000 in red and WARN in yellow, as the output arrives (written in capitals, so “0 errors” stays plain).',
+    'Your own words: ⚙ Settings → Connections → Colour words in SSH terminals → Words…: one per line, any case; start with ~ for yellow.',
+    'Switch it off there too. It only changes how the text looks here; nothing is sent to the server.',
+  ] },
+  { t: 'Two terminals side by side', k: 'split side by side two terminals panes compare uat prod', v: 'terminal', s: [
+    'Open two terminals, then press ⫿ above them: the one you are in on the left, the last other one on the right.',
+    'Click in a pane to type there (it gets a blue edge). Clicking another tab puts it into that pane. ⫿ again: back to one.',
+  ] },
+  { t: 'Sets of terminals', k: 'set group morning checks open several terminals saved', v: 'terminal', s: [
+    'Open the servers you check together, then 🗂 → 💾 Save the open terminals as a set…, and name it (e.g. Morning checks).',
+    '🗂 → ▶ the set opens them all again. If any is PROD, it asks once. 🗂 → Remove a set deletes the set (not the connections).',
+  ] },
+  { t: 'Snippets: saved commands per server', k: 'snippets commands saved per server restart disk quick', v: 'terminal', s: [
+    'Edit connection → More options → ⚡ Snippets: one per line, “Label :: command” (or just the command).',
+    'Right-click the server in the SSH tree → ⚡ Snippets → pick one: it is typed into that server’s terminal with Enter (a terminal opens if none is). PROD asks first.',
+  ] },
+  { t: 'Due dates on threads', k: 'due date deadline thread today tomorrow calendar reminder', v: 'tasks', s: [
+    'Right-click a thread (or ⋯ in an open one, or several selected) → 📅 Due date: Today, Tomorrow, Friday, Next Monday, In a week, or a date.',
+    'The list shows “due today” / “overdue” in red and “due tomorrow” in orange; 📅 Today shows them under Needs you; the calendar shows them as all-day items.',
+    'From 9:00 the day before and on the day, a notice reminds you (🔔). Done threads are left out.',
+  ] },
+  { t: 'Weekly summary', k: 'weekly summary status report week mail', v: 'tasks', s: [
+    'Tools → 🗓 Weekly summary…: the threads you worked on this week (Monday to now) — ✓ Done, In progress, Blocked / waiting, and Coming up (due in the next 7 days).',
+    'Edit it in the box, then 📋 Copy or ⬇ Save .md. Nothing is sent anywhere.',
+  ] },
+  { t: 'Old passwords', k: 'password age old expire change 90 days', v: 'terminal', s: [
+    'Edit connection shows when its password was last changed. QuietSignal notes it from 1.26.7 on; a password never changed counts from when it was saved.',
+    'Older than the limit (⚙ Settings → Connections, 90 days unless you choose) shows under Needs you. Edit → 🔑 Old passwords… lists them: Edit one, or change it for every login of that user.',
+  ] },
   { t: 'Delete a connection', k: 'delete remove connection recycle bin undo restore', v: 'terminal', s: [
     'Right-click it in a tree → Delete (or select it and press Del), or ⋯ → Delete on its card. Several: select them (Ctrl+click) and do the same.',
     'QuietSignal always asks first, listing what will be deleted (name, user@host:port, environment, folder, password saved). No keeps everything.',

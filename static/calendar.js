@@ -60,6 +60,11 @@ const Cal = {
         if ((en || s) >= from && s <= to) out.push({ kind: 'cm', title: `${c.key} ${c.summary}`, start: s, end: en, allDay: false, url: c.url, sub: `${c.status} · for ${j.key}`, key: c.key, parent: j.key });
       }
     }
+    if (typeof Work !== 'undefined') for (const w of Work.list || []) { // 📅 threads with a due date
+      if (!w.due || w.status === 'done' || w.archived) continue;
+      const s = this.at(w.due);
+      if (s >= new Date(from.getFullYear(), from.getMonth(), from.getDate()) && s <= to) out.push({ kind: 'due', title: '📅 ' + w.title, start: s, end: null, allDay: true, sub: 'Thread due', day: w.due, thread: w.id });
+    }
     return out.sort((a, b) => a.start - b.start);
   },
 

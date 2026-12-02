@@ -37,6 +37,7 @@ type WorkItem struct {
 	ReadAt   time.Time `json:"read_at,omitzero"` // posts after this are unread
 	// 💤 Snoozed: left out of the list until then; it comes back marked "back" (Woke) until opened
 	SnoozeUntil time.Time `json:"snooze_until,omitzero"`
+	Due         string    `json:"due,omitempty"` // 📅 due date, 2006-01-02
 	Woke        bool      `json:"woke,omitempty"`
 	Created     time.Time `json:"created"`
 	Updated     time.Time `json:"updated"`
@@ -290,7 +291,7 @@ func (a *App) handleWorkList(w http.ResponseWriter, r *http.Request) {
 		for _, b := range wi.Blocks {
 			n[b.Kind]++
 		}
-		out = append(out, map[string]any{"id": wi.ID, "title": wi.Title, "status": wi.Status, "tags": wi.Tags, "jira": wi.Jira, "ado": wi.Ado, "updated": wi.Updated, "archived": wi.Archived, "general": wi.General, "starred": wi.Starred, "unread": wi.unread(), "parent": wi.Parent, "snooze_until": wi.SnoozeUntil, "woke": wi.Woke,
+		out = append(out, map[string]any{"id": wi.ID, "title": wi.Title, "status": wi.Status, "tags": wi.Tags, "jira": wi.Jira, "ado": wi.Ado, "updated": wi.Updated, "archived": wi.Archived, "general": wi.General, "starred": wi.Starred, "unread": wi.unread(), "parent": wi.Parent, "snooze_until": wi.SnoozeUntil, "woke": wi.Woke, "due": wi.Due,
 			"notes": n["text"], "links": n["link"], "images": n["image"], "files": n["file"], "posts": n["post"]})
 	}
 	writeJSON(w, out)

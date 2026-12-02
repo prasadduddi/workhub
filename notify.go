@@ -100,5 +100,22 @@ func (a *App) reminderLoop() {
 			a.notify("reminder", "⏰ Reminder — "+p.Title, text, "tasks", p.Thread+"/"+p.Post.ID)
 		}
 		since = now.Add(-time.Minute)
+		a.dueReminders(now, told)
+	}
+}
+
+// dueReminders: from 9:00, a notice for each open thread due tomorrow, and on the day itself (once each).
+func (a *App) dueReminders(now time.Time, told map[string]bool) {
+	if now.Hour() < 9 {
+		return
+	}
+	when := map[string]string{now.Format("2006-01-02"): "today", now.AddDate(0, 0, 1).Format("2006-01-02"): "tomorrow"}
+	for _, w := range a.store.WorkItems() {
+		day := when[w.Due]
+		if day == "" || w.Status == "done" || w.Archived || told["due:"+w.ID+w.Due+day] {
+			continue
+		}
+		told["due:"+w.ID+w.Due+day] = true
+		a.notify("reminder", "📅 Due "+day+" — "+w.Title, "", "tasks", w.ID)
 	}
 }

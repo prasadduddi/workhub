@@ -29,6 +29,7 @@ type Entry struct {
 	Username      string            `json:"username,omitempty"`
 	Password      string            `json:"password,omitempty"`
 	PrevPasswords []string          `json:"prev_passwords,omitempty"`
+	PwChanged     time.Time         `json:"pw_changed,omitzero"` // when the password was last changed (🔑 password age)
 	KeyFile       string            `json:"key_file,omitempty"`
 	Env           string            `json:"env,omitempty"`
 	Tags          []string          `json:"tags,omitempty"`
@@ -108,6 +109,10 @@ type Settings struct {
 	Project          string           `json:"project"`
 	OpenTabs         []string         `json:"open_tabs"`
 	ThreadTemplates  []ThreadTemplate `json:"thread_templates,omitempty"` // "+ New thread ▾" templates you saved (the built-in ones are in the page)
+	NoTermColour     bool             `json:"no_term_colour,omitempty"`   // SSH terminals: don't colour ERROR / WARN… in the output
+	TermWords        string           `json:"term_words,omitempty"`       // more words to colour, one per line ("word" red, "~word" yellow)
+	TermSets         []TermSet        `json:"term_sets,omitempty"`        // 🗂 saved sets of terminals, opened together
+	PwMaxDays        int              `json:"pw_max_days,omitempty"`      // 🔑 a password older than this is flagged (0: 90 days)
 	NoBrowserSync    bool             `json:"no_browser_sync"`
 	Repos            []string         `json:"repos"`
 	Groups           []Group          `json:"groups"`
@@ -454,7 +459,7 @@ func (s *Store) SaveEntry(in EntryInput) (EntryView, error) {
 		if e.Password != "" {
 			e.PrevPasswords = append(e.PrevPasswords, e.Password)
 		}
-		e.Password = *in.Password
+		e.Password, e.PwChanged = *in.Password, now
 	}
 	e.KeyFile = strings.TrimSpace(in.KeyFile)
 	e.Env = strings.ToUpper(strings.TrimSpace(in.Env))
@@ -511,7 +516,7 @@ func (s *Store) Bulk(ids []string, op, value string) (int, error) {
 			if e.Password != "" && !slices.Contains(e.PrevPasswords, e.Password) {
 				e.PrevPasswords = append(e.PrevPasswords, e.Password)
 			}
-			e.Password, e.Status, e.StatusMsg = value, "", "" // not tried with the new one yet
+			e.Password, e.Status, e.StatusMsg, e.PwChanged = value, "", "", time.Now() // not tried with the new one yet
 		default:
 			return 0, fmt.Errorf("unknown bulk action %q", op)
 		}
@@ -786,7 +791,7 @@ func (s *Store) SetCredentials(id, user, pass string) {
 				if e.Password != "" {
 					e.PrevPasswords = append(e.PrevPasswords, e.Password)
 				}
-				e.Password = pass
+				e.Password, e.PwChanged = pass, time.Now()
 			}
 			e.Updated = time.Now()
 			s.changed()
@@ -1008,7 +1013,7 @@ func mergeFinding(e *Entry, f Finding) {
 			if e.Password != "" && !slices.Contains(e.PrevPasswords, e.Password) {
 				e.PrevPasswords = append(e.PrevPasswords, e.Password)
 			}
-			e.Password = f.Password
+			e.Password, e.PwChanged = f.Password, time.Now()
 			if e.Status == "fail" {
 				e.Status, e.StatusMsg = "", "" // new details: not tried yet
 			}

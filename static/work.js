@@ -167,7 +167,7 @@ const Work = {
     const chipOf = w => secSt && (w.status || 'todo') === secSt && w.id !== this.active() ? '' : threadStatusHTML(w);
     const bare = (w, kids) => !kids && !chipOf(w) && !w.archived && !w.general && !w.unread;
     const item = (w, lvl = 0, kids = 0) => `<div class="li tli ${this.current?.id === w.id ? 'active' : ''} ${w.unread || w.woke ? 'unread' : ''} ${lvl ? 'sub' : ''} ${this.multi.has(w.id) ? 'msel' : ''}" data-work="${w.id}" draggable="true" style="--lvl:${lvl}" title="Drag onto another thread to put it under that one">
-      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${chipOf(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${w.woke ? '<span class="tunread" title="Back from 💤 snooze">💤 back</span>' : ''}${snoozed(w) ? `<span class="tarch" title="Snoozed — back ${esc(new Date(w.snooze_until).toLocaleString())}">💤 ${esc(fmtTime(w.snooze_until))}</span>` : ''}${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
+      <div class="tli-top${bare(w, kids) ? ' bare' : ''}">${kids ? `<button class="tli-fold" data-fold="${w.id}" title="${this.folded.has(w.id) ? 'Show' : 'Hide'} its ${kids} sub-thread${kids > 1 ? 's' : ''}">${this.folded.has(w.id) ? '▸' : '▾'}</button>` : ''}${chipOf(w)}${w.archived ? '<span class="tarch">🗄 Archived</span>' : ''}${w.general ? '<span class="tgen" title="Copied text goes here when no other thread has 📥 Capture here on">default</span>' : ''}<span class="spacer"></span>${this.dueChip(w)}${w.woke ? '<span class="tunread" title="Back from 💤 snooze">💤 back</span>' : ''}${snoozed(w) ? `<span class="tarch" title="Snoozed — back ${esc(new Date(w.snooze_until).toLocaleString())}">💤 ${esc(fmtTime(w.snooze_until))}</span>` : ''}${w.unread ? `<span class="tunread" title="New since you last looked">${w.unread}</span>` : ''}<button class="tli-star ${w.starred ? 'on' : ''}" data-star="${w.id}" title="${w.starred ? 'Unstar' : 'Star'}">${w.starred ? '★' : '☆'}</button></div>
       <b title="${esc(w.title)}">${esc(w.title)}</b>${kids && this.folded.has(w.id) ? `<span class="tkids">+${kids} sub-thread${kids > 1 ? 's' : ''}</span>` : ''}<small>${w.jira ? `<span class="tsrc jira" title="Linked Jira issue ${esc(w.jira)}">JIRA</span> ${w.title.toUpperCase().includes(w.jira) ? '' : esc(w.jira) + ' · '}` : w.ado ? `<span class="tsrc ado" title="Linked Azure DevOps work item #${w.ado}">ADO</span> ${w.title.includes('#' + w.ado) ? '' : '#' + w.ado + ' · '}` : ''}${this.ticketDone(w) ? `<span class="tdone" title="The ticket is ${esc(this.ticketState(w))} — mark this thread Done?">✓ ticket ${esc(this.ticketState(w).toLowerCase())}</span> ` : ''}<span title="${esc(whenTitle(w.updated))}">${fmtTime(w.updated)}</span>${w.posts ? ` · ${w.posts} message${w.posts > 1 ? 's' : ''}` : ''}${w.images ? ` · ${w.images} 🖼` : ''}</small></div>`;
     // sub-threads under their thread (a thread whose parent isn't in this section starts its own branch)
     const tree = list => {
@@ -739,6 +739,28 @@ const Work = {
       toast(`Merged into “${title}”`);
     }, w.id);
   },
+  // 📅 due dates: a chip in the list (red when today or late), 📅 Today, the calendar, a notice the day before
+  ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
+  dueDays(w) { if (!w.due) return null; const [y, m, d] = w.due.split('-').map(Number), t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); },
+  dueChip(w) {
+    const n = this.dueDays(w); if (n === null || w.status === 'done') return '';
+    const [y, m, d] = w.due.split('-').map(Number), when = new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+    const [txt, cls] = n < 0 ? [`overdue ${-n}d`, 'late'] : n === 0 ? ['due today', 'late'] : n === 1 ? ['due tomorrow', 'soon'] : [`due ${when}`, ''];
+    return `<span class="tdue ${cls}" title="Due ${esc(when)}">📅 ${txt}</span>`;
+  },
+  dueItems(list) {
+    const at = d => { const x = new Date(); x.setDate(x.getDate() + d); return x; };
+    const fri = (() => { const x = at(0); while (x.getDay() !== 5) x.setDate(x.getDate() + 1); return x; })(), mon = (() => { const x = at(1); while (x.getDay() !== 1) x.setDate(x.getDate() + 1); return x; })();
+    const go = d => this.setDue(list, d ? this.ymd(d) : '');
+    return [['Today', () => go(at(0))], ['Tomorrow', () => go(at(1))], ['Friday', () => go(fri)], ['Next Monday', () => go(mon)], ['In a week', () => go(at(7))],
+      ['On a date…', async () => { const v = (await askText('Due on (e.g. 2026-12-24)', list[0].due || this.ymd(at(1))))?.trim(); if (v) this.setDue(list, v); }],
+      ...(list.some(w => w.due) ? ['-', ['No due date', () => go(null)]] : [])];
+  },
+  async setDue(list, due) {
+    for (const w of list) { try { await api('POST', `/api/work/${w.id}/due`, { due }); } catch (err) { return toast(err.message, true); } }
+    this.multi.clear(); await this.loadList(); if (typeof Cal !== 'undefined' && $('#view-cal')?.classList.contains('active')) Cal.render();
+    toast(due ? `📅 Due ${new Date(due + 'T00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}` : 'No due date');
+  },
   // 💤 snooze: out of the list until then, back marked "💤 back"
   snoozeItems(list) {
     const at = (d, h) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x; };
@@ -772,6 +794,7 @@ const Work = {
       })],
       ['Status', null, [['✓ Done', () => this.setStatus(list, 'done')], ['In progress', () => this.setStatus(list, 'doing')], ['Blocked / waiting', () => this.setStatus(list, 'blocked')], ['To do', () => this.setStatus(list, 'todo')]]],
       ['💤 Snooze', null, this.snoozeItems(list)],
+      ['📅 Due date', null, this.dueItems(list)],
       ['🗄 Archive', async () => { for (const w of list) await api('POST', `/api/work/${w.id}/archive`, { archived: true }).catch(() => {}); this.multi.clear(); await this.loadList(); toast(`Archived ${n} threads`); }],
       '-', [`🗑 Delete ${n} threads… (Del)`, () => this.deleteAsk(list)]]);
   },
@@ -1070,6 +1093,7 @@ page.addEventListener('click', async e => {
     return setTimeout(() => Tree.showMenu({ clientX: r.left - 160, clientY: r.bottom }, [
       ['✏️ Rename thread…', () => Work.rename(w)],
       ['💤 Snooze', null, Work.snoozeItems([w])],
+      ['📅 Due date', null, Work.dueItems([w])],
       ...(w.general ? [] : [['🔀 Merge into another thread…', () => Work.mergeAsk(w, { clientX: r.left - 160, clientY: r.bottom })]]),
       ['📋 Save as a template…', () => Work.saveTemplate(w)],
       ...(w.jira || w.ado ? [[`⑂ Branch for ${w.jira || 'AB#' + w.ado}…`, () => Branch.menu({ getBoundingClientRect: () => r }, w.jira || `AB#${w.ado}`, w.title)]] : [['◆ Create a Jira issue from this thread…', () => Work.jiraCreate(w)]]),
@@ -1386,6 +1410,7 @@ $('#workList').addEventListener('contextmenu', e => {
     ['Open', () => Work.open(w.id)],
     ['✏️ Rename… (F2)', () => Work.rename(w)],
     ['💤 Snooze', null, Work.snoozeItems([w])],
+    ['📅 Due date', null, Work.dueItems([w])],
     [w.starred ? '☆ Unstar' : '★ Star', () => Work.star(w, !w.starred)],
     [w.id === Work.active() ? '● Stop capturing here' : '📥 Capture here', async () => { await Work.open(w.id); Work.setCapture(w.id !== Work.active()); }],
     ...(w.unread ? [['✓ Mark as read', () => Work.markRead(w.id)]] : []),

@@ -48,6 +48,7 @@ const Term = {
     term.loadAddon(fit);
     term.open(el);
     const t = { id: Math.random().toString(36).slice(2), entry: e, creds, term, fit, el, ws: null, closed: true, local };
+    if (!local && e.notes?.trim()) { const ls = e.notes.trim().split(/\r?\n/); term.write(`\x1b[30;43m 📝 Note \x1b[0m \x1b[33m${ls.slice(0, 6).join('\r\n          ')}${ls.length > 6 ? '\r\n          …' : ''}\x1b[0m\r\n`); }
     this.tabs.push(t);
     // PuTTY-style: selecting copies, right-click pastes, Enter on a dead session reconnects.
     term.onSelectionChange(() => { const s = term.getSelection(); if (s && !t.finding) navigator.clipboard.writeText(s).catch(() => {}); });
@@ -55,6 +56,7 @@ const Term = {
       if (ev.type === 'keydown' && ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === 'f') { ev.preventDefault(); TermFind.open(); return false; }
       return true;
     });
+    el.addEventListener('mousedown', () => { if (this.split && this.active !== t) this.activate(t); }); // ⫿ a click in a pane works there
     el.addEventListener('contextmenu', async ev => {
       ev.preventDefault();
       try { const txt = await clipText(); if (txt && !t.closed && await this.pasteOK(t, txt)) t.ws.send(JSON.stringify({ t: 'd', d: txt })); } catch { toast('Allow clipboard access to paste with right-click (or use Ctrl+V)', true); }
@@ -93,7 +95,10 @@ const Term = {
         if (j.t === 'dropped') t.dropped = true;
         return;
       }
-      t.term.write(new Uint8Array(m.data)); t.macroKick?.();
+      t.seen = true;
+      if (!t.local && typeof TermColour !== 'undefined' && TermColour.on()) t.term.write(TermColour.paint(t, new Uint8Array(m.data))); // 🎨 ERROR red, WARN yellow…
+      else t.term.write(new Uint8Array(m.data));
+      t.macroKick?.();
       if (t.retries && !t.retryReset) t.retryReset = setTimeout(() => { t.retries = 0; t.retryReset = null; }, 30000); // stayed up: start counting again
     };
     ws.onclose = () => {
@@ -132,7 +137,21 @@ const Term = {
 
   activate(t) {
     this.active = t;
-    this.tabs.forEach(x => x.el.classList.toggle('active', x === t));
+    if (this.split) {
+      const sp = this.split;
+      if (t && t !== sp.l && t !== sp.r) sp[sp.focus || 'l'] = t; // another tab: into the pane you were in
+      if (t) sp.focus = t === sp.r ? 'r' : 'l';
+      if (!this.tabs.includes(sp.l) || !this.tabs.includes(sp.r) || sp.l === sp.r) this.split = null;
+    }
+    const sp = this.split;
+    this.tabs.forEach(x => {
+      x.el.classList.toggle('active', sp ? x === sp.l || x === sp.r : x === t);
+      x.el.classList.toggle('pane-r', !!sp && x === sp.r);
+      x.el.classList.toggle('focus', !!sp && x === t);
+    });
+    $('#termWrap').classList.toggle('split', !!sp);
+    $('#termSplit')?.classList.toggle('on', !!sp);
+    if (sp) requestAnimationFrame(() => [sp.l, sp.r].forEach(x => x.fit.fit()));
     $('#termWrap').classList.toggle('prod', !!t && !t.local && t.entry.env === 'PROD');
     $('#termEmpty').style.display = t ? 'none' : '';
     if (!t) this.emptyHTML();
@@ -157,6 +176,14 @@ const Term = {
     Tree.render();
   },
 
+  // ⫿ side by side: the tab you are in on the left, the last other one on the right; again: one
+  toggleSplit() {
+    if (this.split) { this.split = null; return this.activate(this.active); }
+    const other = [...this.tabs].reverse().find(x => x !== this.active);
+    if (!this.active || !other) return toast('Open two terminals first', true);
+    this.split = { l: this.active, r: other, focus: 'l' };
+    this.activate(this.active);
+  },
   // ⌨ Type in all: what you type goes to every open SSH terminal (not the command prompts on this PC)
   async setAll(on) {
     if (on) {
@@ -233,10 +260,11 @@ const TermFind = {
   },
   close() { const bar = $('#termFind'); if (bar) bar.hidden = true; Term.active?.term.clearSelection(); Term.active?.term.focus(); },
 };
-function fitActiveTerm() { if (Term.active) requestAnimationFrame(() => Term.active.fit.fit()); }
+function fitActiveTerm() { if (Term.active) requestAnimationFrame(() => (Term.split ? [Term.split.l, Term.split.r] : [Term.active]).forEach(t => t.fit.fit())); }
 window.addEventListener('resize', fitActiveTerm);
 $('#termFindBtn').onclick = () => TermFind.open();
 $('#termAll').onclick = () => Term.setAll(!Term.all);
+$('#termSplit').onclick = () => Term.toggleSplit();
 $('#termTabs').addEventListener('click', e => {
   const dir = e.target.closest('[data-tdir]');
   if (dir) { e.stopPropagation(); return Term.dirMenu(e, Term.tabs.find(t => t.id === dir.dataset.tdir)); }
@@ -1060,7 +1088,7 @@ const Tree = {
         if (t) items.push(['Reconnect', () => SQL.reconnect(t)], ['⏏ Disconnect', () => SQL.close(t)]);
         else items.push(['Connect and show tables', () => SQL.toggleConn(e)]);
       }
-      if (canSSH(e)) items.push(['Open SSH terminal', () => Term.open(e)], ['📜 Tail a log…', () => LogView.open(e)], ['⇆ Compare a file with another server…', () => Compare.chooserRemote(e)]);
+      if (canSSH(e)) items.push(['Open SSH terminal', () => Term.open(e)], SrvSnips.menuItem(e), ['📜 Tail a log…', () => LogView.open(e)], ['⇆ Compare a file with another server…', () => Compare.chooserRemote(e)]);
       const tabs = Term.tabs.filter(t => t.entry?.id === e.id && !t.local && !t.closed);
       if (canSSH(e) || tabs.length) items.push([`⏏ Disconnect SSH${tabs.length > 1 ? ` (${tabs.length} terminals)` : ''}`, tabs.length ? () => tabs.forEach(t => Term.close(t)) : null]);
       if (canFiles(e)) items.push([`Open in FTP (${isFTP(e) ? (e.protocol || 'ftp').toUpperCase() : 'SFTP'})`, () => Remote.connect(e)]);

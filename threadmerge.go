@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -16,6 +17,45 @@ type ThreadTemplate struct {
 	Status string   `json:"status,omitempty"`
 	Tags   []string `json:"tags,omitempty"`
 	HTML   string   `json:"html,omitempty"` // the first message (a checklist)
+}
+
+// TermSet: SSH terminals opened together in one click (e.g. "Morning checks").
+type TermSet struct {
+	Name string   `json:"name"`
+	IDs  []string `json:"ids"`
+}
+
+// SetDue puts a due date on a thread ("2006-01-02"; empty: none).
+func (s *Store) SetDue(id, due string) error {
+	if due != "" {
+		if _, err := time.Parse("2006-01-02", due); err != nil {
+			return errors.New("the date must look like 2026-12-24")
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w := s.workItem(id)
+	if w == nil {
+		return errors.New("thread not found")
+	}
+	w.Due = due
+	s.changed()
+	return nil
+}
+
+func (a *App) handleWorkDue(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Due string `json:"due"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := a.store.SetDue(r.PathValue("id"), strings.TrimSpace(in.Due)); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }
 
 // MergeThreads moves everything in one thread into another: its messages (in

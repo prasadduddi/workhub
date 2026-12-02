@@ -79,6 +79,10 @@ Work items as documents + Word copies
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
   [ ] Trees on Windows: Ctrl+click / Shift+click / Ctrl+A select several; right-click them -> run command, find in logs, move, delete (Del asks for all); drag several onto a folder; F2 renames in the row (Enter / Esc)
+  [ ] SSH, real servers: a log with ERROR / WARN / Java exceptions shows them red / yellow; vi, top and less still look right; ⚙ Settings → Connections → switch colouring off works
+  [ ] ⫿ side by side on a small laptop screen (1366x768): both panes usable; typing goes to the pane with the blue edge
+  [ ] 🗂 a set with a PROD server asks once; ⚡ snippet on PROD asks first
+  [ ] 📅 a thread due tomorrow: the notice comes after 9:00 (Desktop: as a Windows notification)
   [ ] SSH, real servers: Ctrl+Shift+F finds in the output; ⌨ Type in all sends to 2-3 servers (PROD asks); pull the network / VPN -> "reconnecting in 5 s" and it comes back; exit doesn't reconnect
   [ ] ksh on AIX / Linux: Edit connection -> tick "↑ ↓ bring back earlier commands (ksh)" -> reconnect -> ↑ brings back the last command; untick -> as before
   [ ] Find in logs on a real server with rotated logs: a payment ID inside app.log.N.gz is found (and a server without zgrep just finds the plain logs)

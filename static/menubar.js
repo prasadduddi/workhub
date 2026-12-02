@@ -129,6 +129,7 @@ const Menubar = {
         ['⌘ Command palette…\tCtrl+Shift+P', () => Palette.open()],
         ['🔑 Change a password everywhere…', () => PwAll.open()],
         ['🧹 Find duplicate connections…', () => Dupes.open()],
+        ['🔑 Old passwords…', () => PwAge.open()],
         ['🏷 Naming rules…', () => { Settings.tab = 'connections'; Settings.open(); }], // they live in ⚙ Settings → Connections
         '-',
         ['⚙ Settings…\tCtrl+,', () => Settings.open()],
@@ -169,6 +170,7 @@ const Menubar = {
         '#Code & APIs',
         ['🔍 Review a pull request…', () => Review.open()],
         ['📝 Stand-up notes…', () => Standup.open()],
+        ['🗓 Weekly summary…', () => Weekly.open()],
         ['🌐 API requests', go('api')],
         '#Connections',
         ...(S.sshKeysOff ? [] : [['🔑 My SSH keys (copy for GitHub)…', () => SSHKeys.open()]]),

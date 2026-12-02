@@ -2135,6 +2135,89 @@ with sync_playwright() as p:
         ev(f"api('DELETE', '/api/entries/{e['id']}')"); ev("poll()")
         ev(f"EnvSwitch.set({json.dumps(envBefore)})")
 
+    @check("more: 🎨 coloured words, 📝 note on connect, ⚡ snippets, ⫿ side by side, 🗂 sets, 📅 due dates, 🗓 weekly, 🔑 password age, ⌨ keys")
+    def _():
+        # 🎨 the colouring itself: built-in words, your own, escape codes left alone
+        out = ev("TermColour.paint({}, new TextEncoder().encode('x ERROR y WARN z error \\x1b[32mok\\x1b[0m NullPointerException'))")
+        expect("\x1b[1;31mERROR\x1b[22;39m" in out and "\x1b[1;33mWARN\x1b[22;39m" in out and " error " in out and "\x1b[32mok\x1b[0m" in out and "\x1b[1;31mNullPointerException" in out, f"paint: {out!r}")
+        out = ev("(() => { const w = S.settings.term_words; S.settings.term_words = 'DECLINED\\n~timeout'; const r = TermColour.paint({}, new TextEncoder().encode('Declined after a Timeout')); S.settings.term_words = w; return r; })()")
+        expect("\x1b[1;31mDeclined" in out and "\x1b[1;33mTimeout" in out, f"own words: {out!r}")
+        if ssh_off():
+            raise Skip("SSH is switched off (the rest needs the lab server)")
+        envBefore = ev("EnvSwitch.v")
+        e = ev("api('POST', '/api/entries', { name: 'SMK lab more', host: '127.0.0.1', port: 2222, protocol: 'ssh', username: 'deploy', password: 'Demo#2026', env: 'UAT', notes: 'Batch runs at 02:00\\nNever restart before 18:00', extra: { snippets: 'Say hi :: echo snip-$((6*7))\\nuptime' } })")
+        i = e["id"]
+        ev("poll()"); pg.wait_for_function(f"!!byId('{i}')", timeout=8000)
+        txt = "(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); s += (l.isWrapped ? '' : '\\n') + l.translateToString(true); } return s; })"
+        # ⚡ snippets: in the tree menu; Send opens its terminal and types it — 📝 the note shows first
+        items = ev(f"SrvSnips.menuItem(byId('{i}'))[2].map(x => x[0] || x)")
+        expect("Say hi" in items and "uptime" in items and "✎ Edit snippets…" in items, f"snippets menu: {items}")
+        ev(f"SrvSnips.send(byId('{i}'), 'echo snip-$((6*7)) ERROR'); 0")
+        pg.wait_for_function(f"Term.tabs.some(t => t.entry.id === '{i}' && /snip-42 ERROR/.test({txt}(t)))", timeout=20000)
+        t0 = ev(f"{txt}(Term.tabs.find(t => t.entry.id === '{i}'))")
+        expect("Note" in t0 and "Never restart before 18:00" in t0, f"no note on connect: {t0[:300]!r}")
+        red = ev(f"""(() => {{ const t = Term.tabs.find(t => t.entry.id === '{i}'), b = t.term.buffer.active;
+            for (let r = 0; r < b.length; r++) {{ const l = b.getLine(r), s = l.translateToString(true), c = s.indexOf('snip-42 ERROR');
+              if (c >= 0 && !s.includes('echo')) {{ const cell = l.getCell(c + 8); return cell.isFgPalette() && cell.getFgColor() === 1; }} }} return null; }})()""")
+        expect(red is True, f"ERROR not shown red in the terminal: {red}")
+        # ⫿ side by side
+        ev("Term.open(S.allEntries.find(e => e.port === 2222 && e.id !== '" + i + "'))"); pg.wait_for_function("Term.tabs.filter(t => !t.closed).length >= 2", timeout=15000)
+        pg.click("#termSplit"); pg.wait_for_timeout(400)
+        boxes = ev("[...document.querySelectorAll('#termWrap .termhost.active')].map(x => Math.round(x.getBoundingClientRect().left))")
+        expect(ev("document.querySelector('#termWrap').classList.contains('split')") and len(boxes) == 2 and boxes[0] != boxes[1], f"not side by side: {boxes}")
+        pg.click("#termSplit"); pg.wait_for_timeout(300)
+        expect(ev("document.querySelectorAll('#termWrap .termhost.active').length") == 1, "split didn't go back to one")
+        # 🗂 a set: save the open terminals, close them, open the set again
+        setsBefore = ev("JSON.stringify(S.settings.term_sets || [])")
+        pg.click("#termSets"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('💾 Save')"); pg.wait_for_selector("dialog.askbox[open]")
+        pg.keyboard.type("SMK morning"); pg.keyboard.press("Enter"); pg.wait_for_timeout(600)
+        expect(any(x["name"] == "SMK morning" for x in ev("S.settings.term_sets || []")), "set not saved")
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        pg.click("#termSets"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('▶ SMK morning')")
+        pg.wait_for_function("Term.tabs.filter(t => !t.local).length >= 2", timeout=15000)
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        ev(f"saveSettings({{ term_sets: JSON.parse({json.dumps(setsBefore)}) }})")
+        # 🔑 password age: shown in Edit; old ones listed (one made up here: 200 days)
+        ev(f"openEntryDialog(byId('{i}'))"); pg.wait_for_timeout(300)
+        expect("Password changed today" in pg.inner_text("#prevPw"), f"age in Edit: {pg.inner_text('#prevPw')!r}")
+        ev("document.querySelector('#entryDlg').close()")
+        expect(ev("PwAge.age({ has_password: true, created: new Date(Date.now() - 200 * 864e5).toISOString() })") == 200, "age from created")
+        ev("S.allEntries.push({ id: 'smk-fake-old', name: 'SMK old pw', host: 'old.example.com', protocol: 'ssh', username: 'ops', has_password: true, created: new Date(Date.now() - 200 * 864e5).toISOString() }); 0")
+        try:
+            expect(any(x["id"] == "smk-fake-old" for x in ev("PwAge.old()")), "old password not found")
+            ev("PwAge.open()"); pg.wait_for_selector("#pwAgeDlg[open]")
+            expect("SMK old pw" in pg.inner_text("#pwAgeDlg") and "200 days" in pg.inner_text("#pwAgeDlg"), "not listed")
+            ev("document.querySelector('#pwAgeDlg').close()")
+        finally:
+            ev("S.allEntries = S.allEntries.filter(e => e.id !== 'smk-fake-old'); 0")
+        ev(f"api('DELETE', '/api/entries/{i}')"); ev("poll()")
+        # 📅 due dates: menu, chip, 📅 Today, calendar
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        T = ev("(async () => { const w = await api('POST', '/api/work', { title: 'SMK due thread', status: 'doing' }); await Work.loadList(); return w.id; })()")
+        pg.click(f"#workList [data-work='{T}']", button="right"); pg.wait_for_timeout(300)
+        pg.hover("#ctxMenu .ctxsub-btn:has-text('Due date')"); pg.wait_for_timeout(200)
+        pg.click("#ctxMenu .ctxsub-menu button:has-text('Today')")
+        pg.wait_for_function(f"Work.list.find(w => w.id === '{T}')?.due === Work.ymd(new Date())", timeout=5000)
+        expect("due today" in pg.inner_text(f"#workList [data-work='{T}']"), "no 'due today' chip")
+        expect(any(o["title"] == "📅 SMK due thread" for o in ev("Cal.occurrences(new Date(new Date().setHours(0,0,0,0)), new Date(new Date().setHours(23,59,0,0))).map(o => ({ title: o.title }))")), "not in the calendar")
+        ev("show('dashboard')"); pg.wait_for_timeout(800)
+        expect(pg.locator("#today [data-tneed=due]").count() == 1, "no 📅 tile under Needs you")
+        # 🗓 weekly summary
+        ev("(Weekly.open(), 0)"); pg.wait_for_selector("#weeklyDlg[open]")
+        wk = pg.input_value("#weeklyText")
+        expect(wk.startswith("# Week of") and "SMK due thread" in wk, f"weekly: {wk[:300]!r}")
+        ev("document.querySelector('#weeklyDlg').close()")
+        ev(f"api('DELETE', '/api/work/{T}').then(() => Work.loadList())")
+        # ⌨ the shortcut sheet has the new keys
+        ev("Keys.open()"); pg.wait_for_selector("#keysDlg[open]")
+        k = pg.inner_text("#keysDlg")
+        expect("Ctrl+Shift+F" in k.replace(" ", "") or "Shift" in k, "keys sheet")
+        expect("Rename the thread" in k and "Find in the output" in k, f"new keys missing")
+        ev("document.querySelector('#keysDlg').close()")
+        ev(f"EnvSwitch.set({json.dumps(envBefore)})")
+
     @check("the version in the title bar")
     def _():
         # set and read at once: the 2.5 s refresh puts the real version ("dev") back

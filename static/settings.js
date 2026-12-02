@@ -71,6 +71,8 @@ const Settings = {
       ]],
       ['connections', '🏷', 'Connections', [
         row('Naming rules', 'Name servers and links by what their host name contains (e.g. -BAT- → Batch); this workspace only', btn('namerules', 'Edit…')),
+        row('Colour words in SSH terminals', 'ERROR, FATAL, …Exception red and WARN yellow as the output arrives — and words of your own', sw('tcolour', !S.settings.no_term_colour) + btn('twords', 'Words…')),
+        row('Passwords older than', 'Flagged under Needs you (🔑) so you change them in time', sel('pwmax', String(S.settings.pw_max_days || 90), [['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['180', '180 days'], ['365', 'a year'], ['-1', 'Never flag']])),
       ]],
       ['jira', '◆', 'Jira', [
         row('Jira', typeof Jira !== 'undefined' && Jira.cfg?.base_url ? `✅ Set up: <code class="set-path">${esc(Jira.cfg.base_url)}</code>` : 'Not set up — your Jira address and a token (or sign in with the browser on Desktop)', btn('jiraset', 'Jira settings…')),
@@ -118,6 +120,7 @@ $('#settingsBody').addEventListener('click', async e => {
     case 'dataloc': $('#settingsDlg').close(); click('#dataLocBtn'); break;
     case 'backups': click('#backupBtn'); break;
     case 'slogopen': SessionLogs.open(); break;
+    case 'twords': $('#settingsDlg').close(); TermColour.editWords(); break;
     case 'import': $('#settingsDlg').close(); click('#importBtn'); break;
     case 'ext': click('#extBtn'); break;
     case 'install': Settings.install(); break;
@@ -164,6 +167,8 @@ $('#settingsBody').addEventListener('change', async e => {
     case 'theme': Theme.set(t.value); break;
     case 'uiscale': Fonts.setUI(+t.value); break;
     case 'menu': if ((t.value === 'top') !== document.body.classList.contains('side-top')) $('#sideFlip').click(); break;
+    case 'tcolour': await saveSettings({ no_term_colour: !t.checked }); toast(t.checked ? 'New terminal output is coloured' : 'Terminal output is no longer coloured'); break;
+    case 'pwmax': await saveSettings({ pw_max_days: +t.value }); break;
     case 'slog': await saveSettings({ session_log: t.checked }); toast(t.checked ? 'SSH sessions you open from now on are saved' : 'SSH sessions are no longer saved'); break;
     case 'tray': Tray.set(t.checked); break;
     case 'reopen': await saveSettings({ no_reopen: !t.checked }); toast(t.checked ? 'You will be offered to reopen your last session' : 'The last session is no longer offered at start (an update still reopens it)'); break;

@@ -12,14 +12,20 @@ const Keys = {
       ['↑ ↓', 'Choose a result'], ['Enter', 'Connect / open it'], ['Shift+Enter', 'Its details'],
       ['Alt+P · Alt+U', 'Copy password · username'], ['Alt+H · Alt+J', 'Copy host · JDBC / URL']]],
     ['Server trees (SSH · FTP · SQL)', [
-      ['↑ ↓', 'Move'], ['→ ←', 'Open / close a folder'], ['Enter', 'Connect'], ['Right-click', 'Copy, Duplicate, Disconnect all, Tail a log…']]],
+      ['↑ ↓', 'Move'], ['→ ←', 'Open / close a folder'], ['Enter', 'Connect'], ['F2', 'Rename (in the row: Enter keeps, Esc goes back)'], ['Del', 'Delete (asks)'],
+      ['Ctrl+click', 'Select several (add / remove one)'], ['Shift+click', 'Select a range'], ['Ctrl+A', 'Select all'], ['Esc', 'Clear the selection'],
+      ['Type letters', 'Jump to the name'], ['Right-click', 'Snippets, Copy, Duplicate, Disconnect all, Tail a log… (several: their own menu)']]],
     ['SSH terminal', [
-      ['Select text', 'Copies it'], ['Right-click', 'Pastes'], ['Enter (after disconnect)', 'Reconnects']]],
+      ['Select text', 'Copies it'], ['Right-click', 'Pastes'], ['Enter (after disconnect)', 'Reconnects'],
+      ['Ctrl+Shift+F', 'Find in the output (Enter older · Shift+Enter newer · Esc)'], ['Ctrl+wheel', 'Text size'],
+      ['⌨ (button)', 'Type into all open terminals'], ['⫿ (button)', 'Two terminals side by side']]],
     ['SQL', [
       ['Ctrl+Enter', 'Run the statement at the cursor (or the selection)'], ['F5', 'Run everything as a script'],
       ['Ctrl+/', 'Comment / uncomment'], ['Ctrl+D', 'Duplicate the line'], ['Double-click a cell', 'Copy it']]],
     ['Tasks (threads)', [
-      ['Enter', 'Post'], ['Shift+Enter', 'New line'], ['↑ (empty box)', 'Edit your last message'], ['Ctrl+K', 'Jump to a thread'], ['Ctrl+V', 'Paste a screenshot']]],
+      ['Enter', 'Post'], ['Shift+Enter', 'New line'], ['↑ (empty box)', 'Edit your last message'], ['Ctrl+K', 'Jump to a thread'], ['Ctrl+V', 'Paste a screenshot'],
+      ['Ctrl+F', 'Find in the thread'], ['F2 (thread list)', 'Rename the thread'], ['Del (thread list)', 'Delete (asks)'],
+      ['Ctrl+click · Shift+click', 'Select several threads (then right-click)'], ['Esc (thread list)', 'Clear the selection']]],
     ['API', [['Ctrl+Enter', 'Send'], ['Ctrl+S', 'Save the request']]],
   ],
 

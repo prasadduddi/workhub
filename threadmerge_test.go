@@ -67,3 +67,39 @@ func TestSnoozeWork(t *testing.T) {
 		t.Fatal("still marked after opening")
 	}
 }
+
+// 📅 A due date is a plain date (or none); a changed password remembers when.
+func TestDueAndPasswordChanged(t *testing.T) {
+	s, _ := OpenStore(t.TempDir())
+	w := s.SaveWorkItem(WorkItem{Title: "CM-1 release"})
+	if err := s.SetDue(w.ID, "2026-12-24"); err != nil {
+		t.Fatal(err)
+	}
+	if x, _ := s.GetWorkItem(w.ID); x.Due != "2026-12-24" {
+		t.Fatalf("due: %q", x.Due)
+	}
+	if err := s.SetDue(w.ID, "next week"); err == nil {
+		t.Fatal("not a date accepted")
+	}
+	_ = s.SetDue(w.ID, "")
+	if x, _ := s.GetWorkItem(w.ID); x.Due != "" {
+		t.Fatal("due date not cleared")
+	}
+	pw := "Old-1"
+	v, _ := s.SaveEntry(EntryInput{Name: "app", Host: "app-01.example.com", Protocol: "ssh", Username: "ops", Password: &pw})
+	first := v.PwChanged
+	if first.IsZero() {
+		t.Fatal("no time for the first password")
+	}
+	time.Sleep(5 * time.Millisecond)
+	same := "Old-1"
+	v, _ = s.SaveEntry(EntryInput{ID: v.ID, Name: "app", Host: "app-01.example.com", Protocol: "ssh", Username: "ops", Password: &same})
+	if !v.PwChanged.Equal(first) {
+		t.Fatal("saving the same password counted as a change")
+	}
+	nw := "New-2"
+	v, _ = s.SaveEntry(EntryInput{ID: v.ID, Name: "app", Host: "app-01.example.com", Protocol: "ssh", Username: "ops", Password: &nw})
+	if !v.PwChanged.After(first) {
+		t.Fatal("a new password didn't move the time")
+	}
+}

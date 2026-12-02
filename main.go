@@ -743,6 +743,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/work/{id}/parent", a.handleWorkParent)
 	mux.HandleFunc("POST /api/work/{id}/merge", a.handleWorkMerge)
 	mux.HandleFunc("POST /api/work/{id}/snooze", a.handleWorkSnooze)
+	mux.HandleFunc("POST /api/work/{id}/due", a.handleWorkDue)
 	mux.HandleFunc("GET /api/work/{id}/subsearch", a.handleSubSearch)
 	mux.HandleFunc("POST /api/work/{id}/email", a.handleWorkEmail)
 	mux.HandleFunc("POST /api/work/{id}/import", a.handleWorkDocxInto)

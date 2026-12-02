@@ -448,9 +448,13 @@ const Today = {
     const pipesBad = typeof Ado === 'undefined' ? 0 : (Ado.pipes || []).filter(p => ['failed', 'partiallySucceeded'].includes(p.result)).length;
     const tile = (icon, n, label, attr, cls = '') => `<button class="need ${cls}" ${attr}><span class="need-ic">${icon}</span><b>${n}</b><span>${label}</span></button>`;
     const inc = typeof Incident !== 'undefined' && Incident.cur();
+    const dueTh = typeof Work === 'undefined' ? [] : Work.list.filter(w => w.status !== 'done' && !w.archived && Work.dueDays(w) !== null && Work.dueDays(w) <= 0);
+    const oldPw = typeof PwAge === 'undefined' ? [] : PwAge.old();
     const needs = [
       inc && tile('🚨', Incident.mins(inc.at), `incident: ${esc(inc.title)}`, 'data-inc="go"', 'bad'),
       due.length && tile('⏰', due.length, `reminder${due.length > 1 ? 's' : ''} due today`, 'data-tneed="rem"', due.some(r => new Date(r.post.remind_at) < new Date()) ? 'late' : ''),
+      dueTh.length && tile('📅', dueTh.length, `thread${dueTh.length > 1 ? 's' : ''} due today${dueTh.some(w => Work.dueDays(w) < 0) ? ' or late' : ''}`, 'data-tneed="due"', 'late'),
+      oldPw.length && tile('🔑', oldPw.length, `password${oldPw.length > 1 ? 's' : ''} older than ${PwAge.max()} days`, 'data-tneed="pwage"', 'warn'),
       down && tile('📡', down, `monitor${down > 1 ? 's' : ''} down`, 'data-tgo="monitor"', 'bad'),
       fix && tile('⚠', fix, `connection${fix > 1 ? 's' : ''} need${fix > 1 ? '' : 's'} attention`, 'data-find="needs:attention"', 'warn'),
       unsorted && tile('📥', unsorted, 'new captures to sort', 'data-find="is:unsorted"'),
@@ -508,6 +512,8 @@ $('#today').addEventListener('click', e => {
   const ad = e.target.closest('[data-tado]'); if (ad) { show('ado'); Ado.sel = 'i:' + ad.dataset.tado; return Ado.render(); }
   const f = e.target.closest('[data-find]'); if (f) { e.preventDefault(); $('#search').value = f.dataset.find; S.kbSel = 0; return renderBoard(); }
   const n = e.target.closest('[data-tneed]');
+  if (n?.dataset.tneed === 'due') { const w = Work.list.filter(x => x.status !== 'done' && !x.archived && Work.dueDays(x) !== null && Work.dueDays(x) <= 0).sort((x, y) => Work.dueDays(x) - Work.dueDays(y))[0]; show('tasks'); return w && Work.open(w.id); }
+  if (n?.dataset.tneed === 'pwage') return PwAge.open();
   if (n?.dataset.tneed === 'rem') { show('tasks'); return setTimeout(() => $('#workSaved')?.click(), 100); } // the reminders list
   if (n?.dataset.tneed === 'reviews') { const c = $('#today [data-treview]')?.closest('.tcardx'); c?.scrollIntoView({ block: 'center' }); c?.classList.add('flash'); return setTimeout(() => c?.classList.remove('flash'), 2000); }
   if (n?.dataset.tneed === 'tickets') { if (typeof MsgLog !== 'undefined') MsgLog.open(); return; } // what changed, newest first
@@ -1365,7 +1371,8 @@ async function openEntryDialog(e) {
   f.run_macros.checked = ex.run_macros === '1';
   f.key_auth.checked = ex.auth === 'key';
   f.arrow_history.checked = ex.arrow_history === '1';
-  delete ex.commands; delete ex.run_macros; delete ex.auth; delete ex.arrow_history;
+  f.snippets.value = ex.snippets || '';
+  delete ex.commands; delete ex.run_macros; delete ex.auth; delete ex.arrow_history; delete ex.snippets;
   f.is_sid.checked = !!ex.sid && !(ex.service || ex.service_name || ex.database);
   for (const k of DB_KEYS) delete ex[k];
   delete ex.color; // the tree colour: kept on save, not shown as a field
@@ -1375,8 +1382,9 @@ async function openEntryDialog(e) {
   f.favorite.checked = !!v.favorite;
   f.password.value = f.password.dataset.orig = e?.password || '';
   if (e?.prev_passwords?.length) $('#prevPw').textContent = 'Previous passwords: ' + e.prev_passwords.join('   ·   ');
+  { const a = e?.id ? PwAge.age(e) : null; if (a !== null) $('#prevPw').textContent = `🔑 Password changed ${a === 0 ? 'today' : a + ' day' + (a > 1 ? 's' : '') + ' ago'}${a > PwAge.max() ? ' — time to change it' : ''}${$('#prevPw').textContent ? '   ·   ' + $('#prevPw').textContent : ''}`; }
   // the basics first; "More options" opens by itself when this connection uses any of them
-  const more = !!(f.tunnels.value || f.commands.value || f.key_file.value || f.tags.value || f.extra.value || f.notes.value || f.key_auth.checked || f.tunnels_auto.checked);
+  const more = !!(f.tunnels.value || f.commands.value || f.snippets.value || f.key_file.value || f.tags.value || f.extra.value || f.notes.value || f.key_auth.checked || f.tunnels_auto.checked);
   entryMore(more);
   $('#entryDlg').returnValue = ''; // Esc must not repeat the last Save
   f.password.type = 'password'; $('#entryPwEye').classList.remove('on');
@@ -1424,6 +1432,8 @@ function entryFormBody() {
   if (cmds && f.run_macros.checked) extra.run_macros = '1';
   if (f.key_auth.checked) extra.auth = 'key';
   if (f.arrow_history.checked) extra.arrow_history = '1';
+  const snips = f.snippets.value.replace(/\r/g, '').split('\n').map(l => l.trimEnd()).filter(l => l.trim()).join('\n');
+  if (snips) extra.snippets = snips;
   const db = f.dbname.value.trim();
   if (db && $('#dbNameRow').style.display !== 'none') {
     const p = f.protocol.value.trim().toLowerCase();

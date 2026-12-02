@@ -4,6 +4,17 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.7', title: 'Coloured terminal output, two terminals side by side, due dates', items: [
+    ['🎨', 'ERROR in red, WARN in yellow', 'SSH terminals colour ERROR, FATAL, …Exception, ORA-00000 red and WARN yellow as the output arrives — add your own words in ⚙ Settings → Connections (payment IDs, DECLINED, ~timeout for yellow).', 'terminal'],
+    ['⫿', 'Two terminals side by side', '⫿ above the terminal: the one you are in and the last other one, side by side (UAT next to PROD). Click a pane to type there; another tab goes into that pane.', 'terminal'],
+    ['🗂', 'Sets of terminals', '🗂 above the terminal: save the open terminals as a set (“Morning checks”) and open them all again in one click. PROD asks once.', 'terminal'],
+    ['⚡', 'Snippets per server', 'Edit connection → ⚡ Snippets (Label :: command). Right-click the server → ⚡ Snippets types one into its terminal — opening it if needed. PROD asks first.', 'terminal'],
+    ['📝', 'The note on connect', 'A connection’s notes show at the top of its terminal when it opens (e.g. “PROD: never restart before 18:00”).', 'terminal'],
+    ['📅', 'Due dates on threads', 'Right-click a thread → 📅 Due date: today, tomorrow, Friday… It shows in the list (red when due or late), under Needs you, in the calendar, and as a notice the day before.', 'tasks'],
+    ['🗓', 'Weekly summary', 'Tools → 🗓 Weekly summary: your week from your threads (done, in progress, blocked, coming up) as Markdown to copy into a status mail.', 'tasks'],
+    ['🔑', 'Old passwords', 'Edit connection shows when the password was changed. Older than 90 days (⚙ Settings → Connections) shows under Needs you; Edit → 🔑 Old passwords lists them.', 'terminal'],
+    ['⌨', 'Shortcuts', 'Help → ⌨ Keyboard shortcuts (or ?) now lists F2, Del, Ctrl / Shift+click, Ctrl+Shift+F and the rest.', 'dashboard'],
+  ] },
   { v: '1.26.6', title: 'Find in the terminal, type in all, threads you can merge and snooze, and more', items: [
     ['🗑', 'Deleting always asks', 'Deleting connections — from a tree, a card, the bulk bar or the duplicates — now always asks Yes / No first, listing what goes: name, user@host:port, environment, folder, and whether a password is saved.', 'terminal'],
     ['📋', 'Copy host, username, password', 'Edit connection: 📋 beside the host, the username and the password’s 👁 copies it (the password without showing it).', 'terminal'],

@@ -160,6 +160,8 @@
       <div id="termTabs" class="tabs"></div>
       <button id="qcPlus" class="icon" title="Quick connect: user@host[:port]" aria-label="Quick connect">＋</button>
       <button id="termFindBtn" class="icon" title="Find in the terminal (Ctrl+Shift+F)" aria-label="Find in the terminal">🔍</button>
+      <button id="termSplit" class="icon" title="⫿ Two terminals side by side (the one you are in, and the last other one) — click again for one" aria-label="Two terminals side by side">⫿</button>
+      <button id="termSets" class="icon" title="🗂 Sets of terminals: save the open ones as a set (e.g. Morning checks), open them again in one click" aria-label="Sets of terminals">🗂</button>
       <button id="termAll" class="icon" title="⌨ Type in all: what you type goes to every open SSH terminal (PROD asks first) — click again to stop" aria-label="Type in all open terminals">⌨</button>
       <span class="spacer"></span>
       <span id="localShells" class="localshells" title="Open a command prompt on this PC"></span>
@@ -505,6 +507,7 @@
       <label class="check adv" id="tunnelOnRow" title="Untick to stop using these tunnels without losing them (e.g. when PuTTY already provides them)"><input type="checkbox" name="tunnels_on"> Use tunnels</label>
       <label class="check adv" title="Open these tunnels as soon as QuietSignal starts and reconnect them if the connection drops — so SQL Developer, DBeaver etc. can use localhost:PORT any time. Needs the login saved on this server."><input type="checkbox" name="tunnels_auto"> Start when QuietSignal starts</label>
       <label class="wide adv" id="macroRow" title="Typed into the session one by one after login, each waiting for the previous one to finish — e.g. sudo su - appuser, cd /opt/app/logs, tail -f app.log. Lines starting with # are skipped.">Commands to run after connecting (one per line)<textarea name="commands" rows="3" placeholder="sudo su - appuser&#10;cd /opt/app/logs&#10;ls -ltr | tail"></textarea></label>
+      <label class="wide adv" title="Your saved commands for this server: right-click it in the SSH tree → ⚡ Snippets types one into its terminal (with Enter; PROD asks first). One per line — “Label :: command”, or just the command.">⚡ Snippets (one per line: Label :: command)<textarea name="snippets" rows="3" spellcheck="false" placeholder="Restart app :: sudo systemctl restart payapp&#10;Disk :: df -h /opt&#10;tail -200 /opt/app/logs/app.log"></textarea></label>
       <label class="check adv" id="macroOnRow" title="Untick to keep the commands but connect without running them"><input type="checkbox" name="run_macros"> Run macros</label>
       <label class="check adv" id="keyAuthRow" title="No password is saved because this server logs you in another way (SSH key in an agent such as Pageant, Kerberos/SSO). QuietSignal won't flag it as missing a password."><input type="checkbox" name="key_auth"> Logs in with a key / SSO — no password needed</label>
       <label class="check adv" title="ksh (AIX, Solaris, some Linux) has no command history on the arrow keys by default. Ticked: the shell starts in emacs mode (-o emacs), so ↑ ↓ bring back earlier commands. Takes effect at the next connect."><input type="checkbox" name="arrow_history"> ↑ ↓ bring back earlier commands (ksh)</label>
@@ -822,5 +825,8 @@
 <script src="recording.js"></script>
 <script src="scribble.js"></script>
 <script src="dupes.js"></script>
+<script src="termplus.js"></script>
+<script src="weekly.js"></script>
+<script src="pwage.js"></script>
 </body>
 </html>
