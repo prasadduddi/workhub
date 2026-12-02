@@ -33,7 +33,13 @@ type JumpConfig struct {
 	User2     string `json:"user2,omitempty"`
 	Password2 string `json:"password2,omitempty"`  // never sent to the page
 	AutoStart bool   `json:"auto_start,omitempty"` // connect when QuietSignal starts, and again when it drops
+	// As your own ssh command (jumpcmd.go): ssh -N [-J Via] -L<Forward> User@Host
+	Forward string `json:"forward,omitempty"` // e.g. 1522:dbhost:1521 — set: the jump server is that command
+	Via     string `json:"via,omitempty"`     // optional -J (else ~/.ssh/config decides, as in Git Bash)
 }
+
+// commandMode: the jump server is run as the ssh command (a forward is set).
+func (j JumpConfig) commandMode() bool { return strings.TrimSpace(j.Forward) != "" }
 
 func (j JumpConfig) entry2() Entry {
 	return Entry{Name: "jump server 2", Host: j.Host2, Port: j.Port2, Protocol: "ssh", Username: orDefault(j.User2, j.User), Password: j.Password2} // the same user as ① unless another is set
@@ -124,7 +130,7 @@ func (a *App) handleJumpTest(w http.ResponseWriter, r *http.Request) {
 // viaJump: is host:port reached through the jump server? (set up, not this PC, not the jump server)
 func (a *App) viaJump(host string, port int) bool {
 	j := a.store.JumpServer()
-	if j.Host == "" || isLocalHost(host) {
+	if j.Host == "" || isLocalHost(host) || j.commandMode() {
 		return false
 	}
 	same := func(h string, p int) bool {
@@ -308,7 +314,11 @@ func (a *App) handleJumpConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setJumpState("connecting", "", "")
-	go func() { _, _ = a.jumpClient() }()
+	if j := a.store.JumpServer(); j.commandMode() {
+		go func() { _ = a.runJumpCommand(j, func(string) {}, true) }()
+	} else {
+		go func() { _, _ = a.jumpClient() }()
+	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -320,6 +330,7 @@ func (a *App) handleJumpDisconnect(w http.ResponseWriter, r *http.Request) {
 	if c != nil {
 		a.dropJump(c)
 	}
+	a.stopJumpCommand()
 	setJumpState("off", "", "")
 	writeJSON(w, map[string]bool{"ok": true})
 }
@@ -333,7 +344,7 @@ func (a *App) jumpKeeper() {
 	for {
 		j := a.store.JumpServer()
 		jumpConn.Lock()
-		up := jumpConn.c != nil
+		up := jumpConn.c != nil || jumpCommandRunning()
 		jumpConn.Unlock()
 		switch {
 		case up:
@@ -343,7 +354,13 @@ func (a *App) jumpKeeper() {
 			if was {
 				a.notify("tunnel", "🪜 Jump server lost — "+j.Host, "Connecting again by itself", "terminal", "")
 			}
-			if _, err := a.jumpClient(); err != nil {
+			var err error
+			if j.commandMode() {
+				err = a.runJumpCommand(j, func(string) {}, true)
+			} else {
+				_, err = a.jumpClient()
+			}
+			if err != nil {
 				if loginRefused(err) {
 					refused = j
 					a.notify("tunnel", "🪜 Jump server: login refused — "+j.Host, err.Error()+" — fix it in ⚙ Settings → Connections → Jump server", "terminal", "")
@@ -492,6 +509,15 @@ func (a *App) handleJumpTestLog(w http.ResponseWriter, r *http.Request) {
 		if fl != nil {
 			fl.Flush()
 		}
+	}
+	if j.commandMode() { // your own ssh command, shown and run as it is
+		j.Forward, j.Via = strings.TrimSpace(j.Forward), strings.TrimSpace(j.Via)
+		if err := a.runJumpCommand(j, log, false); err != nil {
+			log("✕ " + err.Error())
+			return
+		}
+		log("✓ The jump server works")
+		return
 	}
 	if err := a.testJumpLogged(j, log); err != nil {
 		log("✕ " + err.Error())

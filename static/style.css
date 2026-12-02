@@ -2537,4 +2537,7 @@ dialog.jump-dlg label { margin-bottom: 6px; }
 /* 🔌 the jump server Test, like a terminal */
 .jump-log { background: #000; color: #bbb; font: 12px/1.45 var(--toad-mono); padding: 6px 8px; border-radius: 4px; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 6px 0; }
 .jump-log .ok { color: #55ff55; } .jump-log .err { color: #ff5555; } .jump-log .srv { color: #ffff55; }
+dialog.jump-dlg .jump-cmd { margin: 2px 0 8px; font-size: 12px; }
+dialog.jump-dlg .jump-cmd code { background: #000; color: #55ff55; padding: 2px 6px; border-radius: 3px; font-family: var(--toad-mono); }
+dialog.jump-dlg details[hidden] { display: none; }
 

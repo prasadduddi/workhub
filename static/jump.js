@@ -30,13 +30,27 @@ const Jump = {
           <label>Its port<input id="jumpPort2" type="number" min="1" max="65535" placeholder="22"></label>
           <div class="muted tiny">Leave the host empty if the jump server itself asks the second password.</div>
         </details>
+        <div class="jc-step"><b>Run it as your ssh command</b> <span class="muted tiny">— like in Git Bash; your ~/.ssh/config applies. Leave Forward empty to use QuietSignal's own SSH instead</span></div>
+        <label>Forward (-L)<input id="jumpFwd" placeholder="local port:database host:port, e.g. 1522:db-host:1521" spellcheck="false" autocomplete="off"></label>
+        <label>Through (-J)<input id="jumpVia" placeholder="optional — empty: your ~/.ssh/config decides" spellcheck="false" autocomplete="off"></label>
+        <div class="jump-cmd" id="jumpCmdRow" hidden>Test runs: <code id="jumpCmd"></code></div>
         <label class="check"><input type="checkbox" id="jumpAuto"> Connect when QuietSignal starts — and again by itself when the connection drops</label>
         <div class="row"><button type="button" id="jumpTest">🔌 Test</button><span id="jumpTestState" class="muted tiny jira-test"></span></div>
         <pre id="jumpLog" class="jump-log" hidden></pre>
         <div class="row"><button type="button" id="jumpRemove" class="danger" title="No jump server any more: connections go directly again">Remove</button><span class="spacer"></span><button type="button" id="jumpCancel">Cancel</button><button type="button" id="jumpSave" class="primary">Save</button></div>`;
       document.body.append(d);
       const vals = () => ({ host: $('#jumpHost').value.trim(), port: +$('#jumpPort').value || 0, user: $('#jumpUser').value.trim(), password: $('#jumpPass').value,
-        host2: $('#jumpHost2').value.trim(), port2: +$('#jumpPort2').value || 0, password2: $('#jumpPass2').value, auto_start: $('#jumpAuto').checked });
+        host2: $('#jumpHost2').value.trim(), port2: +$('#jumpPort2').value || 0, password2: $('#jumpPass2').value, auto_start: $('#jumpAuto').checked,
+        forward: $('#jumpFwd').value.trim(), via: $('#jumpVia').value.trim() });
+      // the exact command (as QuietSignal's server builds it), shown as you type
+      const cmdShow = () => {
+        const v = vals(), on = !!v.forward;
+        $('#jumpCmdRow').hidden = !on;
+        $('#jumpMore').hidden = on; // with the command, the second password answers the question for Host / IP
+        if (on) $('#jumpCmd').textContent = ['ssh', '-N', ...(v.via ? ['-J', v.via] : []), ...(v.port && v.port !== 22 ? ['-p', v.port] : []), '-L' + v.forward, (v.user ? v.user + '@' : '') + v.host].join(' ');
+      };
+      for (const id of ['jumpHost', 'jumpPort', 'jumpUser', 'jumpFwd', 'jumpVia']) $('#' + id).addEventListener('input', cmdShow);
+      this.cmdShow = cmdShow;
       // 🔌 Test: what happens, line by line as the servers answer — like a terminal
       $('#jumpTest').onclick = async () => {
         const st = $('#jumpTestState'), log = $('#jumpLog');
@@ -72,11 +86,13 @@ const Jump = {
     $('#jumpHost').value = j.host || ''; $('#jumpPort').value = j.port || ''; $('#jumpUser').value = j.user || '';
     $('#jumpPass').value = ''; $('#jumpPass').placeholder = this.hasPassword ? '(saved — leave blank to keep)' : '';
     $('#jumpAuto').checked = !!j.auto_start;
+    $('#jumpFwd').value = j.forward || ''; $('#jumpVia').value = j.via || '';
     $('#jumpHost2').value = j.host2 || ''; $('#jumpPort2').value = j.port2 || '';
     $('#jumpHost2Sum').textContent = j.host2 ? j.host2 + (j.port2 && j.port2 !== 22 ? ':' + j.port2 : '') : 'not set';
     $('#jumpMore').open = !j.host2 && !!this.hasPassword2; // shown when a second password exists but no address yet
     $('#jumpPass2').value = ''; $('#jumpPass2').placeholder = this.hasPassword2 ? '(saved — leave blank to keep)' : '';
     $('#jumpTestState').textContent = ''; $('#jumpLog').hidden = true; $('#jumpLog').innerHTML = '';
+    this.cmdShow?.();
     d.showModal(); (j.host ? $('#jumpPass') : $('#jumpHost')).focus();
   },
 };

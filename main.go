@@ -62,6 +62,10 @@ type App struct {
 }
 
 func main() {
+	if os.Getenv("QS_ASKPASS") == "1" { // ssh asking for a password: started as SSH_ASKPASS with the question (jumpcmd.go)
+		askpassMain(strings.Join(os.Args[1:], " "))
+		return
+	}
 	port := flag.Int("port", defaultPort, "port to listen on (always bound to 127.0.0.1)")
 	dataDir := flag.String("data", "", `data folder (default: %LOCALAPPDATA%\WorkHub\data, or the folder chosen in the app)`)
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser on start")
