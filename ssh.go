@@ -206,6 +206,7 @@ func (a *App) handleTerm(w http.ResponseWriter, r *http.Request) {
 		a.store.SetCredentials(e.ID, start.Username, start.Password)
 	}
 	a.store.Touch(e.ID)
+	go a.collectFacts(client, e) // 🖥 only with the setting on, never PROD
 	// PuTTY-style tunnels on this server start with the session.
 	if tunnelsOff(e) {
 		// saved but switched off

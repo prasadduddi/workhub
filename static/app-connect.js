@@ -64,6 +64,7 @@ const Term = {
     term.onData(async d => { // keys go straight through; only a paste of several lines waits for the PROD question
       if (t.closed) { if (d === '\r') { clearTimeout(t.retryTimer); t.retries = 0; this.connect(t); } return; }
       if (d.length > 1 && !await this.pasteOK(t, d)) return; // Ctrl+V of several lines on PROD
+      if (typeof CmdHist !== 'undefined') CmdHist.feed(t, d); // 🕘 only with the setting on
       for (const x of this.targets(t)) if (!x.closed) x.ws.send(JSON.stringify({ t: 'd', d }));
     });
     term.onResize(({ cols, rows }) => { if (!t.closed) t.ws.send(JSON.stringify({ t: 'r', cols, rows })); });
@@ -914,6 +915,7 @@ const Tree = {
       ['👤 Set the username…', async () => { const u = (await askText(`Username for these ${n} connections:`, list[0].username || ''))?.trim(); if (u) save('Username set', () => ({ username: u })); }],
       ['Copy details', () => copyText(list.map(e => `${e.name}\t${e.username ? e.username + '@' : ''}${e.host || e.url || ''}${e.port ? ':' + e.port : ''}`).join('\n'), `${n} connections copied`)]);
     if (typeof Workspaces !== 'undefined' && Workspaces.list.length > 1) items.push(['📤 Copy to another workspace…', () => Workspaces.copyEntries(list)]);
+    items.push(['📤 Export for a teammate (no passwords)…', () => shareConnections(list)]);
     items.push('-', [`🗑 Delete ${n} connections (Del)`, () => this.deleteAsk(list)]);
     this.showMenu(ev, items);
   },

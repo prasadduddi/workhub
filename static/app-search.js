@@ -1068,11 +1068,12 @@ const detailsText = e => detailRows(e).map(([k, v]) => `${k}: ${v}`).join('\n');
 
 // The details pop-up in three parts, by what you want: Connect (how to reach it),
 // Health (does it work), Notes & links (what else you know about it).
-const DETAIL_HEALTH = new Set(['Status', 'Last used', 'Last connected']), DETAIL_NOTES = new Set(['Tags', 'Notes', 'Captured', 'Also captured']);
+const DETAIL_HEALTH = new Set(['Status', 'Last used', 'Last connected', 'Server']), DETAIL_NOTES = new Set(['Tags', 'Notes', 'Captured', 'Also captured']);
 function showDetails(e) {
   if (!e) return;
   const all = detailRows(e), ok = lastOKAt(e);
   if (ok) all.push(['Last connected', new Date(ok).toLocaleString()]);
+  if (e.facts) all.push(['Server', `${e.facts.split('\n').join(' · ')} (read ${fmtTime(e.facts_at)})`]); // 🖥 server facts (setting)
   const mon = typeof Monitor !== 'undefined' ? (Monitor.data?.checks || []).filter(c => c.entry_id === e.id) : [];
   for (const c of mon) all.push([`Monitor: ${c.name}`, c.up === true ? `up${c.ms ? ' · ' + c.ms + ' ms' : ''}${c.cert_until ? ' · certificate until ' + new Date(c.cert_until).toLocaleDateString() : ''}` : c.up === false ? `DOWN${c.detail ? ' · ' + c.detail : ''}` : 'not checked yet']);
   const host = (e.host || '').toLowerCase(), same = host ? S.entries.filter(x => x.id !== e.id && x.url && (() => { try { return new URL(x.url).hostname.toLowerCase() === host; } catch { return false; } })()).slice(0, 6) : [];

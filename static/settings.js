@@ -72,6 +72,8 @@ const Settings = {
       ['connections', '🏷', 'Connections', [
         row('Naming rules', 'Name servers and links by what their host name contains (e.g. -BAT- → Batch); this workspace only', btn('namerules', 'Edit…')),
         row('Colour words in SSH terminals', 'ERROR, FATAL, …Exception red and WARN yellow as the output arrives — and words of your own', sw('tcolour', !S.settings.no_term_colour) + btn('twords', 'Words…')),
+        row('Keep my command history', 'The commands you type in SSH terminals, per server — 🕘 above the terminal finds and sends them again. Kept on this PC; never what you type at a password prompt', sw('cmdhist', !!S.settings.cmd_history_on)),
+        row('Server facts on connect', 'After you log in, read the OS, uptime, CPUs, disk and memory once (one read-only command) and show them in the server’s details. Never on PROD', sw('facts', !!S.settings.server_facts)),
         row('Passwords older than', 'Flagged under Needs you (🔑) so you change them in time', sel('pwmax', String(S.settings.pw_max_days || 90), [['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['180', '180 days'], ['365', 'a year'], ['-1', 'Never flag']])),
       ]],
       ['jira', '◆', 'Jira', [
@@ -169,6 +171,8 @@ $('#settingsBody').addEventListener('change', async e => {
     case 'menu': if ((t.value === 'top') !== document.body.classList.contains('side-top')) $('#sideFlip').click(); break;
     case 'tcolour': await saveSettings({ no_term_colour: !t.checked }); toast(t.checked ? 'New terminal output is coloured' : 'Terminal output is no longer coloured'); break;
     case 'pwmax': await saveSettings({ pw_max_days: +t.value }); break;
+    case 'cmdhist': await saveSettings({ cmd_history_on: t.checked }); toast(t.checked ? 'Commands you type in SSH terminals are kept — 🕘 above the terminal' : 'Commands are no longer kept (🕘 → Clear all removes the old ones)'); break;
+    case 'facts': await saveSettings({ server_facts: t.checked }); toast(t.checked ? 'Server facts are read at your next SSH login (not on PROD)' : 'Server facts are no longer read'); break;
     case 'slog': await saveSettings({ session_log: t.checked }); toast(t.checked ? 'SSH sessions you open from now on are saved' : 'SSH sessions are no longer saved'); break;
     case 'tray': Tray.set(t.checked); break;
     case 'reopen': await saveSettings({ no_reopen: !t.checked }); toast(t.checked ? 'You will be offered to reopen your last session' : 'The last session is no longer offered at start (an update still reopens it)'); break;

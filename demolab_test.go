@@ -22,7 +22,17 @@ import (
 // startTestLab: a demo workspace with its pretend servers, in a temp folder.
 func startTestLab(t *testing.T) (*App, *demoLab) {
 	t.Helper()
-	dir := t.TempDir()
+	// its own folder, removed last with a few tries: on Windows the lab's sessions can
+	// still hold a file for a moment after the test, and t.TempDir() then fails the test
+	dir, err := os.MkdirTemp("", "qs-demolab-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 20 && os.RemoveAll(dir) != nil; i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
 	store, err := OpenStore(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +44,7 @@ func startTestLab(t *testing.T) (*App, *demoLab) {
 	if l == nil {
 		t.Fatal("the demo lab didn't start")
 	}
-	t.Cleanup(func() { a.demo.Store(nil); time.Sleep(50 * time.Millisecond); l.db.Close() })
+	t.Cleanup(func() { a.demo.Store(nil); time.Sleep(50 * time.Millisecond); l.db.Close(); store.Flush() })
 	return a, l
 }
 

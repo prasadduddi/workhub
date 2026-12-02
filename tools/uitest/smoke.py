@@ -1362,7 +1362,7 @@ with sync_playwright() as p:
         w.wait_for_function(f"/deploy@pay-app-01/.test({termText})", timeout=20000)
         w.keyboard.type("cd /opt/payments && ls\n"); w.wait_for_function(f"/releases/.test({termText})", timeout=10000)
         # the shell's current folder shows on the tab (followed every few seconds, Linux servers)
-        w.wait_for_function("(document.querySelector('#termTabs .tab .tdir')?.textContent || '').includes('/opt/payments')", timeout=15000)
+        w.wait_for_function("(document.querySelector('#termTabs .tab .tdir')?.textContent || '').includes('/opt/payments')", timeout=30000)  # followed every 3 s: slower when the machine is busy
         w.evaluate("show('sql'); SQL.open(S.allEntries.find(e => e.name === 'Payments DB'))")
         w.wait_for_function("SQL.active && SQL.active.sid", timeout=20000)
         w.evaluate("SQL.cm.setValue('SELECT status, count(*) FROM payments GROUP BY status ORDER BY 2 DESC'); SQL.run(false)")
@@ -2217,6 +2217,74 @@ with sync_playwright() as p:
         expect("Rename the thread" in k and "Find in the output" in k, f"new keys missing")
         ev("document.querySelector('#keysDlg').close()")
         ev(f"EnvSwitch.set({json.dumps(envBefore)})")
+
+    @check("more 3: ☑ checklists, 📌 post output, 📍 marker, 🕘 command history, 🖥 server facts, 📤 export / import for a teammate, MobaXterm import")
+    def _():
+        # ☑ a checklist in a thread: click ticks it, the count follows, it is saved
+        ev("show('tasks')"); pg.wait_for_timeout(300)
+        T = ev("(async () => { const w = await api('POST', '/api/work', { title: 'SMK checklist thread', status: 'doing' }); await api('POST', `/api/work/${w.id}/posts`, { kind: 'note', html: '<ul><li>☐ backup taken</li><li>[ ] deploy</li><li>☑ approval</li></ul>' }); await Work.loadList(); await Work.open(w.id); return w.id; })()")
+        pg.wait_for_timeout(400)
+        expect(pg.inner_text("#tposts .tchkbar").strip() == "☑ 1 of 3 done", f"count: {pg.inner_text('#tposts .tchkbar')!r}")
+        pg.click("#tposts li.tchk[data-chk='0']"); pg.wait_for_timeout(500)
+        expect(pg.inner_text("#tposts .tchkbar").strip() == "☑ 2 of 3 done", "tick didn't count")
+        ev(f"Work.open('{T}')"); pg.wait_for_timeout(500)
+        expect(pg.locator("#tposts li.tchk.done").count() == 2, "tick not saved")
+        if ssh_off():
+            raise Skip("SSH is switched off (the rest needs the lab server)")
+        envBefore = ev("EnvSwitch.v")
+        lab = ev("S.allEntries.find(e => e.port === 2222)")
+        txt = "(t => { const b = t.term.buffer.active; let s = ''; for (let i = 0; i < b.length; i++) { const l = b.getLine(i); s += (l.isWrapped ? '' : '\\n') + l.translateToString(true); } return s; })"
+        # 🖥 facts and 🕘 history on (both off by default)
+        expect(not ev("S.settings.cmd_history_on") and not ev("S.settings.server_facts"), "history / facts on by default")
+        ev("saveSettings({ cmd_history_on: true, server_facts: true })"); pg.wait_for_timeout(300)
+        ev("show('terminal')"); ev(f"Term.open(byId('{lab['id']}'))")
+        pg.wait_for_function("Term.tabs.some(t => !t.closed)", timeout=15000); pg.wait_for_timeout(1500)
+        ev("Term.active.term.focus()"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+        pg.keyboard.type("echo hist-$((2+3))\n"); pg.wait_for_timeout(300)
+        pg.keyboard.type("echo password=Pw-9xq7\n"); pg.wait_for_timeout(900)
+        h = ev("api('GET', '/api/cmdhist')")
+        cmds = [x["cmd"] for x in h]
+        expect("echo hist-$((2+3))" in cmds, f"command not kept: {cmds[:5]}")
+        expect(not any("Pw-9xq7" in c for c in cmds), "a password was kept")
+        pg.click("#termHist"); pg.wait_for_selector("#cmdHistDlg[open]")
+        pg.fill("#chFind", "hist-"); pg.wait_for_timeout(200)
+        pg.click("#cmdHistDlg [data-ch=send]"); pg.wait_for_timeout(1000)
+        expect(ev(f"({txt}(Term.active).match(/hist-5/g) || []).length") >= 2, "▶ didn't send it again")
+        # 📍 marker (only in your view)
+        pg.click("#termMark"); pg.wait_for_timeout(200)
+        expect("📍" in ev(f"{txt}(Term.active)"), "no marker line")
+        # 📌 post the output to a thread
+        pg.click("#termPost"); pg.wait_for_timeout(300)
+        pg.click("#ctxMenu button:has-text('SMK checklist thread')"); pg.wait_for_timeout(800)
+        got = ev(f"api('GET', '/api/work/{T}').then(w => w.posts.filter(p => p.kind === 'capture').map(p => p.text + ' | ' + (p.from || '')))")
+        expect(any("hist-5" in g for g in got), f"output not posted: {got[:1]}")
+        # 🖥 facts arrive in the details (the lab is a real shell: uname works)
+        pg.wait_for_function(f"(poll(), (byId('{lab['id']}')?.facts || '').includes('OS:'))", timeout=15000)
+        ev(f"showDetails(byId('{lab['id']}'))"); pg.wait_for_timeout(300)
+        expect("OS:" in pg.inner_text("#detailBody"), "facts not in the details")
+        ev("document.querySelector('#detailDlg')?.close?.(); 0")
+        ev("Term.tabs.slice().forEach(t => Term.close(t))")
+        ev("api('DELETE', '/api/cmdhist'); saveSettings({ cmd_history_on: false, server_facts: false })")
+        # 📤 export for a teammate: a file without passwords; it imports back with no password
+        ev("EnvSwitch.set('ALL')"); pg.wait_for_timeout(400)
+        ids = ev("[...document.querySelectorAll('#view-terminal .tree > .tnode.item')].map(r => r.dataset.id).slice(0, 2)")
+        ev(f"Tree.multi = new Set({json.dumps(ids)}); Tree.selected = '{ids[0]}'; Tree.paintSel()")
+        pg.locator(f"#view-terminal .tnode.item[data-id='{ids[0]}']").first.click(button="right"); pg.wait_for_timeout(300)
+        with pg.expect_download() as dl:
+            pg.click("#ctxMenu button:has-text('Export for a teammate')")
+        body = open(dl.value.path(), encoding="utf-8").read()
+        data = json.loads(body)
+        expect(data["quietsignal_connections"] == 1 and len(data["items"]) == 2, f"export: {body[:200]}")
+        expect("password" not in body.lower() or all("password" not in k.lower() for it in data["items"] for k in it), "a password in the export")
+        import base64
+        r = ev(f"api('POST', '/api/import/conns/read', {{ name: 'team.json', content: {json.dumps(base64.b64encode(body.encode()).decode())} }})")
+        expect(r["source"] == "quietsignal" and len(r["items"]) == 2 and all(not it.get("password") for it in r["items"]) and all(it["exists"] for it in r["items"]), f"import back: {r}")
+        # MobaXterm file: read and offered
+        moba = "[Bookmarks]\r\nSubRep=UAT\r\nImgNum=42\r\nsmk-moba=#109#0%smk-moba-01.example.com%22%ops%\r\n"
+        r = ev(f"api('POST', '/api/import/conns/read', {{ name: 'MobaXterm.ini', content: {json.dumps(base64.b64encode(moba.encode()).decode())} }})")
+        expect(r["source"] == "mobaxterm" and r["items"][0]["host"] == "smk-moba-01.example.com", f"MobaXterm: {r}")
+        ev(f"Tree.multi.clear(); EnvSwitch.set({json.dumps(envBefore)})")
+        ev(f"api('DELETE', '/api/work/{T}').then(() => Work.loadList())")
 
     @check("the version in the title bar")
     def _():

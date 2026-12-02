@@ -1,6 +1,7 @@
 package main
 
-// Import connections from DBeaver, PuTTY, FileZilla and SQL Developer.
+// Import connections from DBeaver, PuTTY, FileZilla and SQL Developer (and MobaXterm,
+// SecureCRT, WinSCP: connimport2.go).
 // READ-ONLY: their files and settings are only read, never changed. Found on
 // this PC automatically, or from a file you pick (e.g. copied from another PC).
 // Connections you already have (same host, port and user) are not duplicated:
@@ -39,7 +40,7 @@ type ImportConn struct {
 	Exists   bool              `json:"exists,omitempty"` // already in QuietSignal
 }
 
-var sourceLabel_ = map[string]string{"dbeaver": "DBeaver", "putty": "PuTTY", "filezilla": "FileZilla", "sqldeveloper": "SQL Developer"}
+var sourceLabel_ = map[string]string{"dbeaver": "DBeaver", "putty": "PuTTY", "filezilla": "FileZilla", "sqldeveloper": "SQL Developer", "mobaxterm": "MobaXterm", "securecrt": "SecureCRT", "winscp": "WinSCP", "quietsignal": "QuietSignal (from a teammate)"}
 
 // ---------------- DBeaver ----------------
 
@@ -407,6 +408,9 @@ func findImportFiles() map[string][]string {
 	}
 	glob("dbeaver", "DBeaverData/workspace6/*/.dbeaver/data-sources*.json")
 	glob("filezilla", "FileZilla/sitemanager.xml", "filezilla/sitemanager.xml")
+	glob("mobaxterm", "MobaXterm/MobaXterm.ini", "Documents/MobaXterm/MobaXterm.ini")
+	glob("securecrt", "VanDyke/Config/Sessions") // a folder: one .ini per session
+	glob("winscp", "WinSCP.ini")
 	glob("sqldeveloper", "SQL Developer/system*/o.jdeveloper.db.connection*/connections.json", "SQL Developer/system*/o.jdeveloper.db.connection*/connections.xml",
 		".sqldeveloper/system*/o.jdeveloper.db.connection*/connections.json", ".sqldeveloper/system*/o.jdeveloper.db.connection*/connections.xml")
 	for k, v := range found {
@@ -443,6 +447,8 @@ func readImport(source, path string, content []byte) ([]ImportConn, error) {
 	var b []byte
 	if content != nil {
 		b = content
+	} else if source == "securecrt" {
+		return parseSecureCRT(path, nil, "")
 	} else if !(source == "putty" && path == "") {
 		var err error
 		if b, err = os.ReadFile(path); err != nil {
@@ -467,6 +473,14 @@ func readImport(source, path string, content []byte) ([]ImportConn, error) {
 		return parseFileZilla(b)
 	case "sqldeveloper":
 		return parseSQLDeveloper(b)
+	case "mobaxterm":
+		return parseMobaXterm(b)
+	case "securecrt":
+		return parseSecureCRT("", b, path)
+	case "winscp":
+		return parseWinSCP(b)
+	case "quietsignal":
+		return parseQSShare(b)
 	}
 	return nil, errors.New("unknown source")
 }
@@ -479,6 +493,14 @@ func guessSource(name string, b []byte) string {
 		return "putty"
 	case strings.Contains(t, "<FileZilla"):
 		return "filezilla"
+	case strings.Contains(t, `"quietsignal_connections"`):
+		return "quietsignal"
+	case strings.Contains(t, "[Bookmarks"):
+		return "mobaxterm"
+	case strings.Contains(t, `[Sessions\`):
+		return "winscp"
+	case strings.Contains(t, `S:"Hostname"=`):
+		return "securecrt"
 	case strings.Contains(t, `"connections"`) && strings.Contains(t, `"provider"`):
 		return "dbeaver"
 	case strings.Contains(t, `"connections"`) || strings.Contains(t, "<References"):
@@ -542,11 +564,15 @@ func (a *App) handleImportRead(w http.ResponseWriter, r *http.Request) {
 			in.Source = guessSource(in.Name, b)
 		}
 		if in.Source == "" {
-			writeErr(w, 400, errors.New("not a DBeaver, PuTTY (.reg), FileZilla or SQL Developer file"))
+			writeErr(w, 400, errors.New("not a DBeaver, PuTTY (.reg), FileZilla, SQL Developer, MobaXterm, SecureCRT or WinSCP file"))
 			return
 		}
 	}
-	list, err := readImport(in.Source, in.Path, content)
+	path := in.Path
+	if content != nil && in.Source == "securecrt" {
+		path = in.Name // a picked session file: its name is the session's name
+	}
+	list, err := readImport(in.Source, path, content)
 	if err != nil {
 		writeErr(w, 400, err)
 		return
@@ -605,6 +631,11 @@ func (a *App) handleImportApply(w http.ResponseWriter, r *http.Request) {
 		p := c.Password
 		ein := EntryInput{Project: project, Name: c.Name, Host: c.Host, Port: c.Port, Protocol: c.Protocol, Username: c.Username, KeyFile: c.KeyFile, Env: c.Env,
 			Tags: []string{strings.ToLower(sourceLabel_[c.Source])}, Extra: c.Extra}
+		if c.Source == "quietsignal" { // a teammate's file: its notes and web address are fields, not extras
+			ein.Tags, ein.Notes, ein.URL = []string{"shared"}, c.Extra["notes"], c.Extra["url"]
+			delete(c.Extra, "notes")
+			delete(c.Extra, "url")
+		}
 		if p != "" {
 			ein.Password = &p
 		}

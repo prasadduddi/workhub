@@ -105,3 +105,102 @@ const SrvSnips = {
 document.addEventListener('click', e => {
   if (e.target.closest('#termSets')) { const b = e.target.closest('#termSets'); setTimeout(() => TermSets.menu(b)); }
 });
+
+// ---- 📌 post terminal output to a thread (the selection, or what's on screen; passwords hidden there) ----
+const TermPost = {
+  text(t) {
+    const sel = t.term.getSelection();
+    if (sel.trim()) return sel;
+    const b = t.term.buffer.active, rows = [];
+    for (let i = b.viewportY; i < b.viewportY + t.term.rows; i++) rows.push(b.getLine(i)?.translateToString(true) ?? '');
+    return rows.join('\n').replace(/\s+$/, '');
+  },
+  async post(btn) {
+    const t = Term.active; if (!t) return toast('Open a terminal first', true);
+    const text = this.text(t); if (!text.trim()) return toast('Nothing to post', true);
+    if (!Work.list.length) await Work.loadList();
+    const from = t.local ? 'This PC' : rowName(t.entry);
+    Work.pick(btn ? { target: btn } : { clientX: 300, clientY: 120 }, async (id, title) => {
+      try { await Work.post('capture', { text, from }, id); toast(`📌 Posted ${text.split('\n').length} line${text.includes('\n') ? 's' : ''} to “${title}”`); } catch (err) { toast(err.message, true); }
+    });
+  },
+};
+
+// ---- 📍 a marker line in your view (nothing is sent): where you were before a restart ----
+function termMark() {
+  const t = Term.active; if (!t) return;
+  const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  t.term.write(`\r\n\x1b[30;46m ──────── 📍 ${at} ──────── \x1b[0m\r\n`);
+  t.term.focus();
+}
+
+// ---- 🕘 command history across servers (⚙ Settings → Connections; off unless switched on) ----
+const CmdHist = {
+  on() { return !!S.settings?.cmd_history_on; },
+  // what you type, as you type it; arrows / Tab (the shell edits the line) → the screen line is read at Enter instead
+  feed(t, d) {
+    if (t.local || !this.on()) return;
+    const h = t.hl ||= { typed: '', odd: false };
+    if (d.startsWith('\x1b')) { h.odd = true; return; } // arrows, Home, End…
+    for (const ch of d) {
+      if (ch === '\r') { this.enter(t); continue; }
+      if (ch === '\x7f' || ch === '\b') { h.typed = h.typed.slice(0, -1); continue; }
+      if (ch === '\x03' || ch === '\x15') { h.typed = ''; h.odd = false; continue; } // Ctrl+C, Ctrl+U
+      if (ch < ' ') { h.odd = true; continue; } // Tab and other keys the shell acts on
+      h.typed += ch;
+    }
+  },
+  screenLine(t) {
+    const b = t.term.buffer.active; let r = b.baseY + b.cursorY, s = b.getLine(r)?.translateToString(true) || '';
+    while (r > 0 && b.getLine(r)?.isWrapped) { r--; s = (b.getLine(r)?.translateToString(true) || '') + s; }
+    return s;
+  },
+  enter(t) {
+    const h = t.hl, line = this.screenLine(t);
+    const cmd = (h.odd ? line.replace(/^.*?[$#>%]\s+/, '') : h.typed).trim();
+    t.hl = { typed: '', odd: false };
+    if (!cmd || /pass(word|phrase|code)|\bPIN\b|secret|token/i.test(line)) return; // never what is typed at a password prompt
+    if (typeof secretsIn === 'function' && secretsIn(cmd).length) return; // nor a line with a password in it
+    api('POST', '/api/cmdhist', { entry: t.entry.id, cmd }).catch(() => {});
+  },
+  async open() {
+    let d = $('#cmdHistDlg');
+    if (!d) {
+      d = Object.assign(document.createElement('dialog'), { id: 'cmdHistDlg', className: 'standup-dlg' });
+      d.innerHTML = `<h3>🕘 Your commands</h3><div class="row"><input type="search" id="chFind" placeholder="Find a command or server…" style="flex:1" autocomplete="off"><label class="check"><input type="checkbox" id="chHere"> only this server</label></div>
+        <div class="ch-list"></div><div class="row"><span class="muted tiny" id="chNote"></span><span class="spacer"></span><button type="button" data-ch="clear" class="danger">🗑 Clear all</button><button type="button" data-ch="close">Close</button></div>`;
+      document.body.append(d);
+      $('#chFind', d).addEventListener('input', () => this.draw());
+      $('#chHere', d).addEventListener('change', () => this.draw());
+      d.addEventListener('click', async e => {
+        const b = e.target.closest('[data-ch]'); if (!b) return;
+        const it = this.items[+b.dataset.i];
+        if (b.dataset.ch === 'close') return d.close();
+        if (b.dataset.ch === 'clear') { if (await askYes('Clear the whole command history?')) { await api('DELETE', '/api/cmdhist'); this.items = []; this.draw(); } return; }
+        if (b.dataset.ch === 'copy') return copyText(it.cmd, 'Command copied');
+        if (b.dataset.ch === 'send') {
+          const t = Term.active; if (!t || t.closed) return toast('Open a terminal first', true);
+          if (!t.local && isProd(t.entry) && !await askYes(`⚠ PROD — run this on ${prodName(t.entry)}?\n\n${it.cmd}`)) return;
+          t.ws.send(JSON.stringify({ t: 'd', d: it.cmd + '\r' })); d.close(); t.term.focus();
+        }
+      });
+    }
+    this.items = await api('GET', '/api/cmdhist').catch(() => []);
+    $('#chNote', d).textContent = this.on() ? 'Kept on this PC only. Never what you type at a password prompt.' : 'Off — switch it on in ⚙ Settings → Connections → Keep my command history.';
+    $('#chHere', d).checked = !!(Term.active && !Term.active.local);
+    this.draw(); d.showModal(); $('#chFind', d).focus();
+  },
+  draw() {
+    const d = $('#cmdHistDlg'), q = $('#chFind', d).value.trim().toLowerCase(), here = $('#chHere', d).checked && Term.active && !Term.active.local ? Term.active.entry.id : '';
+    const shown = this.items.map((it, i) => ({ ...it, i, e: byId(it.entry) })).filter(it => (!here || it.entry === here) && (!q || (it.cmd + ' ' + (it.e ? rowName(it.e) + ' ' + it.e.host : '')).toLowerCase().includes(q))).slice(0, 300);
+    $('.ch-list', d).innerHTML = shown.length ? shown.map(it => `<div class="ch-row"><code>${esc(it.cmd)}</code><span class="muted tiny">${esc(it.e ? rowName(it.e) : '(deleted)')} · ${esc(fmtTime(it.at))}</span><span class="spacer"></span><button type="button" class="icon" data-ch="send" data-i="${it.i}" title="Type it into the open terminal (with Enter)">▶</button><button type="button" class="icon" data-ch="copy" data-i="${it.i}" title="Copy">📋</button></div>`).join('')
+      : `<div class="empty">${this.items.length ? 'No match.' : 'No commands kept yet.'}</div>`;
+  },
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('#termPost, #termMark, #termHist'); if (!b) return;
+  if (b.id === 'termPost') TermPost.post(b);
+  if (b.id === 'termMark') termMark();
+  if (b.id === 'termHist') CmdHist.open();
+});

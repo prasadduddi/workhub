@@ -30,6 +30,8 @@ type Entry struct {
 	Password      string            `json:"password,omitempty"`
 	PrevPasswords []string          `json:"prev_passwords,omitempty"`
 	PwChanged     time.Time         `json:"pw_changed,omitzero"` // when the password was last changed (🔑 password age)
+	Facts         string            `json:"facts,omitempty"`     // 🖥 OS, uptime, disk… read at connect (setting; never on PROD)
+	FactsAt       time.Time         `json:"facts_at,omitzero"`
 	KeyFile       string            `json:"key_file,omitempty"`
 	Env           string            `json:"env,omitempty"`
 	Tags          []string          `json:"tags,omitempty"`
@@ -113,6 +115,8 @@ type Settings struct {
 	TermWords        string           `json:"term_words,omitempty"`       // more words to colour, one per line ("word" red, "~word" yellow)
 	TermSets         []TermSet        `json:"term_sets,omitempty"`        // 🗂 saved sets of terminals, opened together
 	PwMaxDays        int              `json:"pw_max_days,omitempty"`      // 🔑 a password older than this is flagged (0: 90 days)
+	CmdHistoryOn     bool             `json:"cmd_history_on,omitempty"`   // 🕘 keep the commands typed in SSH terminals (off unless ticked)
+	ServerFacts      bool             `json:"server_facts,omitempty"`     // 🖥 read OS / uptime / disk when connecting (off unless ticked; never PROD)
 	NoBrowserSync    bool             `json:"no_browser_sync"`
 	Repos            []string         `json:"repos"`
 	Groups           []Group          `json:"groups"`
@@ -178,6 +182,7 @@ type State struct {
 	Ignored      []string          `json:"ignored_bookmarks,omitempty"` // browser bookmark URLs deleted in QuietSignal
 	Props        []*PropNode       `json:"props,omitempty"`             // Properties page tree
 	WorkItems    []*WorkItem       `json:"work_items,omitempty"`        // Notepad++ work item pages
+	CmdHistory   []CmdHist         `json:"cmd_history,omitempty"`       // 🕘 commands you typed in SSH terminals (only with the setting on)
 	Jira         JiraConfig        `json:"jira"`
 	Teams        TeamsConfig       `json:"teams,omitempty"`
 	Confluence   ConfluenceConfig  `json:"confluence,omitzero"` // Ask: Confluence sign-in (the token never leaves the server)

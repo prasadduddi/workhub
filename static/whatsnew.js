@@ -4,6 +4,15 @@
 // top of RELEASES for every new version (the window shows the latest 5).
 
 const RELEASES = [
+  { v: '1.26.8', title: 'Checklists you tick, output to a thread, your command history', items: [
+    ['☑', 'Checklists you can tick', 'In a thread, list items starting with ☐ (or [ ]) are boxes: click to tick. “2 of 7 done” shows above the list. The thread templates’ checklists work this way.', 'tasks'],
+    ['📌', 'Terminal output to a thread', '📌 above the terminal posts the selected output (or what is on screen) to a thread you pick — passwords hidden there.', 'terminal'],
+    ['📍', 'A marker line', '📍 above the terminal adds a line with the time to your view (nothing is sent) — to see where you were before a restart.', 'terminal'],
+    ['🕘', 'Your command history', '⚙ Settings → Connections → Keep my command history: the commands you type in SSH terminals, per server. 🕘 finds one and ▶ sends it again. Never what you type at a password prompt. Off unless you switch it on.', 'terminal'],
+    ['🖥', 'Server facts', '⚙ Settings → Connections → Server facts on connect: OS, uptime, CPUs, disk and memory, read once at login and shown in the server’s details. Never on PROD. Off unless you switch it on.', 'terminal'],
+    ['⬇', 'Import from MobaXterm, SecureCRT, WinSCP', 'File → Import → Connections now also finds MobaXterm, SecureCRT and WinSCP sessions (or pick their files). WinSCP passwords come along; MobaXterm and SecureCRT keep theirs locked.', 'terminal'],
+    ['📤', 'Share connections with a teammate', 'Select connections in a tree → right-click → 📤 Export for a teammate: a file without passwords or key files. They import it with File → Import → Connections → Choose a file.', 'terminal'],
+  ] },
   { v: '1.26.7', title: 'Coloured terminal output, two terminals side by side, due dates', items: [
     ['🎨', 'ERROR in red, WARN in yellow', 'SSH terminals colour ERROR, FATAL, …Exception, ORA-00000 red and WARN yellow as the output arrives — add your own words in ⚙ Settings → Connections (payment IDs, DECLINED, ~timeout for yellow).', 'terminal'],
     ['⫿', 'Two terminals side by side', '⫿ above the terminal: the one you are in and the last other one, side by side (UAT next to PROD). Click a pane to type there; another tab goes into that pane.', 'terminal'],

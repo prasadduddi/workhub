@@ -79,6 +79,9 @@ Work items as documents + Word copies
   [ ] 1.25.0 or older: ⟳ updates can't find the renamed files -> download QuietSignal-Desktop-1.26.0.exe once (Install puts it in place)
   [ ] Title bar (Desktop window and the browser tab) says "QuietSignal 1.26.2 — Default"; Alt+Tab and the taskbar too
   [ ] Trees on Windows: Ctrl+click / Shift+click / Ctrl+A select several; right-click them -> run command, find in logs, move, delete (Del asks for all); drag several onto a folder; F2 renames in the row (Enter / Esc)
+  [ ] Import on Windows: MobaXterm (installed and portable), SecureCRT Sessions folder, WinSCP.ini (WinSCP set to keep its settings in an INI file) — hosts, users, folders right; WinSCP passwords work
+  [ ] 🕘 history on a real ksh / bash server: sudo password prompt not kept; commands edited with arrows / Tab kept as run
+  [ ] 🖥 server facts on a real Linux and an AIX server (AIX: no nproc / free — shown without them)
   [ ] SSH, real servers: a log with ERROR / WARN / Java exceptions shows them red / yellow; vi, top and less still look right; ⚙ Settings → Connections → switch colouring off works
   [ ] ⫿ side by side on a small laptop screen (1366x768): both panes usable; typing goes to the pane with the blue edge
   [ ] 🗂 a set with a PROD server asks once; ⚡ snippet on PROD asks first

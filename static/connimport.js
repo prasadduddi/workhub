@@ -1,5 +1,5 @@
 'use strict';
-// File → Import → Connections from DBeaver / PuTTY / FileZilla / SQL Developer.
+// File → Import → Connections from DBeaver / PuTTY / FileZilla / SQL Developer / MobaXterm / SecureCRT / WinSCP.
 // Read-only on those programs: their settings are only read. Shows what was
 // found on this PC (or a file you pick), you tick what to bring in.
 
@@ -10,10 +10,10 @@ const ConnImport = {
     if (d) return d;
     d = Object.assign(document.createElement('dialog'), { id: 'connImpDlg', className: 'connimpdlg' });
     d.innerHTML = `<div class="ci-head"><h3>⬇ Import connections</h3><span class="spacer"></span><button class="icon" data-ciclose>✕</button></div>
-      <p class="muted tiny">From DBeaver, PuTTY, FileZilla and SQL Developer — their settings are only read, never changed. Connections you already have aren't added twice; they only get what they're missing (password, service name…).</p>
+      <p class="muted tiny">From DBeaver, PuTTY, FileZilla, SQL Developer, MobaXterm, SecureCRT and WinSCP — their settings are only read, never changed. Connections you already have aren't added twice; they only get what they're missing (password, service name…).</p>
       <div class="ci-sources"></div>
-      <div class="ci-row"><button data-cifile>📄 Choose a file…</button><span class="muted tiny">data-sources.json (DBeaver) · a .reg export of PuTTY sessions · sitemanager.xml (FileZilla) · connections.json / .xml (SQL Developer)</span>
-        <input type="file" id="ciFile" accept=".json,.xml,.reg" hidden></div>
+      <div class="ci-row"><button data-cifile>📄 Choose a file…</button><span class="muted tiny">data-sources.json (DBeaver) · a .reg export of PuTTY sessions · sitemanager.xml (FileZilla) · connections.json / .xml (SQL Developer) · MobaXterm.ini / .mxtsessions · a SecureCRT session .ini · WinSCP.ini</span>
+        <input type="file" id="ciFile" accept=".json,.xml,.reg,.ini,.mxtsessions" hidden></div>
       <div class="ci-preview"></div>`;
     document.body.append(d);
     d.addEventListener('click', e => this.click(e));
@@ -23,7 +23,7 @@ const ConnImport = {
   async open() {
     const d = this.dlg(); if (!d.open) d.showModal();
     $('.ci-preview', d).innerHTML = '';
-    $('.ci-sources', d).innerHTML = '<div class="muted">Looking for DBeaver, PuTTY, FileZilla and SQL Developer on this PC…</div>';
+    $('.ci-sources', d).innerHTML = '<div class="muted">Looking for DBeaver, PuTTY, FileZilla, SQL Developer, MobaXterm, SecureCRT and WinSCP on this PC…</div>';
     const list = await api('GET', '/api/import/conns/scan').catch(() => []);
     this.sources = list;
     $('.ci-sources', d).innerHTML = list.length ? list.map((s, i) => `<div class="ci-src"><b>${esc(s.label)}</b><span class="mono tiny ci-path" title="${esc(s.path || 'Windows registry')}">${esc(s.path || 'Windows registry (saved sessions)')}</span>
@@ -36,7 +36,7 @@ const ConnImport = {
   },
   show(r, from) {
     this.items = r.items || [];
-    const label = { dbeaver: 'DBeaver', putty: 'PuTTY', filezilla: 'FileZilla', sqldeveloper: 'SQL Developer' }[r.source] || r.source;
+    const label = { dbeaver: 'DBeaver', putty: 'PuTTY', filezilla: 'FileZilla', sqldeveloper: 'SQL Developer', mobaxterm: 'MobaXterm', securecrt: 'SecureCRT', winscp: 'WinSCP' }[r.source] || r.source;
     const fresh = this.items.filter(x => !x.exists).length;
     const kind = c => ({ oracle: 'Oracle', postgres: 'PostgreSQL', ssh: 'SSH', sftp: 'SFTP', ftp: 'FTP', ftps: 'FTPS' }[c.protocol] || c.protocol || '');
     const db = c => c.extra?.service || c.extra?.sid || c.extra?.database || '';

@@ -3,6 +3,19 @@
 // (same protocol, user, host and port — or the same web address). Each group shows
 // its copies; keep the one you want, the others go to the 🗑 Recycle bin (Undo too).
 
+// 📤 Export for a teammate: a .json file with the connections — never their passwords or key
+// files (those stay on this PC). They import it with File → Import → Connections → Choose a file.
+async function shareConnections(list) {
+  if (!list.length) return;
+  if (!await askYes(`Export ${list.length} connection${list.length > 1 ? 's' : ''} to a file for a teammate?\n\nIncluded: name, folder, host, port, type, username, environment, notes, snippets.\nLeft out: passwords and key files.`)) return;
+  const items = list.map(e => ({ name: e.name, project: e.project, host: e.host, port: e.port || 0, protocol: e.protocol, url: e.url, username: e.username, env: e.env, notes: e.notes,
+    extra: Object.fromEntries(Object.entries(e.extra || {}).filter(([k]) => !/pass|secret|token|pwd|color/i.test(k))) }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ quietsignal_connections: 1, items }, null, 1)], { type: 'application/json' }));
+  a.download = `connections-${list.length}.quietsignal.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`📤 Saved ${list.length} connection${list.length > 1 ? 's' : ''} (no passwords) — your teammate imports it with File → Import → Connections`);
+}
+
 const Dupes = {
   key(e) {
     if (e.host) return [e.protocol || 'ssh', (e.username || '').toLowerCase(), e.host.toLowerCase(), e.port || ''].join('|');

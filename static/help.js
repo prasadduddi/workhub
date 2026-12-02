@@ -374,6 +374,27 @@ const HELP_TOPICS = [
   { t: 'Rename a connection', k: 'rename name connection server tree label f2 ssh ftp sftp database', v: 'terminal', s: [
     'Right-click a connection in the SSH, Files or Database tree → ✏️ Rename… — or select it and press F2. Type the new name in the row; Enter keeps it, Esc goes back.',
     'Only the Name changes (host, user, password and folder stay). The tree shows the Name in full, with user@host under it.'] },
+  { t: 'Checklists in threads', k: 'checklist tick box todo [ ] ☐ ☑ done', v: 'tasks', s: [
+    'Write a list whose items start with ☐ or [ ] (type “- [ ] ” in the message box). Each one becomes a box: click it to tick, click again to untick.',
+    '“☑ 2 of 7 done” shows above the list. The thread templates (+ New thread ▾) start with such a checklist.',
+  ] },
+  { t: 'Terminal: post output, marker, command history', k: 'post output thread marker history commands again pin', v: 'terminal', s: [
+    '📌 posts the selected output (or what is on screen if nothing is selected) to a thread you pick. Passwords in it are hidden there.',
+    '📍 adds a line with the time to your view of the terminal — nothing is sent to the server.',
+    '🕘 lists the commands you typed (⚙ Settings → Connections → Keep my command history; off unless switched on): find one, ▶ types it into the open terminal (PROD asks), 📋 copies. Never what is typed at a password prompt, nor a line with a password in it. 🗑 Clear all empties it.',
+  ] },
+  { t: 'Server facts', k: 'server facts os uptime disk memory cpu', v: 'terminal', s: [
+    '⚙ Settings → Connections → Server facts on connect (off unless switched on): after you log in, one read-only command reads the OS, release, uptime, CPUs, disk / and memory.',
+    'They show in the server’s details (🔍 Details → Health), with when they were read. Never on PROD servers.',
+  ] },
+  { t: 'Import from MobaXterm, SecureCRT, WinSCP', k: 'import mobaxterm securecrt winscp sessions', v: 'terminal', s: [
+    'File → Import → Connections looks for them on this PC: MobaXterm.ini, SecureCRT’s Sessions folder, WinSCP.ini. Or 📄 Choose a file: MobaXterm.ini / .mxtsessions, a SecureCRT session .ini, a WinSCP.ini or exported configuration.',
+    'WinSCP passwords come along. MobaXterm and SecureCRT keep passwords locked with their master password, so those come without one. Only SSH / SFTP / FTP sessions are taken.',
+  ] },
+  { t: 'Share connections with a teammate', k: 'share export teammate colleague file connections', v: 'terminal', s: [
+    'Select the connections in a tree (Ctrl+click, Ctrl+A), right-click → 📤 Export for a teammate…: a .json file with name, folder, host, port, type, user, environment, notes and snippets — never passwords or key files.',
+    'Your teammate: File → Import → Connections → 📄 Choose a file. Connections they already have aren’t added twice.',
+  ] },
   { t: 'Coloured words in the terminal', k: 'colour color highlight error warn exception words terminal', v: 'terminal', s: [
     'SSH terminals show ERROR, FATAL, SEVERE, FAILED, …Exception and ORA-00000 in red and WARN in yellow, as the output arrives (written in capitals, so “0 errors” stays plain).',
     'Your own words: ⚙ Settings → Connections → Colour words in SSH terminals → Words…: one per line, any case; start with ~ for yellow.',

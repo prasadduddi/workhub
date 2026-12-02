@@ -545,7 +545,20 @@ const Work = {
       return `<div class="tentry">${dot(e)} <b>${ruleName(e)}</b> <span class="muted">${esc([e.username, e.host || e.url].filter(Boolean).join(' @ '))}${e.port ? ':' + e.port : ''}</span>${e.env ? ` <span class="badge ${esc(e.env)}">${esc(e.env)}</span>` : ''}
         <span class="spacer"></span>${canSSH(e) ? `<button class="icon" data-tconn="ssh" data-id="${e.id}">SSH</button>` : ''}${canDB(e) ? `<button class="icon" data-tconn="sql" data-id="${e.id}">SQL</button>` : ''}${e.url ? `<button class="icon" data-tconn="open" data-id="${e.id}">Open</button>` : ''}<button class="icon" data-tentry="${e.id}">Details</button></div>${p.html ? withCopy(sanitizeHTML(p.html)) : ''}`;
     }
-    return withCopy(sanitizeHTML(p.html || ''));
+    return this.checklist(withCopy(sanitizeHTML(p.html || '')));
+  },
+  // ☐ / ☑ (or [ ] / [x]) at the start of a list item: a box you tick; "3 of 7 done" above the list
+  CHK: /<li([^>]*)>(\s*)(☐|☑|\[ \]|\[x\])/gi,
+  checklist(html) {
+    let n = 0, done = 0;
+    const out = html.replace(this.CHK, (m, attrs, sp, box) => { const on = /☑|x/i.test(box); done += on; return `<li${attrs} class="tchk${on ? ' done' : ''}" data-chk="${n++}" title="Click to tick / untick">${sp}<span class="chkbox">${on ? '☑' : '☐'}</span>`; });
+    return n ? `<div class="tchkbar">☑ ${done} of ${n} done</div>${out}` : html;
+  },
+  async toggleCheck(p, i) {
+    let k = 0;
+    const html = (p.html || '').replace(this.CHK, (m, attrs, sp, box) => k++ !== i ? m : `<li${attrs}>${sp}${/☑|x/i.test(box) ? '☐' : '☑'}`);
+    try { await api('PUT', `/api/work/${this.current.id}/posts/${p.id}`, { html }); } catch (err) { return toast(err.message, true); }
+    p.html = html; this.render();
   },
 
   // Cards under a message for the Jira issues and links it mentions.
@@ -1122,6 +1135,8 @@ page.addEventListener('click', async e => {
         await api('DELETE', '/api/work/' + w.id); Work.current = null; await Work.loadList(); Work.show();
       }]]));
   }
+  const ck = e.target.closest('[data-chk]');
+  if (ck && !e.target.closest('[contenteditable=true], a')) { const pe = ck.closest('[data-post]'), p = Work.current?.posts.find(x => x.id === pe?.dataset.post); if (p) return Work.toggleCheck(p, +ck.dataset.chk); }
   const go = e.target.closest('[data-gopost]'); if (go) return Work.flash(go.dataset.gopost);
   const sr = e.target.closest('[data-pact=sendreply]'); if (sr) return Work.sendReply(sr.dataset.parent);
   if (e.target.closest('[data-pact=closepanel]')) return Work.closePanel();
